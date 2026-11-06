@@ -1,44 +1,53 @@
 # Implementation Status
 
 Last updated: 2026-11-06
-Latest inspected integration commit: 120ee0b00269fd239f245e9ae384680fe6c1c0e6
+Integration branch: `develop`
+Stable branch: `main`
 
-## Overall
-- Current phase: storefront/API demo foundation, Product Registry/Catalogue and deterministic Product Factory worker.
-- Active integration branch: develop. main remains stable.
-- Current milestone: repair integrated demo CI, then consolidate the outstanding Product Factory feature chain.
-- See docs/PROJECT_AUDIT.md and docs/PROJECT_SPECIFICATION.md.
+## Current milestone
+Continue from the audited API/Catalogue/Product Factory foundation toward an integrated marketplace and engineering control plane. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
 
-## Implemented and verified in repository
-- [x] Engineering standards, modular-monolith architecture, ADRs and security guidance.
-- [x] PostgreSQL Compose service, ASP.NET Core 10 API and non-root API container.
-- [x] EF Core 10/Npgsql persistence, explicit migrations and independent liveness/readiness probes.
+## Implemented foundations (repository evidence)
+- [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
 - [x] Product Registry identity/version metadata and read-only Catalogue list/category/detail API.
 - [x] Product Manifest v1.0 contract, JSON Schema and deterministic validation.
-- [x] ZIP/TAR.GZ package inspection, digest verification, unsafe archive entry rejection and resource bounds.
-- [x] Separate .NET 10 deterministic ZIP worker with sidecar manifest and reproducibility/integrity tests.
-- [x] Next.js/TypeScript storefront foundation connected to Catalogue API.
-- [x] Docker Compose demo profile and seeded sample catalogue workflow.
-- [x] GitHub Actions API/PostgreSQL validation and demo-stack build/smoke-test job definitions.
+- [x] ZIP/TAR.GZ inspection, SHA-256 validation, unsafe path/link/special-entry rejection and resource bounds.
+- [x] Separate .NET 10 deterministic ZIP Product Factory worker with sidecar manifest and reproducibility tests.
+- [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
+- [x] Next.js storefront foundation connected to Catalogue API.
+- [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
+- [x] Responsive motion/graphics styling, CSS reduced-motion handling and mobile layouts.
+- [x] Next.js upgraded from 15.5.9 to 15.5.28 following current upstream security updates.
+- [x] Reusable GitHub Actions .NET workflow; integrated into API/worker validation.
+- [x] Azure DevOps staged validation/development deployment template. Actual cloud deployment is deliberately gated pending protected environment, OIDC service connection and approval configuration.
+- [x] PowerShell configuration module, validated script and Pester tests/workflow.
+- [x] Multi-cloud provider mapping, environment/state isolation and OIDC guidance.
+- [x] OIDC/RBAC/tenant-isolation design contract and security implementation backlog.
+- [x] Governing merged project specification and repository audit.
 
-## Latest CI evidence
-Run 42219690712 on develop:
-- [x] API/PostgreSQL job passed, including migrations, API tests, API image build and smoke tests.
-- [ ] Demo job failed because frontend Dockerfile copies missing apps/web/public.
-- [ ] npm install reported 3 vulnerabilities (2 high, 1 critical); exact advisories require investigation.
-- [ ] CSS Autoprefixer compatibility warning remains.
+## CI evidence
+- Earlier run [42221788426](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42221788426): API/PostgreSQL job passed after explicit shell command fix for the migration container; integrated demo job was still running at last inspection.
+- Run [42222003615](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42222003615): API/PostgreSQL job passed. Demo stack built and started; storefront/seeded-catalogue smoke test was still running at last inspection.
+- Newer runs are queued/in progress for frontend, workflow, PowerShell and pipeline changes. Do not mark those changes green until their own runs finish.
+- Previous failed demo attempts exposed migration entrypoint invocation; the Compose migration and seed containers now use explicit Bash entrypoints.
+- Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
-## Not implemented or not verified
-- [ ] Customer marketplace: accounts, authentication, orders, sandbox payments/webhooks, entitlements and secure downloads.
-- [ ] OIDC/SSO, RBAC, tenant isolation and centralized authorization/audit.
-- [ ] Product Factory templates, isolated generation, quarantine, SBOM/provenance and approval-based publishing.
-- [ ] Complete workflows for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC.
-- [ ] Multi-cloud adapters and multi-environment promotion.
-- [ ] Azure DevOps templates, reusable secure GitHub Actions and PowerShell/Pester automation.
-- [ ] Full browser E2E, security scanning gates, operational observability and production readiness.
+## Not yet implemented or not yet verified
+- OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
+- Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
+- Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
+- Complete product workflows for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows.
+- Real Azure/AWS/GCP adapters and provision/apply operations.
+- Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
+- Full browser E2E, SAST/secret/container/IaC scanning gates, end-to-end threat review and production operations.
 
-## Safety
-- No paid cloud resources or production deployments without explicit approval.
+## Branch safety
+- Keep `main` and `develop`.
+- PRs #4, #5, #8 and #6 remain subject to dependency/check/review verification; no unmerged feature branch was deleted.
+- Do not force-push shared branches or promote `develop` to `main` before integrated checks and review pass.
+
+## Safety boundaries
+- No production deployment or paid cloud provisioning without explicit approval.
 - Payments remain sandbox-only.
-- Do not expose public artifact upload/download before quarantine, authorization and audit controls exist.
-- Clearly label simulated integrations.
+- No public artifact upload or download before quarantine, authorization and audit controls are implemented.
+- Simulated integrations must be labelled as simulations.
