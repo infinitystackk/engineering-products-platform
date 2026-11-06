@@ -31,7 +31,7 @@ No write, publishing, upload, payment, or download endpoint is exposed in this m
 
 ## Product manifest v1.0
 
-The normative JSON Schema is [product-manifest-1.0.schema.json](../../docs/contracts/product-manifest-1.0.schema.json).
+The normative JSON Schema is [product-manifest-1.0.schema.json](../../../docs/contracts/product-manifest-1.0.schema.json).
 
 The manifest carries schema version separately from product semantic version, a kebab-case product slug and category, display metadata, package format, a safe artifact file name, and a 64-character SHA-256 digest. Supported formats are `zip` and `tar.gz`.
 
