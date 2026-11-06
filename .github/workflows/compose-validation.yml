@@ -37,7 +37,7 @@ jobs:
             -e ConnectionStrings__Postgres \
             -v "$PWD:/src" -w /src \
             mcr.microsoft.com/dotnet/sdk:10.0 \
-            bash -lc "dotnet tool restore && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release"
+            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release"
 
       - name: Build API container
         run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
