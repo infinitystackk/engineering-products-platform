@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using EngineeringProducts.Api.Catalogue.Contracts;
 using Xunit;
 
 namespace EngineeringProducts.Api.Tests;
@@ -31,6 +32,24 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     {
         var response = await _client.GetAsync("/health/live");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Catalogue_list_returns_empty_collection_when_no_products_are_published()
+    {
+        var response = await _client.GetAsync("/api/catalogue/products");
+        response.EnsureSuccessStatusCode();
+
+        var products = await response.Content.ReadFromJsonAsync<List<CatalogueProductResponse>>();
+        Assert.NotNull(products);
+        Assert.Empty(products);
+    }
+
+    [Fact]
+    public async Task Catalogue_detail_returns_not_found_for_unknown_slug()
+    {
+        var response = await _client.GetAsync("/api/catalogue/products/not-a-real-product");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
