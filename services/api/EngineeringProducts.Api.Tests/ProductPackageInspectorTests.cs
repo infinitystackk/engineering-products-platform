@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Formats.Tar;
 using System.Security.Cryptography;
 using EngineeringProducts.Api.Products.Contracts;
 using EngineeringProducts.Api.Products.Factory;
@@ -20,6 +21,48 @@ public sealed class ProductPackageInspectorTests
         Assert.Empty(result.Errors);
         Assert.Equal(1, result.ArchiveEntryCount);
         Assert.Equal(bytes.Length, result.PackageBytes);
+    }
+
+    [Fact]
+    public async Task Valid_tar_gzip_with_matching_digest_is_accepted()
+    {
+        var bytes = CreateTarGzip(("README.md", "A safe package"));
+        var manifest = Manifest(bytes) with { PackageFormat = "tar.gz" };
+
+        var result = await new ProductPackageInspector().InspectAsync(manifest, new MemoryStream(bytes));
+
+        Assert.True(result.IsValid);
+        Assert.Empty(result.Errors);
+        Assert.Equal(1, result.ArchiveEntryCount);
+        Assert.Equal(bytes.Length, result.PackageBytes);
+    }
+
+    [Fact]
+    public async Task Empty_zip_archive_is_rejected()
+    {
+        var bytes = CreateZip();
+        var result = await new ProductPackageInspector().InspectAsync(Manifest(bytes), new MemoryStream(bytes));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("at least one entry", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Archive_expanded_size_limit_is_enforced()
+    {
+        var bytes = CreateZip(("one.txt", new string('a', 80)), ("two.txt", new string('b', 80)));
+        var inspector = new ProductPackageInspector(new ProductPackageInspectionOptions
+        {
+            MaxPackageBytes = 1024 * 1024,
+            MaxArchiveEntries = 10,
+            MaxExpandedBytes = 100,
+            MaxEntryBytes = 100
+        });
+
+        var result = await inspector.InspectAsync(Manifest(bytes), new MemoryStream(bytes));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("expanded-size limit", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -112,6 +155,26 @@ public sealed class ProductPackageInspectorTests
                 var entry = archive.CreateEntry(path, CompressionLevel.Optimal);
                 using var writer = new StreamWriter(entry.Open());
                 writer.Write(content);
+            }
+        }
+        return output.ToArray();
+    }
+
+    private static byte[] CreateTarGzip(params (string Path, string Content)[] entries)
+    {
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        using (var writer = new TarWriter(gzip, leaveOpen: true))
+        {
+            foreach (var (path, content) in entries)
+            {
+                var data = System.Text.Encoding.UTF8.GetBytes(content);
+                var entry = new PaxTarEntry(TarEntryType.RegularFile, path)
+                {
+                    DataStream = new MemoryStream(data)
+                };
+                writer.WriteEntry(entry);
+                entry.DataStream.Dispose();
             }
         }
         return output.ToArray();
