@@ -120,3 +120,9 @@ The storefront currently has a read-only catalogue and portfolio. Product detail
 ## Credentials and security
 
 No passwords or tokens are documented. Do not use the placeholder password outside isolated local development. No production login/payment credentials exist in the demo. Keep secrets in local ignored `.env` or approved secret managers, never in tracked files.
+
+## Verification update — 2026-11-06
+
+The integrated demo fix is merged to `develop` at `09c66d414d0430f142f53d7e19083f7c1b788d87`. The API allowlist now accepts internal Compose host `api`, resolving the storefront fetch's HTTP 400. Passing PR-head runs are frontend/Playwright [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484) and integrated API/PostgreSQL, Compose smoke and worker [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418); duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) also passed. They verify the seeded product in the web-container fetch and server-rendered home, plus all nine workspace routes.
+
+Run `make setup`, replace the local `.env` placeholder with a unique local-only PostgreSQL password, then run `docker compose config --quiet`, `make demo-up`, and `make demo-ps`. This host has no Docker executable, so no local Compose run is claimed. Stop with `make demo-down` to preserve the database volume. The storefront is read-only; customer accounts, cart, checkout, payments, orders and customer downloads are not implemented.

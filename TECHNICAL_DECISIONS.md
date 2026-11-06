@@ -72,3 +72,9 @@ This handover captures decisions in `DECISIONS.md`, `AGENTS.md`, `FRONTEND_DEMO_
 - Whether/when to split modular monolith into separately deployed services.
 
 Document each accepted change in `DECISIONS.md` with context, decision and consequences.
+
+## Runtime host filtering — 2026-11-06
+
+API `AllowedHosts` explicitly permits `localhost`, `127.0.0.1`, and Compose host `api`. This preserves host filtering while allowing the web service's server-side catalogue request; wildcard acceptance is not needed. The prior smoke returned ASP.NET's invalid-host HTTP 400 because `api` was missing. The corrected behavior passed the integrated Compose workflow on PR #9 source commit `22bb405387e16d1d6fc1694334dd0fc82e80a34b`.
+
+The web dependency tree overrides transitive PostCSS to patched version 8.5.23 and commits the npm lockfile; `npm audit` returned zero advisories.

@@ -7,7 +7,7 @@ Audited develop baseline: `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`. Stabilizat
 
 ## Overall status
 
-**IN PROGRESS — integrated demo not accepted.** Frontend CI passed typecheck, production build and Playwright on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115` ([run 42232693229](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693229)). In [integrated run 42235332198](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42235332198), API/PostgreSQL migration/tests and worker build/tests passed; Compose smoke failed at storefront SSR. API readiness and seeded catalogue HTTP response passed, but homepage showed the API-error state. Follow-up commit `8b8f38e11bd62e52989fe8b34a715d429305a98b` adds a web-container Node fetch checkpoint and storefront error logging; its runs `42236705796` and `42236706292` were pending at last check. No local browser, screenshot, or localhost stack was verified.
+**IN PROGRESS — integrated demo CI gates pass; full local-stack verification is limited by the host.** PR #9 is merged to `develop`; current source, workflow and browser-review evidence is recorded in the current verification section below. This host has no Docker executable, so it could not run the API/PostgreSQL Compose stack locally.
 
 ## Completed foundations
 
@@ -25,7 +25,7 @@ Audited develop baseline: `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`. Stabilizat
 
 ## Current milestone: frontend-first integrated demo
 
-Implemented source surfaces include `/console`, nine `/console/products/{slug}` workspaces, and Deployments/Workflows/Activity/Integrations/Settings views. PR #9 adds the static `/console/products` route and corrects catalogue/workspace route parsing.
+Implemented source surfaces include `/console`, nine `/console/products/{slug}` workspaces, and Deployments/Workflows/Activity/Integrations/Settings views. PR #9 added the static `/console/products` route and corrected catalogue/workspace route parsing; it is merged and its verification is recorded below.
 
 ### Verified CI evidence
 
@@ -95,4 +95,15 @@ The current storefront provides a read-only catalogue backed by the API, and `/p
 - PR #9 source branch head at the last code check: `8b8f38e11bd62e52989fe8b34a715d429305a98b`; PR remains open against develop.
 - Latest confirmed integrated Compose result: API and worker jobs passed; storefront smoke failed after successful API and catalogue checkpoints.
 - Latest diagnostic workflow runs `42236705796` and `42236706292` were pending when queried. Verify them before updating acceptance.
-- Browser screenshots and visual inspection have not been produced. Source review indicates a consistent, responsive custom CSS design with reduced-motion support, but rendered visual quality is not independently verified.
+- Historical note: initial source audit had no browser screenshots. The current browser inspection and UI review are recorded in the verification section below.
+
+## Current verification — 2026-11-06
+
+This section supersedes the historical pending/failing status above. `develop` is now at merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87`; PR #9 was merged with ancestry preserved. Its verified source head was `22bb405387e16d1d6fc1694334dd0fc82e80a34b`.
+
+- Root cause: API `AllowedHosts` omitted the Compose DNS host `api`, so ASP.NET host filtering returned HTTP 400 to the web container. The allowlist now includes `api` while retaining localhost/IP restrictions.
+- PR-head CI passed: frontend run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484); integrated API/PostgreSQL, Compose smoke, and Product Factory worker run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418). Duplicate push-triggered run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) also passed. The in-container fetch returned HTTP 200, SSR rendered the seeded product, and all nine workspace assertions passed.
+- Local `npm run lint`, `npm run build`, and `npm audit` passed; audit reported zero vulnerabilities after pinning PostCSS 8.5.23 with a committed lockfile. Local Playwright could not launch because Chromium was unavailable; the exact PR head's GitHub Playwright suite passed.
+- A local production frontend was inspected in the browser. The console overview, product index, IaC workspace and simulated plan action rendered; all nine workspace routes and command-palette navigation to IaC were checked. The local homepage showed its disconnected state because this host has no Docker executable/API stack. No local Compose, .NET 10, or API-test run is claimed.
+- PR #9 is merged. PR #4/#5 remain open but stale and non-mergeable; their catalogue/worker foundations are already present on `develop` through `8e23c0b`, while their current branch trees would remove substantial newer content. PR #8 is merged into the ingestion feature branch. PR #6 (`develop` → `main`) remains open and unmerged; the branches remain divergent.
+- The connected GitHub workflow query exposed passing PR-head checks but no separate post-merge push-check summary for `09c66d4`; do not represent a distinct post-merge result as verified.

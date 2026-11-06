@@ -5,7 +5,7 @@ Integration branch: `develop`
 Stable branch: `main`
 
 ## Current milestone
-Continue from the audited API/Catalogue/Product Factory foundation toward an integrated marketplace and engineering control plane. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
+The frontend-first integrated demo is implemented and merged to `develop`; PR-head Playwright and Compose smoke checks pass. Continue from the API/Catalogue/Product Factory foundation toward the broader marketplace and engineering control plane. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
 
 ## Implemented foundations (repository evidence)
 - [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
@@ -43,11 +43,11 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
 - Real Azure/AWS/GCP provision/apply adapters, policy-as-code enforcement, drift detection, environment root modules and remote backend provisioning.
 - Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
-- Full browser E2E, SAST/secret/container/IaC scanning gates, end-to-end threat review and production operations.
+- Full local integrated browser walkthrough and browser-console review on a Docker host; CI Playwright and Compose smoke pass. SAST/secret/container/IaC scanning gates, end-to-end threat review and production operations also remain outstanding.
 
 ## Branch safety
 - Keep `main` and `develop`.
-- PRs #4, #5, #8 and #6 remain subject to dependency/check/review verification; no unmerged feature branch was deleted.
+- PR #4/#5 remain open but their current branch trees are stale and non-mergeable; catalogue/worker foundations are already present in develop. PR #8 is merged into the ingestion feature branch. PR #6 remains open and unmerged; no feature branch was deleted.
 - Do not force-push shared branches or promote `develop` to `main` before integrated checks and review pass.
 
 ## Safety boundaries
@@ -65,5 +65,15 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - [x] Command palette, notifications, project/environment selectors, theme toggle, responsive styling and reduced-motion support.
 - [x] Storefront/portfolio entry links, frontend build workflow and integrated Compose route smoke checks.
 - [x] `PROJECT_STATUS.md`, `FRONTEND_DEMO_PLAN.md`, `DEMO_PROGRESS.md` added.
-- [ ] Latest frontend and integrated Compose workflows must pass; no local browser/E2E execution is claimed yet.
-- [ ] Playwright coverage, all-nine-product browser walkthrough, responsive and console-error checks remain outstanding.
+- [x] Latest frontend and integrated Compose workflows pass on the PR #9 source head; see the verified update below.
+- [x] CI Playwright coverage and all nine route checks pass. Local browser inspection covered console, catalogue, IaC action and all nine workspace URLs; full-stack responsive/console-error review still needs a Docker-capable host.
+
+## Verified integrated demo update — 2026-11-06
+
+Current develop merge commit: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merged PR #9 source: `22bb405387e16d1d6fc1694334dd0fc82e80a34b`. The internal API fetch failure was the ASP.NET `AllowedHosts` filter rejecting Compose host `api`; the allowlist now includes it.
+
+- Frontend/Playwright CI [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484): passed.
+- API/PostgreSQL migration/tests, integrated Compose smoke, and Product Factory worker CI [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418): passed. Duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266): passed.
+- Compose smoke confirms API HTTP 200 from the web container, seeded product in server-rendered home, and console/catalogue/all nine workspace routes.
+- Local npm lint/typecheck and production build passed; npm audit reports zero vulnerabilities with PostCSS 8.5.23 locked. Browser inspection checked console overview, index, IaC simulated action and all nine routes. Local Compose/backend/Playwright remain unverified here because Docker, .NET 10 and Playwright Chromium are unavailable.
+- The storefront is read-only. Console telemetry, selectors and actions are sample/local; plan/template validation APIs are real backend behavior. Payments, customer accounts, orders, secure downloads, cloud applies and external provider execution are not implemented.

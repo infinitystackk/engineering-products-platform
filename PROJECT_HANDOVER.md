@@ -178,3 +178,13 @@ The storefront is a read-only catalogue. The portfolio page describes engineerin
 ### Safe next action
 
 Read the latest workflow results for PR #9 head `8b8f38e11bd62e52989fe8b34a715d429305a98b`. If the in-web-container Node fetch fails, fix Docker networking or runtime API URL. If it succeeds, use the logged server-side fetch exception to correct Next.js standalone runtime configuration. Keep the homepage seeded-product smoke assertion. Do not merge PR #9 until the frontend and integrated workflows pass on the same latest head; do not merge PR #6 or delete branches.
+
+## Current verification — 2026-11-06
+
+Supersedes the earlier pending status above. PR #9 was merged into `develop` with merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87`; its verified source head was `22bb405387e16d1d6fc1694334dd0fc82e80a34b`.
+
+- The storefront-to-API failure was ASP.NET host filtering: `AllowedHosts` omitted the Compose service name `api`. Adding `api` fixed the exact HTTP 400. On that head, frontend/Playwright run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484) passed; integrated API, migrations, Compose smoke, and worker build/tests passed in [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418). Duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) passed as well.
+- Web-container fetch returned the seeded catalogue with HTTP 200; server-rendered home included “Sample Cloud Foundation”.
+- Local npm typecheck/build passed and audit is clean (PostCSS 8.5.23 override plus lockfile). Local browser inspection covered the console, catalogue, IaC action and all nine workspace routes. The local homepage shows the API-disconnected state because Docker is absent; local Playwright and backend commands were blocked by missing Chromium and .NET 10, respectively.
+- Catalogue/Product Factory implementation is already present on `develop` from `8e23c0b`; PRs #4/#5 are stale, open and non-mergeable, and their current trees would remove newer files. Keep their branches intact. PR #8 remains merged into the ingestion feature branch. PR #6 remains open; no main integration was performed.
+- The connector returned no separate push-check summary for post-merge commit `09c66d4`; the successful PR-head workflow runs above are the available CI evidence.
