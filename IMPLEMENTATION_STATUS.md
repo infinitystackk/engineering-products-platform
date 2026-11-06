@@ -1,32 +1,37 @@
 # Implementation Status
 
-Last verified: 2026-11-06
+Last updated: 2026-11-06
 
 ## Overall
-- Current phase: Phase 3 complete; Phase 4 backend foundation in progress.
-- Status: Initial local foundation implemented and GitHub Actions validation passed.
-- Repository: private GitHub repository.
-- Active branch: `feature/docker-postgres-foundation` (based on `main`).
+- Current phase: Phase 4 backend foundation.
+- Status: API test project, EF Core/PostgreSQL integration, health probes, initial schemas, migration workflow, and CI pipeline have been implemented.
+- Verification: the new pipeline is pending; do not treat build, test, migration, or readiness checks as passed until the latest workflow run completes.
+- Integration branch: `develop`.
+- Working branch: `feature/docker-postgres-foundation`.
 
-## Verified milestones
-- [x] Private repository, permissions, and `main`/`develop` inspected.
-- [x] Engineering standards, architecture overview, repository map, security and contribution guidance published.
-- [x] Local PostgreSQL Compose service with health check, loopback-only port binding, and named volume added.
-- [x] Makefile commands and local development documentation added.
-- [x] ASP.NET Core 10 minimal API source and non-root multi-stage Dockerfile added.
-- [x] GitHub Actions checks Compose configuration.
-- [x] GitHub Actions starts PostgreSQL and verifies `pg_isready`.
-- [x] GitHub Actions builds the API container (including .NET restore and publish).
-- [x] GitHub Actions starts the API container and smoke-tests `GET /` and `GET /health`.
-- [x] Latest workflow run passed: [run 42211630545](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42211630545).
-- [ ] Add API automated test project and EF Core/PostgreSQL persistence with migrations.
-- [ ] Review and merge the foundation pull request into `develop`.
+## Completed and previously verified
+- [x] Private repository, engineering standards, architecture overview, repository map, security and contribution guidance.
+- [x] Local PostgreSQL Compose service with health check, loopback-only port binding, and named persistent volume.
+- [x] Makefile developer commands and local development documentation.
+- [x] ASP.NET Core 10 minimal API and non-root multi-stage Dockerfile.
+- [x] Earlier CI validation of Compose, PostgreSQL startup/readiness, API image build, and initial endpoint smoke tests ([run 42211870873](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42211870873)).
+
+## Implemented; validation pending
+- [x] API integration test project for service information, liveness, and database readiness.
+- [x] EF Core 10 design package and Npgsql PostgreSQL provider.
+- [x] Environment-based `ConnectionStrings:Postgres` configuration; no credentials stored in source.
+- [x] PostgreSQL database health check at `/health/ready`; independent process liveness at `/health/live`.
+- [x] Design-time DbContext factory for explicit EF CLI migration commands.
+- [x] Initial migration creates empty `catalogue` and `product_registry` schemas.
+- [x] Local migration and test commands documented.
+- [x] CI updated to run tests, apply migrations against disposable PostgreSQL, build the API image, and smoke-test endpoints.
+- [ ] Latest GitHub Actions run completes successfully; confirm actual test, migration, build, and readiness outcomes.
 
 ## Current API scope
-The API currently exposes service information and process health only. It does not yet connect to PostgreSQL or implement catalogue, identity, orders, payments, entitlements, downloads, or administration.
+The API exposes service information, process liveness, and database readiness. The two initial PostgreSQL schemas are boundaries only; no catalogue/product entities or business workflows are implemented yet. Identity, orders, payments, entitlements, downloads, and administration remain out of scope.
 
 ## Not implemented
-No storefront, Product Factory execution, first downloadable product, payment flow, secure download flow, or production deployment is complete. Live payments and production deployment remain approval-gated.
+No storefront, Product Factory execution, first downloadable product, payment flow, secure download flow, or production deployment is complete. Production migrations, deployment, and live payments remain approval-gated.
 
 ## Verification evidence
-The successful GitHub Actions run checked out the branch, validated Compose configuration, built the API Docker image, started PostgreSQL and waited for its health check, verified PostgreSQL readiness, started the API container, and successfully called both API endpoints. The workflow cleaned up containers and its disposable CI volume. This is CI verification, not a claim that the user's local machine has been configured.
+The earlier CI run above verified the original API/Compose foundation only. The expanded test and migration pipeline has not yet been recorded as successful. CI uses a disposable PostgreSQL service and cleans up its volume; this is not a claim that local development has been configured.
