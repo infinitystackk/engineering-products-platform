@@ -103,3 +103,11 @@ jobs:
       - name: Stop demo stack and remove disposable CI volume
         if: always()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
+
+  reusable-worker-validation:
+    name: Reusable worker build and test
+    uses: ./.github/workflows/reusable-dotnet.yml
+    with:
+      project: services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj
+      test-project: services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj
+      configuration: Release
