@@ -15,6 +15,11 @@ Complete and verify the integrated demo, then implement the marketplace and prod
 - Confirm latest CI run [42224220456](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42224220456), including the PostgreSQL/API tests and smoke tests for both DevOps and Product Factory endpoints.
 - If green, extend this slice with provider-specific reusable template generation and OIDC trust/RBAC configuration checks. Do not execute production deployments.
 
+## IaC product milestone (implemented, CI pending)
+- Validate plans using `POST /api/iac/plans/validate` and `docs/contracts/infrastructure-plan-1.0.schema.json`.
+- Verify current CI for API/PostgreSQL tests, DevOps regression test, IaC tests and the new IaC HTTP smoke check.
+- Next: provider-native Terraform network modules for Azure/AWS/GCP, policy-as-code plan checks and isolated state backend templates. Keep plan/apply disabled until OIDC trust, RBAC and protected environment approvals are configured.
+
 ## Product Factory
 - Declarative template registry with typed parameter schemas and allowlisted build steps.
 - Isolated ephemeral workers, strict resource/time limits, no production credentials.
