@@ -8,7 +8,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$modulePath = Join-Path $PSScriptRoot '..' 'modules' 'Platform.Automation' 'Platform.Automation.psm1'
+$modulePath = Join-Path -Path $PSScriptRoot -ChildPath '../modules/Platform.Automation/Platform.Automation.psm1'
 Import-Module $modulePath -Force
 
 try {
