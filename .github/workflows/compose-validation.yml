@@ -120,17 +120,29 @@ jobs:
           fi
           cat /tmp/api-ready.json
 
-          echo "Checkpoint 2/5: verify seeded catalogue API response"
+          echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue.json; then
-            diagnose "Catalogue API request failed"
+            "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
+            diagnose "Unfiltered catalogue API request failed"
           fi
-          cat /tmp/catalogue.json
-          if ! grep -q "sample-cloud-foundation" /tmp/catalogue.json; then
-            diagnose "Catalogue API is reachable but the seeded sample product is missing"
+          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
+            diagnose "Unfiltered catalogue API response is missing the seeded sample product"
           fi
+          if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
+            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
+            diagnose "Category-filtered catalogue API request failed"
+          fi
+          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
+            diagnose "Category-filtered catalogue API response is missing the seeded sample product"
+          fi
+          cat /tmp/catalogue-all.json
 
-          echo "Checkpoint 3/5: verify storefront server-rendered product"
+          echo "Checkpoint 3/6: verify web container API connectivity and runtime configuration"
+          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T web \
+            node -e 'const url = process.env.PLATFORM_API_URL; if (!url) throw new Error("PLATFORM_API_URL is not set in the web container"); fetch(url + "/api/catalogue/products").then(async response => { const body = await response.text(); console.log("PLATFORM_API_URL=" + url); console.log("Catalogue HTTP " + response.status + ": " + body); if (!response.ok || !body.includes("sample-cloud-foundation")) process.exit(1); }).catch(error => { console.error("Web-container catalogue fetch failed:", error); process.exit(1); });' ||
+            diagnose "Web container cannot fetch the seeded catalogue API using its runtime PLATFORM_API_URL"
+
+          echo "Checkpoint 4/6: verify storefront server-rendered product"
           storefront_ready=false
           for attempt in {1..24}; do
             if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
@@ -146,7 +158,7 @@ jobs:
             diagnose "Storefront did not render the seeded product despite a successful catalogue API check"
           fi
 
-          echo "Checkpoint 4/5: verify console and all nine product workspaces"
+          echo "Checkpoint 5/6: verify console and all nine product workspaces"
           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
             diagnose "Console route returned a non-success response"
           grep -q "Operational pulse" /tmp/console.html ||
@@ -168,7 +180,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
             diagnose "API liveness endpoint failed"
 
-          echo "Checkpoint 5/5: all integrated demo smoke assertions passed"
+          echo "Checkpoint 6/6: all integrated demo smoke assertions passed"
       - name: Collect demo logs on failure
         if: failure()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
