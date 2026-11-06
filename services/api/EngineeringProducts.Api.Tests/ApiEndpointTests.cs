@@ -26,17 +26,17 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     }
 
     [Fact]
-    public async Task Live_health_does_not_depend_on_database()
+    public async Task Liveness_does_not_depend_on_database_configuration()
     {
         var response = await _client.GetAsync("/health/live");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
-    public async Task Ready_health_requires_a_reachable_database()
+    public async Task Readiness_fails_when_database_is_not_configured()
     {
         var response = await _client.GetAsync("/health/ready");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     private sealed record ServiceInfo(string Name, string Status);
