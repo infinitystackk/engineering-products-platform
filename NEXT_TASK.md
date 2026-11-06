@@ -1,24 +1,36 @@
 # Next Task
 
-## Current milestone
-Stabilize the integrated demo branch before expanding product scope.
+## Active milestone
+Complete and verify the integrated demo, then implement the marketplace and product workflows in dependency order.
 
-## Tasks
-1. Fix the failing demo image build by tracking apps/web/public/.gitkeep or making the Dockerfile handle an absent public directory safely.
-2. Trigger and verify the complete GitHub Actions workflow on develop; the API/PostgreSQL job passed in run 42219690712.
-3. Investigate the 3 npm advisories (2 high, 1 critical) with dependency paths and safe compatible upgrades. Avoid forced major upgrades; commit and verify a lockfile.
-4. Fix the Autoprefixer CSS warning.
-5. Reconcile open PRs #4, #5 and #8 and their feature-branch dependency chain. Merge only after checks pass and preserve unmerged commits.
-6. Keep PR #6 (develop -> main) open until integrated develop checks and required review are green.
-7. Continue Product Factory templates, allowlisted parameter schemas, isolated execution, provenance, SBOM and private quarantine.
-8. Implement marketplace identity/tenant/RBAC, customer accounts, sandbox order/payment lifecycle, entitlements and secure downloads.
-9. Deliver one complete end-to-end workflow for each engineering product module.
-10. Add Azure DevOps templates, reusable GitHub Actions, OIDC, environment protections, cloud adapters, IaC and PowerShell automation.
+## Immediate verification
+1. Inspect the newest GitHub Actions runs. Confirm the demo stack smoke test and the new reusable .NET/Pester workflows complete successfully.
+2. Fix any failures from actual job logs; do not weaken validation.
+3. Run dependency audit against the upgraded Next.js 15.5.28 and add a reproducible npm lockfile. Remediate remaining transitive advisories with compatible updates.
+4. Validate Azure DevOps YAML and PowerShell/Pester behavior; keep deployment disabled until OIDC service connection and environment approvals are configured.
+5. Reconcile PR #8 -> feature/product-factory-ingestion -> PR #5, plus PR #4, after inspecting all diffs, base/head SHAs, checks and conflicts. Preserve unmerged commits. Keep PR #6 to main open until develop is green and reviewed.
 
-## Acceptance criteria for this milestone
-- Demo Compose stack builds and starts on a clean CI runner.
-- Storefront, API, PostgreSQL and seeded Catalogue work together.
-- API and demo smoke tests pass.
-- npm advisories are triaged and remediated or explicitly documented with an approved exception.
-- Status documentation reflects only verified results.
-- No unapproved paid infrastructure, production changes or live payments.
+## Product Factory
+- Declarative template registry with typed parameter schemas and allowlisted build steps.
+- Isolated ephemeral workers, strict resource/time limits, no production credentials.
+- Package tests/scans, SBOM/provenance, private quarantine, approval-based publication and immutable release records.
+
+## Marketplace and identity
+- OIDC authentication, tenant/org/project membership and scoped RBAC.
+- Customer accounts, catalogue detail/version pages, orders, sandbox payment/webhook idempotency, entitlements and signed short-lived downloads.
+- Audit every privileged operation and download; add cross-tenant negative tests.
+
+## Engineering modules
+Implement a shared module contract and deliver one verified workflow at a time:
+1. DevOps pipeline lifecycle and environment promotion.
+2. IaC plan/policy/drift with local/demo providers first.
+3. Helm chart validation/release lifecycle.
+4. ArgoCD/GitOps sync/drift/health and rollback (local cluster or labelled simulation).
+5. Monitoring dashboards, alert rules, SLI/SLO and sample telemetry.
+6. AIOps correlation and explainable incident recommendations.
+7. MLOps dataset/experiment/model registry and evaluation.
+8. LLMOps provider/prompt/evaluation/guardrail/cost workflow with mock provider clearly labelled.
+9. DBOps migrations, backup/restore and performance workflow against disposable data.
+
+## Completion gate
+A clean checkout must start the documented integrated stack; CI, API, Product Factory and browser smoke/E2E tests pass; marketplace and product workflows are connected; OIDC/RBAC/audit are demonstrable; simulations are labelled; all external dependencies and production limitations are documented.
