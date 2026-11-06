@@ -1,32 +1,26 @@
 # Frontend Demo Progress
 
-Last updated: 2026-11-06
+Last updated: 2026-11-06; source audited at develop HEAD `d95210a7ddd9c7818084f75416a4be447231dec8`.
 
-## Implemented in develop
-- [x] Repository/frontend audit and preservation of the existing storefront.
-- [x] Shared dark-first control-plane shell.
-- [x] Overview dashboard with operational metrics, trends, environment health, product shortcuts and activity.
-- [x] Nine product workspaces: MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC.
-- [x] Typed shared product/demo data.
-- [x] Product-specific metrics, inventory tables, capability lists and contextual controls.
-- [x] Simulated actions with local activity/counter state and localStorage persistence.
-- [x] Product search and group filters.
-- [x] Functional Deployments, Workflows, Activity, Integrations and Settings navigation views.
-- [x] Command palette shortcut, notification panel, project/environment selectors and theme toggle.
-- [x] Responsive console styles and reduced-motion support.
-- [x] Storefront and portfolio links into the console.
-- [x] Frontend typecheck/build GitHub Actions workflow.
-- [x] Integrated Compose smoke checks for `/console` and `/console/products/iac`.
-- [x] Playwright E2E configuration and browser tests for all nine product routes, demo action persistence, command palette, theme, IaC provider selection, product filters, narrow viewport and primary navigation.
+## Implemented
+- [x] Existing storefront and portfolio preserved.
+- [x] Shared overview console and nine product workspaces.
+- [x] Product sample metrics, tables, capabilities and simulated actions.
+- [x] Browser-local demo activity/counter persistence.
+- [x] Deployments, Workflows, Activity, Integrations and Settings views.
+- [x] Command palette, notifications, project/environment selectors and theme toggle.
+- [x] Responsive CSS, SVG trend graphics, subtle motion and reduced-motion support.
+- [x] Playwright config and six E2E tests.
+- [x] Frontend TypeScript check and production build in CI.
 
-## Not yet verified
-- [ ] Frontend workflow passes on the latest develop head.
-- [ ] Compose demo stack starts and console smoke checks pass.
-- [ ] Browser walkthrough of all nine modules.
-- [ ] Product action and persistence tests.
-- [ ] Responsive browser validation and reduced-motion inspection.
-- [ ] Latest Playwright CI run completes successfully; test suite is committed but not yet verified.
-- [ ] No critical browser console errors.
+## Verification
+- [x] Typecheck passed: [run 42229449085](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449085).
+- [x] Production build passed: [run 42229449085](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449085).
+- [ ] Playwright: failed in run 42229449085; 4 passed, 2 failed (command palette accessible-name mismatch; missing `/console/products` route).
+- [ ] Integrated Compose: failed in run 42229449151; API/PostgreSQL test job and reusable worker job passed, demo smoke failed.
+- [ ] Local browser walkthrough and localhost stack not run during audit.
+- [ ] Responsive, console-error and full product-action acceptance not fully verified.
 
-## Current execution boundary
-The GitHub repository connector can commit source and inspect workflow evidence, but it does not provide a local browser session in this run. No localhost URL is claimed as currently running. Start locally with `make demo-up`; then open `http://localhost:3000/console`. Stop with `make demo-down`.
+## Next
+
+Follow `NEXT_STEPS.md`. Do not mark the integrated demo complete until all browser E2E and integrated Compose smoke checks pass on the latest develop commit, and local browser walkthrough is recorded.
