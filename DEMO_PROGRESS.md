@@ -1,6 +1,6 @@
 # Frontend Demo Progress
 
-Last updated: 2026-11-06; stabilization branch head `4c75ff444f630a72df6be5dec94b409024ff4f27`.
+Last updated: 2026-11-06; stabilization branch head `8b8f38e11bd62e52989fe8b34a715d429305a98b` (documentation commits may advance it).
 
 ## Implemented
 - [x] Existing storefront and portfolio preserved.
@@ -42,3 +42,13 @@ Inspected the demo Compose definitions, API `Program.cs`, `PlatformDbContext`, d
 ## Latest diagnostic follow-up
 
 Commit `4c75ff444f630a72df6be5dec94b409024ff4f27` replaces the one-shot Compose smoke with explicit API readiness, catalogue API, storefront SSR, console and nine-workspace checkpoints. Failures emit API/seed logs and migration-history schema/search_path diagnostics. CI for this commit is not yet available. The previous EF history lookup failure was followed by successful migrations and seed completion; it is not proven to cause the storefront assertion. This environment has no local checkout/shell/npm/Playwright/Docker Compose execution capability, so no local results are claimed.
+
+
+## Latest CI diagnosis — 2026-11-06
+
+- [Integrated run 42235332198](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42235332198): API/PostgreSQL job passed; reusable Product Factory worker build/test passed; Compose job failed.
+- Compose checkpoint 1 (API readiness) passed. Checkpoint 2 (category-filtered catalogue API) passed and returned the seeded `sample-cloud-foundation` record.
+- Checkpoint 3 (storefront SSR) failed. Captured HTML showed the homepage's explicit `Catalogue is not connected yet` state and `00 PRODUCTS`, even though the API request from the CI host returned the sample product.
+- API logs showed a native `libgssapi_krb5.so.2` load warning but successfully executed the catalogue SQL. The migration-history diagnostic found the history table in schema `public`; migrations and demo seed reported completion. These are not confirmed as the homepage failure cause.
+- Follow-up commit `8b8f38e11bd62e52989fe8b34a715d429305a98b` adds unfiltered + filtered API checks, performs a Node fetch from inside the web container using runtime `PLATFORM_API_URL`, and logs caught storefront fetch exceptions. Runs [42236705796](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42236705796) and [42236706292](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42236706292) were pending at last status query.
+- No local browser or Compose stack was available; no screenshots or visual inspection are claimed.
