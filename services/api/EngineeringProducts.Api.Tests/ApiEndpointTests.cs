@@ -241,5 +241,64 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Infrastructure_plan_validation_accepts_federated_cloud_plan()
+    {
+        const string plan = """
+        {
+          "schemaVersion": "1.0",
+          "planId": "dev-azure-network",
+          "provider": "azure",
+          "environment": "dev",
+          "moduleId": "network-baseline",
+          "state": {
+            "backend": "remote",
+            "encryptionEnabled": true,
+            "lockingEnabled": true,
+            "key": "engineering/dev/azure/network.tfstate"
+          },
+          "identityMode": "oidc",
+          "approvalRequired": false,
+          "resourceTypes": ["network", "container-registry"]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/iac/plans/validate",
+            new StringContent(plan, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Infrastructure_plan_validation_rejects_unencrypted_state()
+    {
+        const string plan = """
+        {
+          "schemaVersion": "1.0",
+          "planId": "prod-aws-network",
+          "provider": "aws",
+          "environment": "production",
+          "moduleId": "network-baseline",
+          "state": {
+            "backend": "remote",
+            "encryptionEnabled": false,
+            "lockingEnabled": true,
+            "key": "engineering/production/aws/network.tfstate"
+          },
+          "identityMode": "oidc",
+          "approvalRequired": true,
+          "resourceTypes": ["network"]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/iac/plans/validate",
+            new StringContent(plan, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private sealed record ServiceInfo(string Name, string Status);
 }
