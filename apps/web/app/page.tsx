@@ -53,6 +53,7 @@ export default async function Home() {
         <nav aria-label="Main navigation">
           <a href="#catalogue">Catalogue</a>
           <a href="/products">Products</a>
+          <a href="/console">Console</a>
           <a href="#how-it-works">How it works</a>
           <span className="demo-pill">DEMO</span>
         </nav>
@@ -66,7 +67,7 @@ export default async function Home() {
             Practical blueprints, automation kits, and implementation guides for cloud,
             platform, DevOps, and AI engineering.
           </p>
-          <a className="primary-link" href="#catalogue">Explore the catalogue <span aria-hidden="true">↘</span></a>
+          <div className="hero-links"><a className="primary-link" href="#catalogue">Explore the catalogue <span aria-hidden="true">↘</span></a><a className="console-link" href="/console">Open engineering console ↗</a></div>
           <div className="hero-proof">
             <span>Curated engineering assets</span><span className="proof-divider" /><span>Versioned releases</span><span className="proof-divider" /><span>Validated packages</span>
           </div>
