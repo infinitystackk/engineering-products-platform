@@ -1,6 +1,6 @@
 # Frontend Demo Progress
 
-Last updated: 2026-11-06; source audited at develop HEAD `d95210a7ddd9c7818084f75416a4be447231dec8`.
+Last updated: 2026-11-06; stabilization branch head `4c75ff444f630a72df6be5dec94b409024ff4f27`.
 
 ## Implemented
 - [x] Existing storefront and portfolio preserved.
@@ -16,8 +16,8 @@ Last updated: 2026-11-06; source audited at develop HEAD `d95210a7ddd9c7818084f7
 ## Verification
 - [x] Typecheck passed: [run 42229449085](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449085).
 - [x] Production build passed: [run 42229449085](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449085).
-- [ ] Playwright: failed in run 42229449085; 4 passed, 2 failed (command palette accessible-name mismatch; missing `/console/products` route).
-- [ ] Integrated Compose: failed in run 42229449151; API/PostgreSQL test job and reusable worker job passed, demo smoke failed.
+- [x] Playwright passed on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115`: [frontend run 42232693229](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693229).
+- [ ] Integrated Compose failed on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115`: [run 42232693435](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693435). API/PostgreSQL and worker jobs passed; demo smoke failed at the first storefront HTML assertion.
 - [ ] Local browser walkthrough and localhost stack not run during audit.
 - [ ] Responsive, console-error and full product-action acceptance not fully verified.
 
@@ -37,3 +37,8 @@ Follow `NEXT_STEPS.md`. Do not mark the integrated demo complete until all brows
 ### Compose failure investigation
 
 Inspected the demo Compose definitions, API `Program.cs`, `PlatformDbContext`, design-time factory, database health check, and Product Factory seeder. The migration, API, and seeder services all receive a `ConnectionStrings__Postgres` value built from the same Compose `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` variables; the API does not call `Database.Migrate()` at startup, and the seeder uses that same connection string directly. The previous CI job log confirms both migrations were applied and the seeder completed, then PostgreSQL logged an unqualified query against `"__EFMigrationsHistory"` that failed. The base Compose healthcheck previously called `pg_isready` without `-h`, which can probe the temporary Unix-socket-only server used by the official PostgreSQL image during initialization rather than requiring the final TCP listener. Updated the healthcheck to probe `127.0.0.1` over TCP, so `service_healthy` means the actual network endpoint used by migration/API clients is ready. Added a CI diagnostic query to report the history table schema and search_path. This is a concrete startup-readiness correction, but the relationship to the missing-history-table symptom is still a hypothesis until the updated Compose workflow passes; no migration files or search-path configuration were changed.
+
+
+## Latest diagnostic follow-up
+
+Commit `4c75ff444f630a72df6be5dec94b409024ff4f27` replaces the one-shot Compose smoke with explicit API readiness, catalogue API, storefront SSR, console and nine-workspace checkpoints. Failures emit API/seed logs and migration-history schema/search_path diagnostics. CI for this commit is not yet available. The previous EF history lookup failure was followed by successful migrations and seed completion; it is not proven to cause the storefront assertion. This environment has no local checkout/shell/npm/Playwright/Docker Compose execution capability, so no local results are claimed.
