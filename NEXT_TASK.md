@@ -1,19 +1,20 @@
 # Next Task
 
 ## Objective
-Complete Phase 1 bootstrap on `feature/bootstrap-foundation`, then open a reviewable pull request targeting `develop`.
+Begin Phase 4 backend foundation beyond the minimal HTTP host.
 
 ## Tasks
-1. Publish repository ownership map and architecture overview.
-2. Publish contribution, security, and agent guidance.
-3. Add implementation status, next-task, and decision records.
-4. Add meaningful directory-level READMEs for planned project areas.
-5. Add a minimal GitHub Actions validation baseline once relevant project tooling exists.
-6. Inspect the resulting tree and verify every committed file.
-7. Open a pull request; do not merge without review.
+1. Add an API test project and cover service info and health behavior.
+2. Add EF Core PostgreSQL provider and configuration.
+3. Add a database health check and readiness endpoint that verifies connectivity.
+4. Introduce the first migration and a safe local migration workflow.
+5. Establish module boundaries for Catalogue and Product Registry without premature abstractions.
+6. Extend CI to run API tests and migration validation.
+7. Update status with actual build, test, and migration results.
 
 ## Acceptance criteria
-- All documented directories have clear ownership and purpose.
-- No empty placeholder implementations are introduced.
-- Security, payment, and production approval boundaries are explicit.
-- Progress records reflect only verified work.
+- CI builds the API and runs automated tests.
+- PostgreSQL integration tests use disposable CI resources.
+- Secrets remain external to source control.
+- API readiness reflects database connectivity, while liveness remains independent.
+- No payment or production deployment capability is activated.
