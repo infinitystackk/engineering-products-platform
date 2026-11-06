@@ -1,5 +1,9 @@
 # Implementation Status
 
+## IaC factory vertical slice — in progress
+
+Feature branch `codex/multicloud-infra-factory` adds API-backed Azure/AWS/GCP capability data, network-baseline-only package generation, input/CIDR validation, a ZIP download and generated-file preview in the IaC workspace. Terraform CLI validation and all plan/apply/approval execution, state bootstrap, cost, inventory and drift functions remain explicitly unavailable. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md). Browser/API checks are pending; do not treat the branch as released.
+
 Last updated: 2026-11-06
 Integration branch: `develop`
 Stable branch: `main`

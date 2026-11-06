@@ -1,5 +1,9 @@
 # Demo Guide — Localhost Development
 
+## IaC configuration generation
+
+Open **Infrastructure as Code** in the console to select Azure, AWS or Google Cloud and configure a development, test, staging or production network baseline. With the API running, the workspace validates the input and returns a downloadable Terraform ZIP with a file preview. Generation is offline and does not call Terraform or a provider. The generated backend file is a placeholder example; state storage must be separately bootstrapped. Terraform CLI validation and plan/apply are not performed. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
+
 ## Prerequisites
 
 - Git

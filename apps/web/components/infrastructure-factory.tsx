@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type ProviderId = "azure" | "aws" | "gcp";
+type ModuleCapability = {
+  id: string;
+  name: string;
+  category: string;
+  maturity: "implemented-validation-only" | "planned";
+  resourceReference?: string;
+  terraformModulePath?: string | null;
+};
+type ProviderCapability = {
+  id: ProviderId;
+  name: string;
+  backend: string;
+  supportedRegions: string[];
+  modules: ModuleCapability[];
+};
+type ServiceCatalogue = { providers: ProviderCapability[] };
+type GeneratedPackage = {
+  configurationId: string;
+  provider: ProviderId;
+  environment: string;
+  moduleId: string;
+  packageSha256: string;
+  packageBytes: number;
+  files: Record<string, string>;
+  packageBase64: string;
+  terraformValidation: string;
+  planStatus: string;
+  applyStatus: string;
+  applyEnabled: boolean;
+};
+
+const fallbackCatalogue: ServiceCatalogue = {
+  providers: [
+    { id: "azure", name: "Microsoft Azure", backend: "Azure Storage · Entra ID/OIDC", supportedRegions: ["eastus", "eastus2", "centralus", "northeurope", "westeurope"], modules: [] },
+    { id: "aws", name: "Amazon Web Services", backend: "S3 · encryption · native lockfile", supportedRegions: ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"], modules: [] },
+    { id: "gcp", name: "Google Cloud Platform", backend: "GCS · object versioning · backend locking", supportedRegions: ["us-central1", "us-east1", "europe-west1", "asia-southeast1"], modules: [] },
+  ],
+};
+
+const providerLabels: Record<ProviderId, string> = { azure: "Azure", aws: "AWS", gcp: "Google Cloud" };
+
+export default function InfrastructureFactory() {
+  const [catalogue, setCatalogue] = useState(fallbackCatalogue);
+  const [catalogueConnected, setCatalogueConnected] = useState(false);
+  const [provider, setProvider] = useState<ProviderId>("azure");
+  const [environment, setEnvironment] = useState("dev");
+  const [projectName, setProjectName] = useState("platform-network");
+  const [region, setRegion] = useState("eastus");
+  const [networkCidr, setNetworkCidr] = useState("10.40.0.0/16");
+  const [subnetCidr, setSubnetCidr] = useState("10.40.1.0/24");
+  const [approvalRequired, setApprovalRequired] = useState(false);
+  const [packageResult, setPackageResult] = useState<GeneratedPackage | null>(null);
+  const [selectedFile, setSelectedFile] = useState("main.tf");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [generating, setGenerating] = useState(false);
+  const selectedProvider = catalogue.providers.find((item) => item.id === provider) ?? fallbackCatalogue.providers[0];
+  const fileNames = useMemo(() => packageResult ? Object.keys(packageResult.files).sort() : [], [packageResult]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/iac/catalogue", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Infrastructure service catalogue is unavailable.");
+        return await response.json() as ServiceCatalogue;
+      })
+      .then((data) => {
+        if (!active || !Array.isArray(data.providers)) return;
+        setCatalogue(data);
+        setCatalogueConnected(true);
+        const next = data.providers.find((item) => item.id === provider);
+        if (next?.supportedRegions?.length) setRegion(next.supportedRegions[0]);
+      })
+      .catch(() => { if (active) setCatalogueConnected(false); });
+    return () => { active = false; };
+  }, []);
+
+  const chooseProvider = (next: ProviderId) => {
+    setProvider(next);
+    const nextProvider = catalogue.providers.find((item) => item.id === next);
+    if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
+    setPackageResult(null);
+    setErrors([]);
+  };
+
+  const generate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setGenerating(true);
+    setErrors([]);
+    setPackageResult(null);
+    try {
+      const response = await fetch("/api/iac/configurations/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          schemaVersion: "1.0", provider, environment, projectName, region,
+          networkCidr, subnetCidr, approvalRequired: environment === "production" || approvalRequired,
+        }),
+      });
+      const data = await response.json() as GeneratedPackage | { errors?: string[] };
+      if (!response.ok || !("files" in data)) {
+        setErrors("errors" in data && data.errors?.length ? data.errors : ["Configuration generation failed."]);
+        return;
+      }
+      setPackageResult(data);
+      setSelectedFile(Object.keys(data.files).sort()[0] ?? "main.tf");
+    } catch {
+      setErrors(["Infrastructure API is unavailable. No configuration package was generated."]);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const download = () => {
+    if (!packageResult) return;
+    const bytes = Uint8Array.from(atob(packageResult.packageBase64), (character) => character.charCodeAt(0));
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    const anchor = document.createElement("a");
+    anchor.href = blobUrl;
+    anchor.download = `${packageResult.configurationId}.zip`;
+    anchor.click();
+    URL.revokeObjectURL(blobUrl);
+  };
+
+  return <div className="ep-content iac-factory">
+    <div className="ep-welcome">
+      <div>
+        <div className="ep-eyebrow"><i/> INFRASTRUCTURE FACTORY / CONFIGURE & GENERATE</div>
+        <h1>Build a cloud foundation<span className="ep-green">.</span></h1>
+        <p>Generate a provider-native network package with remote-state configuration for review.</p>
+      </div>
+      <span className="ep-badge warning">Configuration only · no cloud execution</span>
+    </div>
+
+    <div className="iac-safety-banner" role="status">
+      <strong>Safe generation mode</strong>
+      <span>The API validates inputs and creates a downloadable Terraform package. It does not run Terraform, contact a cloud provider, create state storage, or deploy resources.</span>
+    </div>
+
+    <div className="iac-provider-grid" role="group" aria-label="Cloud provider">
+      {catalogue.providers.map((item) => <button key={item.id} type="button" className={`iac-provider-card ${provider === item.id ? "selected" : ""}`} aria-pressed={provider === item.id} onClick={() => chooseProvider(item.id)}>
+        <span className="iac-provider-mark">{item.id === "azure" ? "A" : item.id === "aws" ? "a" : "G"}</span>
+        <span><strong>{item.name}</strong><small>{item.backend}</small></span>
+        <span className="iac-provider-state">Network · validation-only</span>
+      </button>)}
+    </div>
+
+    <div className="iac-workbench-grid">
+      <form className="ep-panel iac-form" onSubmit={generate}>
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION WIZARD</span><h2>Network baseline</h2></div><span className="ep-badge success">Implemented · validation-only</span></div>
+        <div className="iac-field-grid">
+          <label>Environment<select value={environment} onChange={(event) => { setEnvironment(event.target.value); if (event.target.value === "production") setApprovalRequired(true); }}>
+            <option value="dev">Development</option><option value="test">Test / QA</option><option value="staging">Staging / UAT</option><option value="production">Production</option>
+          </select></label>
+          <label>Project slug<input value={projectName} onChange={(event) => setProjectName(event.target.value)} required minLength={3} maxLength={40} pattern="[a-z][a-z0-9-]*[a-z0-9]" aria-describedby="iac-project-help"/><small id="iac-project-help">Lowercase letters, numbers and hyphens.</small></label>
+          <label>Region<select value={region} onChange={(event) => setRegion(event.target.value)}>{selectedProvider.supportedRegions.map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
+          <label>Network CIDR<input value={networkCidr} onChange={(event) => setNetworkCidr(event.target.value)} required aria-label="Network CIDR"/></label>
+          <label>Private subnet CIDR<input value={subnetCidr} onChange={(event) => setSubnetCidr(event.target.value)} required aria-label="Private subnet CIDR"/></label>
+        </div>
+        <div className="iac-state-summary"><span className="ep-eyebrow">REMOTE STATE CONFIGURATION</span><strong>{selectedProvider.backend}</strong><code>{projectName || "project"}/{environment}/network.tfstate</code><small>Example config only. Backend storage, identity, encryption and access policies must be provisioned separately.</small></div>
+        <label className="iac-approval"><input type="checkbox" checked={environment === "production" || approvalRequired} disabled={environment === "production"} onChange={(event) => setApprovalRequired(event.target.checked)}/><span><strong>Require human approval for production</strong><small>This records the requested gate in the generated package. Approval execution is not implemented.</small></span></label>
+        <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating package…" : "Generate Terraform package"}<span>↗</span></button>
+        {errors.length > 0 && <div className="iac-errors" role="alert"><strong>Configuration was not generated</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
+      </form>
+
+      <div className="iac-side-stack">
+        <section className="ep-panel iac-architecture">
+          <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION PREVIEW</span><h2>Network topology</h2></div><span className="ep-badge">Dynamic</span></div>
+          <svg viewBox="0 0 520 205" role="img" aria-label={`${providerLabels[provider]} ${networkCidr} network containing private subnet ${subnetCidr}`}>
+            <rect x="18" y="22" width="484" height="160" rx="13" className="iac-svg-boundary"/>
+            <text x="36" y="47" className="iac-svg-label">{providerLabels[provider]} · {region} · {environment}</text>
+            <rect x="45" y="72" width="430" height="76" rx="9" className="iac-svg-network"/>
+            <text x="60" y="96" className="iac-svg-title">Private network · {networkCidr || "CIDR pending"}</text>
+            <rect x="60" y="108" width="270" height="25" rx="5" className="iac-svg-subnet"/>
+            <text x="72" y="125" className="iac-svg-title">Private subnet · {subnetCidr || "CIDR pending"}</text>
+            <text x="346" y="124" className="iac-svg-muted">No public IP path</text>
+          </svg>
+          <p className="ep-helper">Diagram reflects the selected provider, region, environment and CIDRs. No resource exists until a separately reviewed apply.</p>
+        </section>
+
+        <section className="ep-panel iac-lifecycle">
+          <div className="ep-panel-head"><div><span className="ep-eyebrow">EXECUTION LIFECYCLE</span><h2>Current state</h2></div><span className="ep-badge warning">Not deployed</span></div>
+          <div><span>Configuration input</span><strong>{packageResult ? "Generated" : "Draft"}</strong></div>
+          <div><span>Terraform CLI validation</span><strong>{packageResult?.terraformValidation ?? "Not run"}</strong></div>
+          <div><span>Terraform plan / approval</span><strong>{packageResult?.planStatus ?? "Not run"}</strong></div>
+          <div><span>Apply / inventory / drift</span><strong>Unavailable</strong></div>
+          <small>Cost estimate unavailable · no price source configured.</small>
+        </section>
+      </div>
+    </div>
+
+    <section className="ep-panel iac-capabilities">
+      <div className="ep-panel-head"><div><span className="ep-eyebrow">SERVICE CATALOGUE · {catalogueConnected ? "API DATA" : "LOCAL CAPABILITY SUMMARY"}</span><h2>{selectedProvider.name} capabilities</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Connected" : "API offline"}</span></div>
+      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}><span><strong>{module.name}</strong><small>{module.category}{module.resourceReference ? ` · ${module.resourceReference}` : ""}</small></span><span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? "Implemented · validation-only" : "Planned"}</span></article>) : <article><span><strong>Network baseline</strong><small>Native VNet / VPC / VPC Network + private subnet module</small></span><span className="ep-badge success">Implemented · validation-only</span></article>}</div>
+      <p className="ep-disclaimer">Only network-baseline has a Terraform module today. Other services are roadmap entries, not deployable modules. {catalogueConnected ? "The catalogue API supplies the detailed provider capability map." : "Connect the API to load the full provider catalogue."}</p>
+    </section>
+
+    {packageResult && <section className="ep-panel iac-generated-package" aria-live="polite">
+      <div className="ep-panel-head"><div><span className="ep-eyebrow">GENERATED PACKAGE · {packageResult.packageBytes.toLocaleString()} BYTES</span><h2>{packageResult.configurationId}</h2></div><button className="ep-primary" type="button" onClick={download}>Download ZIP <span>↓</span></button></div>
+      <div className="iac-package-meta"><span>SHA-256 <code>{packageResult.packageSha256}</code></span><span>Terraform CLI validation <strong>Not run</strong></span><span>Apply <strong>Disabled</strong></span></div>
+      <div className="iac-code-layout"><nav className="iac-file-list" aria-label="Generated Terraform files">{fileNames.map((file) => <button type="button" key={file} className={selectedFile === file ? "active" : ""} onClick={() => setSelectedFile(file)}>{file}</button>)}</nav><pre className="iac-code-view"><code>{packageResult.files[selectedFile] ?? "Choose a file to inspect."}</code></pre></div>
+    </section>}
+  </div>;
+}

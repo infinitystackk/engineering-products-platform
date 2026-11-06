@@ -260,7 +260,7 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
           },
           "identityMode": "oidc",
           "approvalRequired": false,
-          "resourceTypes": ["network", "container-registry"]
+          "resourceTypes": ["network"]
         }
         """;
 

@@ -1,5 +1,9 @@
 # Next Steps — Exact Continuation Plan
 
+## Current feature branch update (2026-11-06)
+
+The active feature branch `codex/multicloud-infra-factory` is based on current `develop` and implements configuration-only Terraform generation for network-baseline across Azure/AWS/GCP. Finish API/frontend CI and review. Keep this as a PR to `develop`; do not release or merge to `main` from this task. Remaining work includes actual Terraform CLI validation, protected planning/approval/apply orchestration, remote-state bootstrap, and non-network modules.
+
 Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; PR #9 merged to develop at `09c66d414d0430f142f53d7e19083f7c1b788d87`. Last checked 2026-11-06 UTC. See `PROJECT_HANDOVER.md` and `BRANCH_INTEGRATION_REPORT.md`.
 
 ## Active milestone

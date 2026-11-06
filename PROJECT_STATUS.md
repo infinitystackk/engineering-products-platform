@@ -1,5 +1,9 @@
 # Project Status
 
+## Current IaC factory work (2026-11-06)
+
+On feature branch `codex/multicloud-infra-factory`, based on current `develop` `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. The IaC workspace now has an API-backed provider catalogue and an offline network-baseline package generator for Azure, AWS and GCP. Only network-baseline is marked implemented; remaining services are roadmap entries. The generator validates configuration and emits deterministic Terraform source/ZIP, while Terraform CLI validation, plans, approval execution, apply, state bootstrap, costs, inventory and drift remain unavailable. No cloud credentials or provider calls are used. Verification is in progress; this branch is not merged.
+
 Last audited: 2026-11-06 (UTC)
 Repository: https://github.com/Ravi-kumar532/engineering-products-platform
 Default branch: `main`; integration branch: `develop`.
