@@ -1,4 +1,4 @@
-name: Local foundation validation
+name: API and PostgreSQL validation
 
 on:
   pull_request:
@@ -11,12 +11,13 @@ permissions:
 
 jobs:
   foundation:
-    name: Validate PostgreSQL and ASP.NET Core API
+    name: Test API and validate PostgreSQL migrations
     runs-on: ubuntu-latest
     env:
       POSTGRES_DB: engineering_products
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ci-only-not-a-secret
+      ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=engineering_products;Username=app;Password=ci-only-not-a-secret
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -24,22 +25,34 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
-      - name: Build API container (includes dotnet restore and publish)
-        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
-
       - name: Start PostgreSQL and wait for health
         run: docker compose up -d --wait
 
       - name: Verify PostgreSQL readiness
         run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
+      - name: Restore tools, run API tests, and apply migrations
+        run: |
+          docker run --rm --network host \
+            -e ConnectionStrings__Postgres \
+            -v "$PWD:/src" -w /src \
+            mcr.microsoft.com/dotnet/sdk:10.0 \
+            bash -lc "dotnet tool restore && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj"
+
+      - name: Build API container
+        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
+
       - name: Start API container
-        run: docker run --detach --name engineering-products-api-ci --publish 127.0.0.1:8080:8080 engineering-products-api:ci
+        run: |
+          docker run --detach --name engineering-products-api-ci --network host \
+            --env ConnectionStrings__Postgres \
+            engineering-products-api:ci
 
       - name: Smoke test API endpoints
         run: |
           for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:8080/health; then
+            if curl --fail --silent http://127.0.0.1:8080/health/live; then
+              curl --fail --silent http://127.0.0.1:8080/health/ready
               curl --fail --silent http://127.0.0.1:8080/
               exit 0
             fi
