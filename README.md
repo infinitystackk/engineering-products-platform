@@ -33,6 +33,12 @@ See [repository structure](docs/architecture/repository-structure.md) and [archi
 - Use Conventional Commits and semantic versioning.
 - Every milestone must build, pass relevant tests, update status documentation, and be reviewed before merge.
 
+## Interactive frontend demo
+
+A shared engineering console is available at `/console`, with dedicated demo workspaces for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC. The console uses deterministic fictional data and browser-local demo state; actions do not provision cloud resources or invoke external services. See [frontend demo plan](FRONTEND_DEMO_PLAN.md), [project status](PROJECT_STATUS.md) and [demo progress](DEMO_PROGRESS.md).
+
+After starting the integrated stack, open http://localhost:3000/console.
+
 ## Getting started
 
 Prerequisites: Git, Docker Engine with Compose v2, .NET 10 SDK, and GNU Make (optional).
