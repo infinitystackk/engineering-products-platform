@@ -16,4 +16,4 @@ app.MapHealthChecks("/health").WithName("Health");
 
 app.Run();
 
-public partial class Program;
+public partial class Program { }
