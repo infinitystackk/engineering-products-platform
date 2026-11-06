@@ -112,5 +112,5 @@ This section supersedes the historical pending/failing status above. PR #9 was m
 
 - PR #4 and #5 were closed as superseded; their branches were preserved because their feature work is already represented in `develop`.
 - `main` was merged into `develop` at `9ad2fb93d9d290df74ade0d0a9b04cf6990f6001`. The merge aligns history and leaves the prior `develop` source tree unchanged.
-- PR #6 is titled `release: promote validated develop to main`, open and mergeable, and remains draft. Its scope, operational boundaries, and CI gates are documented in the PR body.
-- On head `9ad2fb9`, API/PostgreSQL, worker, Compose smoke, Terraform, PowerShell, and frontend typecheck/build passed. Playwright was pending because Chromium installation had not completed. Do not mark the PR ready or merge it until Playwright passes and a reviewer approves the release diff.
+- PR #6 is titled `release: promote validated develop to main`, open, mergeable, and ready for review. Its scope, operational boundaries, and CI gates are documented in the PR body.
+- API/PostgreSQL, worker, Compose smoke, Terraform, PowerShell, frontend typecheck/build, and Playwright all passed on the release candidate. Human review of the 121-file diff remains required before merge.
