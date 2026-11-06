@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-products.example/schemas/engineering-module-1.0.schema.json",
+  "title": "Engineering Platform Module",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "moduleId", "displayName", "domain", "maturity", "capabilities", "integrationContracts"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "moduleId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+    "domain": { "enum": ["platform", "cloud", "delivery", "operations", "ai-data", "data"] },
+    "maturity": { "enum": ["foundation", "demo", "integrated", "production"] },
+    "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 2 } },
+    "integrationContracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "direction", "protocol"],
+        "properties": {
+          "name": { "type": "string" },
+          "direction": { "enum": ["provides", "consumes"] },
+          "protocol": { "enum": ["http-json", "event", "oidc", "artifact", "telemetry"] }
+        }
+      }
+    },
+    "authorizationPolicies": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "telemetry": { "type": "array", "uniqueItems": true, "items": { "enum": ["logs", "metrics", "traces", "audit"] } }
+  }
+}
