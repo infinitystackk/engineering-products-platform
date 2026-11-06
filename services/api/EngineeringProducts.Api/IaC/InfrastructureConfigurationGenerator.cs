@@ -31,8 +31,9 @@ public sealed record InfrastructureConfigurationPackage(
 /// Generates a deterministic, provider-native network-baseline package. This class never invokes
 /// Terraform, reads credentials, contacts a cloud API, or persists generated state.
 /// </summary>
-public static partial class InfrastructureConfigurationGenerator
+public static class InfrastructureConfigurationGenerator
 {
+    private static readonly Regex ProjectNamePattern = new("^[a-z][a-z0-9-]{1,38}[a-z0-9]$", RegexOptions.CultureInvariant);
     private static readonly HashSet<string> RootFields =
     ["schemaVersion", "provider", "environment", "projectName", "region", "networkCidr", "subnetCidr", "approvalRequired"];
     private static readonly HashSet<string> Providers = ["azure", "aws", "gcp"];
@@ -74,7 +75,7 @@ public static partial class InfrastructureConfigurationGenerator
             if (schemaVersion != "1.0") errors.Add("$.schemaVersion must equal 1.0.");
             if (provider is null || !Providers.Contains(provider)) errors.Add("$.provider must be azure, aws, or gcp.");
             if (environment is null || !Environments.Contains(environment)) errors.Add("$.environment must be dev, test, staging, or production.");
-            if (projectName is null || !ProjectNameRegex().IsMatch(projectName))
+            if (projectName is null || !ProjectNamePattern.IsMatch(projectName))
                 errors.Add("$.projectName must be a 3-40 character lowercase slug starting with a letter.");
             if (region is null || !IsSupportedRegion(provider, region))
                 errors.Add("$.region is not in the supported region list for the selected provider.");
@@ -273,6 +274,4 @@ public static partial class InfrastructureConfigurationGenerator
         }
         return buffer.ToArray();
     }
-
-    private static partial Regex ProjectNameRegex() => new("^[a-z][a-z0-9-]{1,38}[a-z0-9]$", RegexOptions.CultureInvariant);
 }
