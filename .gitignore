@@ -1,0 +1,51 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node
+node_modules/
+.next/
+dist/
+coverage/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Go
+/vendor/
+
+# Build and package output
+artifacts/
+packages/
+*.zip
+*.sha256
+*.sbom.json
+
+# Logs and local data
+*.log
+tmp/
+temp/
