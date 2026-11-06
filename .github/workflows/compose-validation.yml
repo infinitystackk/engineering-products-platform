@@ -174,7 +174,11 @@ jobs:
           for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
             curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug returned a non-success response"
-            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
+            workspace_marker="Included in this workspace"
+            if [ "$slug" = "iac" ]; then
+              workspace_marker="Safe generation mode"
+            fi
+            grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
           done
           curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||

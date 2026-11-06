@@ -75,7 +75,7 @@ test("IaC factory generates a reviewable package and keeps apply disabled", asyn
   await expect(page.getByRole("heading", { name: "platform-network-dev-azure-network" })).toBeVisible();
   await expect(page.getByText("Terraform CLI validation", { exact: false }).last()).toBeVisible();
   await expect(page.getByRole("button", { name: /Download ZIP/ })).toBeVisible();
-  await expect(page.getByText("Apply", { exact: true }).locator("..")).toContainText("Disabled");
+  await expect(page.locator(".iac-package-meta")).toContainText(/Apply\s+Disabled/);
 });
 
 test("product search and category filters narrow the catalogue", async ({ page }) => {
