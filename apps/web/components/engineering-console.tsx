@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { chartSeries, environments, initialActivity, products, projects, type ProductId } from "@/lib/demo-data";
+import { chartSeries, initialActivity, products, type ProductId } from "@/lib/demo-data";
 import InfrastructureFactory from "@/components/infrastructure-factory";
+import WorkspaceContext from "@/components/workspace-context";
 
 type Activity = { id:string; title:string; detail:string; time:string; tone:string };
 type DemoState = { activity:Activity[]; incidents:number; deployments:number; alerts:number; runs:number; notes:Record<string,string> };
@@ -33,7 +34,7 @@ export default function EngineeringConsole() {
   const [activeNav,setActiveNav] = useState(current || isProducts ? "Products" : "Overview");
   const [sectionView,setSectionView] = useState("Overview");
   const [environment,setEnvironment] = useState("Development");
-  const [project,setProject] = useState(projects[0]);
+  const [project,setProject] = useState("Platform Core");
   const [theme,setTheme] = useState<"dark"|"light">("dark");
   const [query,setQuery] = useState("");
   const [palette,setPalette] = useState(false);
@@ -46,6 +47,8 @@ export default function EngineeringConsole() {
   const [prompt,setPrompt] = useState("Summarize the latest deployment risks for the platform.");
   const [logQuery,setLogQuery] = useState("");
   const [running,setRunning] = useState(false);
+
+  const onContextChange=useCallback((projectName:string,environmentName:string)=>{setProject(projectName);setEnvironment(environmentName)},[]);
 
   useEffect(()=>{ try { const raw=localStorage.getItem(STORAGE_KEY); if(raw) setState({...defaults,...JSON.parse(raw)}); } catch {} setHydrated(true); },[]);
   useEffect(()=>{ if(hydrated) localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); },[state,hydrated]);
@@ -114,8 +117,8 @@ export default function EngineeringConsole() {
 
   const navItems=[["Overview","◫"],["Products","▦"],["Infrastructure","⌁"],["Deployments","↗"],["Workflows","⌘"],["Monitoring","◉"],["Activity","◷"],["Integrations","⎇"],["Settings","⚙"]];
   return <div className={`ep-app ${theme}`}>
-    <aside className="ep-sidebar"><button className="ep-brand" onClick={()=>router.push("/console")}><span className="ep-brand-mark">EP</span><span>engineering<span>platform</span></span></button><div className="ep-workspace-label">WORKSPACE</div><button className="ep-workspace-switch" onClick={()=>notify("Workspace switcher is demo-only")}><span className="ep-workspace-avatar">P</span><span><strong>Platform team</strong><small>Free demo workspace</small></span><b>⌄</b></button><div className="ep-nav-label">PLATFORM</div><nav className="ep-side-nav">{navItems.map(([label,glyph])=><button key={label} className={activeNav===label?"active":""} onClick={()=>{if(label==="Overview"||label==="Products")go(label);else if(label==="Infrastructure"){setActiveNav(label);router.push("/console/products/iac")}else if(label==="Monitoring"){setActiveNav(label);router.push("/console/products/monitoring")}else{setActiveNav(label);setSectionView(label);router.push("/console")}}}><span>{glyph}</span>{label}{label==="Activity"&&<i>{state.activity.length}</i>}</button>)}</nav><div className="ep-sidebar-bottom"><div className="ep-upgrade-card"><span>✦ PLATFORM INSIGHT</span><strong>One control plane.<br/>Less context switching.</strong><button onClick={()=>go("Products")}>Explore modules ↗</button></div><div className="ep-user"><span className="ep-user-avatar">RC</span><span><strong>Demo operator</strong><small>Platform engineer</small></span><button onClick={()=>notify("Profile settings are demo-only")}>•••</button></div></div></aside>
-    <main className="ep-main"><header className="ep-topbar"><div className="ep-breadcrumb"><span>Workspace</span><b>/</b><strong>{current?.name|| (isProducts?"Products":sectionView)}</strong></div><div className="ep-top-actions"><label className="ep-global-search"><span>⌕</span><input aria-label="Open command search" placeholder="Search anything…" onFocus={()=>setPalette(true)} readOnly/><kbd>⌘ K</kbd></label><select aria-label="Project" value={project} onChange={e=>setProject(e.target.value)}>{projects.map(p=><option key={p}>{p}</option>)}</select><select aria-label="Environment" value={environment} onChange={e=>setEnvironment(e.target.value)}>{environments.map(e=><option key={e}>{e}</option>)}</select><button className="ep-icon-button" aria-label="Notifications" onClick={()=>setNotifications(v=>!v)}>♧<i/></button><button className="ep-icon-button" aria-label="Toggle theme" onClick={()=>setTheme(t=>t==="dark"?"light":"dark")}>{theme==="dark"?"☼":"☾"}</button><button className="ep-avatar" onClick={()=>notify("Signed in as Demo operator")}>RC</button></div></header>
+    <aside className="ep-sidebar"><button className="ep-brand" onClick={()=>router.push("/console")}><span className="ep-brand-mark">EP</span><span>engineering<span>platform</span></span></button><div className="ep-workspace-label">WORKSPACE</div><button className="ep-workspace-switch" onClick={()=>router.push("/account")}><span className="ep-workspace-avatar">W</span><span><strong>Workspace context</strong><small>Tenant-scoped when signed in</small></span><b>↗</b></button><div className="ep-nav-label">PLATFORM</div><nav className="ep-side-nav">{navItems.map(([label,glyph])=><button key={label} className={activeNav===label?"active":""} onClick={()=>{if(label==="Overview"||label==="Products")go(label);else if(label==="Infrastructure"){setActiveNav(label);router.push("/console/products/iac")}else if(label==="Monitoring"){setActiveNav(label);router.push("/console/products/monitoring")}else{setActiveNav(label);setSectionView(label);router.push("/console")}}}><span>{glyph}</span>{label}{label==="Activity"&&<i>{state.activity.length}</i>}</button>)}</nav><div className="ep-sidebar-bottom"><div className="ep-upgrade-card"><span>✦ PLATFORM INSIGHT</span><strong>One control plane.<br/>Less context switching.</strong><button onClick={()=>go("Products")}>Explore modules ↗</button></div><div className="ep-user"><span className="ep-user-avatar">A</span><span><strong>Account</strong><small>Manage session</small></span><button aria-label="Open account" onClick={()=>router.push("/account")}>↗</button></div></div></aside>
+    <main className="ep-main"><header className="ep-topbar"><div className="ep-breadcrumb"><span>Workspace</span><b>/</b><strong>{current?.name|| (isProducts?"Products":sectionView)}</strong></div><div className="ep-top-actions"><label className="ep-global-search"><span>⌕</span><input aria-label="Open command search" placeholder="Search anything…" onFocus={()=>setPalette(true)} readOnly/><kbd>⌘ K</kbd></label><WorkspaceContext onContextChange={onContextChange}/><button className="ep-icon-button" aria-label="Notifications" onClick={()=>setNotifications(v=>!v)}>♧<i/></button><button className="ep-icon-button" aria-label="Toggle theme" onClick={()=>setTheme(t=>t==="dark"?"light":"dark")}>{theme==="dark"?"☼":"☾"}</button><a className="ep-avatar" href="/account" aria-label="Account">A</a></div></header>
     {current?renderProduct():isProducts?renderProducts():sectionView!=="Overview"?renderPlatformSection():renderOverview()}
     <footer className="ep-footer"><span>ENGINEERING PRODUCTS PLATFORM <b>·</b> DEMO ENVIRONMENT</span><span><i/> All demo services operational <b>·</b> v0.2.0</span></footer></main>
     {toast&&<div className="ep-toast"><span>✓</span>{toast}</div>}

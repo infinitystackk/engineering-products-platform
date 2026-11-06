@@ -17,6 +17,8 @@ Migrations create the `catalogue`, `product_registry`, `platform_identity` and `
 
 Workspace routes currently support project list/detail/create/update/archive and environment list/create/update/archive under `/api/workspaces/projects`. Project and environment records are isolated by tenant and project ownership. A cross-tenant project ID returns 404, avoiding object-existence disclosure.
 
+The Next.js console uses the same-origin `/api/workspaces/*` BFF allowlist for authenticated project/environment selection and create/archive interactions. Signed-out visitors see the clearly labeled demo context and can open `/account` to sign in; the account cookie is forwarded only to the allowlisted workspace routes.
+
 The Development API creates a random ephemeral session-signing key if none is configured. This is safe for localhost exploration and invalidates sessions on API restart. Production requires `Authentication:Jwt:SigningKey` from a secret store and must not use the local-password endpoints until OIDC is implemented.
 
 ## Local run

@@ -74,6 +74,48 @@ test("account registration collects a workspace and password policy inputs", asy
   await expect(page.getByText(/12 or more characters/)).toBeVisible();
 });
 
+test("workspace manager creates persisted projects and environments through the same-origin API", async ({ page }) => {
+  const projectId = "46a84773-92c5-4909-81ce-60067aa6d90b";
+  const environmentId = "e42a282d-f7a6-4280-b64d-047d16be55de";
+  let projects: Array<{ id: string; slug: string; name: string; description: string; status: string }> = [];
+  let environments: Array<{ id: string; projectId: string; slug: string; name: string; tier: string; status: string }> = [];
+  await page.route("**/api/workspaces/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/workspaces/projects" && request.method() === "GET")
+      return route.fulfill({ json: projects });
+    if (url.pathname === "/api/workspaces/projects" && request.method() === "POST") {
+      const body = request.postDataJSON() as { name: string; slug?: string };
+      const created = { id: projectId, slug: body.slug ?? "secure-catalog", name: body.name, description: "", status: "active" };
+      projects = [created];
+      return route.fulfill({ status: 201, json: created });
+    }
+    if (url.pathname === `/api/workspaces/projects/${projectId}/environments` && request.method() === "GET")
+      return route.fulfill({ json: environments });
+    if (url.pathname === `/api/workspaces/projects/${projectId}/environments` && request.method() === "POST") {
+      const body = request.postDataJSON() as { name: string; tier: string };
+      const created = { id: environmentId, projectId, slug: "production-eu", name: body.name, tier: body.tier, status: "active" };
+      environments = [created];
+      return route.fulfill({ status: 201, json: created });
+    }
+    return route.fulfill({ status: 404, json: { error: "Unexpected workspace route" } });
+  });
+
+  await page.goto("/console");
+  await page.getByRole("button", { name: "Manage" }).waitFor();
+  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByLabel("Project name").fill("Secure Catalog");
+  await page.getByPlaceholder("derived-from-name").fill("secure-catalog");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("combobox", { name: "Project" })).toHaveValue(projectId);
+  await page.getByLabel("Environment name").fill("Production EU");
+  await page.getByLabel("Tier").selectOption("production");
+  await page.getByRole("button", { name: "Create environment" }).click();
+  await expect(page.getByRole("combobox", { name: "Environment" })).toHaveValue(environmentId);
+  await expect(page.getByRole("combobox", { name: "Project" })).toContainText("Secure Catalog");
+  await expect(page.getByRole("combobox", { name: "Environment" })).toContainText("Production EU");
+});
+
 test("command palette, theme and IaC provider controls work", async ({ page }) => {
   await page.goto("/console");
   await page.keyboard.press("Control+k");
