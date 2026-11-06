@@ -13,6 +13,7 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - [x] Product Manifest v1.0 contract, JSON Schema and deterministic validation.
 - [x] ZIP/TAR.GZ inspection, SHA-256 validation, unsafe path/link/special-entry rejection and resource bounds.
 - [x] Separate .NET 10 deterministic ZIP Product Factory worker with sidecar manifest and reproducibility tests.
+- [x] Product template v1.0 schema, versioned cloud-foundation fixture, allowlisted tool/operation validator, bounded validation API and negative/positive test cases.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
 - [x] Next.js storefront foundation connected to Catalogue API.
 - [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
@@ -26,9 +27,9 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - [x] Governing merged project specification and repository audit.
 
 ## CI evidence
-- Earlier run [42221788426](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42221788426): API/PostgreSQL job passed after explicit shell command fix for the migration container; integrated demo job was still running at last inspection.
-- Run [42222003615](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42222003615): API/PostgreSQL job passed. Demo stack built and started; storefront/seeded-catalogue smoke test was still running at last inspection.
-- Newer runs are queued/in progress for frontend, workflow, PowerShell and pipeline changes. Do not mark those changes green until their own runs finish.
+- Run [42221788426](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42221788426): API/PostgreSQL job passed after explicit shell command fix; demo stack job later failed in the storefront/seed smoke step.
+- Run [42222003615](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42222003615): API/PostgreSQL job passed. Demo stack built and started, but the smoke-test step remained stuck; subsequent commits bound curl and total retry duration.
+- Pester workflow run [42222832319](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42222832319) passed. Latest full CI run [42222986690](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42222986690) is queued for the Product Factory validator and integrated demo changes; do not mark those changes green until it finishes.
 - Previous failed demo attempts exposed migration entrypoint invocation; the Compose migration and seed containers now use explicit Bash entrypoints.
 - Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
