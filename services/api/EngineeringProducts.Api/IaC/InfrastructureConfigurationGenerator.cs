@@ -146,9 +146,7 @@ public static class InfrastructureConfigurationGenerator
         var subnetStart = (ulong)subnetAddress;
         var networkEnd = networkStart + networkSize - 1;
         var subnetEnd = subnetStart + subnetSize - 1;
-        return networkStart % networkSize == 0 && subnetStart % subnetSize == 0 &&
-               subnetStart > networkStart && subnetEnd < networkEnd &&
-               subnetStart >= networkStart && subnetEnd <= networkEnd;
+        return subnetStart >= networkStart && subnetEnd <= networkEnd;
     }
 
     private static bool IsPrivateIpv4(uint address) =>
