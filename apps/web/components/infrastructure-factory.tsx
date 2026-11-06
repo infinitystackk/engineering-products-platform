@@ -130,7 +130,7 @@ export default function InfrastructureFactory() {
     <div className="ep-welcome">
       <div>
         <div className="ep-eyebrow"><i/> INFRASTRUCTURE FACTORY / CONFIGURE & GENERATE</div>
-        <h1>Build a cloud foundation<span className="ep-green">.</span></h1>
+        <h1>Infrastructure as Code<span className="ep-green">.</span></h1>
         <p>Generate a provider-native network package with remote-state configuration for review.</p>
       </div>
       <span className="ep-badge warning">Configuration only · no cloud execution</span>
