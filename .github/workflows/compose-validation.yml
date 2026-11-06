@@ -1,4 +1,4 @@
-name: Compose validation
+name: Local foundation validation
 
 on:
   pull_request:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  compose:
-    name: Validate PostgreSQL development service
+  foundation:
+    name: Validate PostgreSQL and ASP.NET Core API
     runs-on: ubuntu-latest
     env:
       POSTGRES_DB: engineering_products
@@ -24,12 +24,32 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
+      - name: Build API container (includes dotnet restore and publish)
+        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
+
       - name: Start PostgreSQL and wait for health
         run: docker compose up -d --wait
 
       - name: Verify PostgreSQL readiness
         run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
-      - name: Stop services
+      - name: Start API container
+        run: docker run --detach --name engineering-products-api-ci --publish 127.0.0.1:8080:8080 engineering-products-api:ci
+
+      - name: Smoke test API endpoints
+        run: |
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              curl --fail --silent http://127.0.0.1:8080/
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs engineering-products-api-ci
+          exit 1
+
+      - name: Stop local services
         if: always()
-        run: docker compose down -v
+        run: |
+          docker stop engineering-products-api-ci || true
+          docker compose down -v
