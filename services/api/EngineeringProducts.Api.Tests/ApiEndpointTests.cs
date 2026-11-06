@@ -22,7 +22,7 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     public ApiEndpointTests(WebApplicationFactory<Program> factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
     }
 
     [Fact]
