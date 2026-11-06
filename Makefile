@@ -1,4 +1,4 @@
-.PHONY: help setup db-up db-down db-logs db-ps db-shell compose-config api-test db-migrate
+.PHONY: help setup db-up db-down db-logs db-ps db-shell compose-config api-test db-migrate demo-up demo-down demo-logs demo-ps
 
 .DEFAULT_GOAL := help
 
@@ -33,3 +33,19 @@ api-test: ## Run API automated tests (requires .NET 10 SDK)
 db-migrate: ## Apply EF Core migrations (export ConnectionStrings__Postgres first)
 	dotnet tool restore
 	dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+
+DEMO_COMPOSE = docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml
+
+demo-up: ## Start the integrated API, Product Factory seed, PostgreSQL, and storefront demo
+	$(DEMO_COMPOSE) up --build -d
+	@echo "Storefront: http://localhost:3000"
+	@echo "API:        http://localhost:8080"
+
+demo-down: ## Stop the demo stack while preserving the PostgreSQL volume
+	$(DEMO_COMPOSE) down
+
+demo-logs: ## Follow logs from all demo services
+	$(DEMO_COMPOSE) logs -f
+
+demo-ps: ## Show demo service status
+	$(DEMO_COMPOSE) ps
