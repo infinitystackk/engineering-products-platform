@@ -1,0 +1,32 @@
+name: Compose validation
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Validate PostgreSQL development service
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: engineering_products
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+    steps:
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Start PostgreSQL and wait for health
+        run: docker compose up -d --wait
+
+      - name: Verify PostgreSQL readiness
+        run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
