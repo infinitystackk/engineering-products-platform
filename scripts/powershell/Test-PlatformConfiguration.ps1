@@ -12,7 +12,6 @@ $modulePath = Join-Path -Path $PSScriptRoot -ChildPath '../modules/Platform.Auto
 Import-Module $modulePath -Force
 
 try {
-    $env:PLATFORM_ENVIRONMENT = if ($env:PLATFORM_ENVIRONMENT) { $env:PLATFORM_ENVIRONMENT } else { $EnvironmentName }
     $result = Test-PlatformConfiguration -EnvironmentName $EnvironmentName
     $result | ConvertTo-Json -Depth 4
 }
