@@ -38,7 +38,7 @@ public sealed class InfrastructurePlanValidatorTests
     [InlineData("gcp")]
     public void Accepts_each_supported_cloud_provider(string provider)
     {
-        var json = ValidPlan.Replace("\"azure\"", $"\{provider}\"", StringComparison.Ordinal);
+        var json = ValidPlan.Replace("\"azure\"", "\"" + provider + "\"", StringComparison.Ordinal);
         var result = InfrastructurePlanValidator.Validate(json);
         Assert.True(result.IsValid, string.Join("; ", result.Errors));
     }
@@ -46,8 +46,7 @@ public sealed class InfrastructurePlanValidatorTests
     [Fact]
     public void Rejects_production_without_approval()
     {
-        var json = ValidPlan.Replace("\"dev\"", "\"production\"", StringComparison.Ordinal)
-            .Replace("\"approvalRequired\": false", "\"approvalRequired\": false", StringComparison.Ordinal);
+        var json = ValidPlan.Replace("\"dev\"", "\"production\"", StringComparison.Ordinal);
         var result = InfrastructurePlanValidator.Validate(json);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("approval gate", StringComparison.Ordinal));
