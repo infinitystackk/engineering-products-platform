@@ -99,7 +99,7 @@ jobs:
             sleep 5
           done
           grep -q "Sample Cloud Foundation" /tmp/storefront.html
-          docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
             -c "SELECT current_database(), current_schema(), current_setting('search_path'); SELECT schemaname, tablename FROM pg_tables WHERE tablename = '__EFMigrationsHistory';"
           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html
           grep -q "Operational pulse" /tmp/console.html
