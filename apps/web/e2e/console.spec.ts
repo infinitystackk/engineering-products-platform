@@ -29,6 +29,7 @@ test("demo action is recorded and persists after refresh", async ({ page }) => {
   await page.goto("/console/products/mlops");
   await page.getByRole("button", { name: /Start training run/ }).first().click();
   await expect(page.locator(".ep-toast")).toContainText("Start training run", { timeout: 5000 });
+  await page.waitForFunction(() => localStorage.getItem("engineering-platform-demo-v1")?.includes("Start training run") === true);
   await page.goto("/console");
   await expect(page.getByText("Start training run").first()).toBeVisible();
   await page.reload();
@@ -50,11 +51,11 @@ test("command palette, theme and IaC provider controls work", async ({ page }) =
 
 test("product search and category filters narrow the catalogue", async ({ page }) => {
   await page.goto("/console/products");
-  await page.getByRole("textbox", { name: "Search products and capabilities..." }).fill("prompt");
+  await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("prompt");
   await expect(page.getByRole("heading", { name: "LLMOps" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Search products and capabilities..." }).fill("");
-  await page.getByRole("combobox").selectOption("Delivery");
+  await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("");
+  await page.locator(".ep-toolbar select").selectOption("Delivery");
   await expect(page.getByRole("heading", { name: "DevOps" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
 });
