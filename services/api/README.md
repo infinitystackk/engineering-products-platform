@@ -1,21 +1,31 @@
 # Platform API
 
 ## Current implementation
-A minimal ASP.NET Core 10 API foundation is provided in `EngineeringProducts.Api/`:
+
+The ASP.NET Core 10 API in `EngineeringProducts.Api/` currently provides:
 - `GET /`: service identity response.
-- `GET /health`: process health endpoint.
-- Problem Details exception handling.
-- Built-in structured logging defaults.
-- Multi-stage, non-root container image.
+- `GET /health/live`: process liveness; independent of PostgreSQL.
+- `GET /health/ready`: readiness backed by PostgreSQL connectivity.
+- EF Core 10 with the Npgsql provider.
+- Environment-based database connection configuration.
+- Explicit EF Core migrations; the API does not migrate the database at startup.
+- Problem Details exception handling and a non-root multi-stage container image.
+
+The initial migration creates the empty `catalogue` and `product_registry` schemas. Domain entities and business endpoints are not implemented yet.
 
 ## Local run
-Install the .NET 10 SDK, then run:
+
+Install the .NET 10 SDK and Docker Compose v2. Start PostgreSQL with `make db-up`, then export the connection string described in [database migrations](../../docs/development/database-migrations.md).
+
+Run the API:
 
 ```sh
 dotnet run --project services/api/EngineeringProducts.Api
 ```
 
-The default development URL is printed by ASP.NET Core. Check `/health` on that URL.
+## Tests and migrations
 
-## Architecture evolution
-Keep transport endpoints thin. Add application use cases and domain modules as separate projects only when there is real business logic to isolate. PostgreSQL/EF Core, migrations, authentication, and module implementations are not yet configured.
+- `make api-test`: run API integration tests (requires PostgreSQL and `ConnectionStrings__Postgres`).
+- `make db-migrate`: apply reviewed migrations explicitly.
+
+Keep transport endpoints thin. Add application use cases and module boundaries as business behavior is introduced.
