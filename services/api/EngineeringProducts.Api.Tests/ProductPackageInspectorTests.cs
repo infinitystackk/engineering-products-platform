@@ -38,6 +38,18 @@ public sealed class ProductPackageInspectorTests
     }
 
     [Fact]
+    public async Task Tar_gzip_with_unsafe_paths_is_rejected()
+    {
+        var bytes = CreateTarGzip(("../outside.txt", "unsafe"));
+        var manifest = Manifest(bytes) with { PackageFormat = "tar.gz" };
+
+        var result = await new ProductPackageInspector().InspectAsync(manifest, new MemoryStream(bytes));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("unsafe path", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Empty_zip_archive_is_rejected()
     {
         var bytes = CreateZip();
