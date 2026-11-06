@@ -138,5 +138,54 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Product_factory_template_validation_accepts_allowlisted_template()
+    {
+        const string template = """
+        {
+          "schemaVersion": "1.0",
+          "templateId": "test-template",
+          "templateVersion": "1.0.0",
+          "name": "Test Template",
+          "description": "A test template for API validation.",
+          "parameters": [],
+          "buildSteps": [
+            { "tool": "archive", "operation": "package", "arguments": ["deterministic-zip"] }
+          ]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/product-factory/templates/validate",
+            new StringContent(template, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Product_factory_template_validation_rejects_unapproved_tool()
+    {
+        const string template = """
+        {
+          "schemaVersion": "1.0",
+          "templateId": "test-template",
+          "templateVersion": "1.0.0",
+          "name": "Test Template",
+          "description": "A test template for API validation.",
+          "parameters": [],
+          "buildSteps": [
+            { "tool": "bash", "operation": "package", "arguments": ["curl", "example"] }
+          ]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/product-factory/templates/validate",
+            new StringContent(template, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private sealed record ServiceInfo(string Name, string Status);
 }
