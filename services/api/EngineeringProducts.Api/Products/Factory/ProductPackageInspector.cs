@@ -25,8 +25,8 @@ public sealed class ProductPackageInspector(ProductPackageInspectionOptions? opt
         if (!package.CanRead)
             errors.Add("Package stream must be readable.");
 
-        if (_options.MaxPackageBytes <= 0 || _options.MaxArchiveEntries <= 0 ||
-            _options.MaxExpandedBytes <= 0 || _options.MaxEntryBytes <= 0)
+        if (_options.MaxPackageBytes <= 0 || _options.MaxPackageBytes > int.MaxValue ||
+            _options.MaxArchiveEntries <= 0 || _options.MaxExpandedBytes <= 0 || _options.MaxEntryBytes <= 0)
             throw new InvalidOperationException("Package inspection limits must all be positive.");
 
         if (errors.Count > 0 || !package.CanRead)
@@ -107,8 +107,8 @@ public sealed class ProductPackageInspector(ProductPackageInspectionOptions? opt
                     errors.Add($"Archive contains an unsafe path: {entry.FullName}");
 
                 var unixFileType = (entry.ExternalAttributes >> 16) & 0xF000;
-                if (unixFileType == 0xA000)
-                    errors.Add($"Archive contains a symbolic link: {entry.FullName}");
+                if (unixFileType != 0 && unixFileType != 0x8000 && unixFileType != 0x4000)
+                    errors.Add($"Archive contains a link or special file: {entry.FullName}");
 
                 if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
                     continue;
@@ -139,6 +139,9 @@ public sealed class ProductPackageInspector(ProductPackageInspectionOptions? opt
         {
             errors.Add("ZIP archive could not be read.");
         }
+
+        if (count == 0)
+            errors.Add("Archive must contain at least one entry.");
 
         return new ArchiveInspection(count, expanded);
     }
@@ -210,6 +213,9 @@ public sealed class ProductPackageInspector(ProductPackageInspectionOptions? opt
             errors.Add("TAR.GZ archive could not be read.");
         }
 
+        if (count == 0)
+            errors.Add("Archive must contain at least one entry.");
+
         return new ArchiveInspection(count, expanded);
     }
 
@@ -223,7 +229,10 @@ public sealed class ProductPackageInspector(ProductPackageInspectionOptions? opt
             (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':'))
             return false;
 
-        return normalized.Split('/').All(segment => segment is not ("." or ".."));
+        var segments = normalized.Split('/');
+        if (segments.Length > 1 && segments[^1].Length == 0)
+            segments = segments[..^1];
+        return segments.All(segment => segment.Length > 0 && segment is not ("." or ".."));
     }
 
     private static async Task<long> CountBytesAsync(
