@@ -68,3 +68,11 @@ test("console remains usable on a narrow viewport", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Monitoring/ })).toBeVisible();
   await expect(page.getByText("Recent logs")).toBeVisible();
 });
+
+test("primary platform navigation opens its functional views", async ({ page }) => {
+  await page.goto("/console");
+  for (const section of ["Deployments", "Workflows", "Activity", "Integrations", "Settings"]) {
+    await page.locator(".ep-side-nav").getByRole("button", { name: section }).click();
+    await expect(page.getByRole("heading", { name: section, exact: true })).toBeVisible();
+  }
+});
