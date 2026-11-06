@@ -30,7 +30,7 @@ See [docs/architecture/repository-structure.md](docs/architecture/repository-str
 - Every milestone must build, pass relevant tests, update status documentation, and be reviewed before merge.
 
 ## Getting started
-Prerequisites and runnable commands will be added with the local development foundation. Do not assume the application is runnable yet.
+Prerequisites: Git, Docker Engine with Compose v2, and GNU Make (optional).\n\n1. Run `make setup`.\n2. Edit `.env` and set a unique local-only PostgreSQL password.\n3. Run `make db-up` and verify with `make db-ps`.\n4. Run the API locally with `dotnet run --project services/api/EngineeringProducts.Api` after installing the .NET 10 SDK.\n\nSee [docs/development](docs/development/README.md) for commands and safety notes. The API currently exposes only `/` and `/health`; database integration is the next backend milestone.
 
 ## Project status
 The repository bootstrap and engineering standards are being established. Application features, payment integration, and production deployment are not yet implemented. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
