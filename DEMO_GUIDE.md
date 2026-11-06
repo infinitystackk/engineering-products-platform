@@ -37,7 +37,7 @@ make demo-ps
 Expected URLs (intended endpoints; **not confirmed running during handover**):
 - Storefront: http://localhost:3000/
 - Engineering console: http://localhost:3000/console
-- Product catalogue: http://localhost:3000/console/products (route is currently missing and is the next fix)
+- Product catalogue: http://localhost:3000/console/products (static route added on PR #9; awaiting latest Compose smoke verification)
 - API: http://localhost:8080/
 - Liveness: http://localhost:8080/health/live
 - Readiness: http://localhost:8080/health/ready
@@ -107,12 +107,15 @@ npm run test:e2e
 
 There are no demo credentials. The console is not authenticated. All product workspace operations and integration status displays are sample/local simulations. GitHub connector row is informational/read-only demo text, not proof of a live connector session.
 
-## Current known demo issues
+## Current verification and known limitations
 
-- `/console/products` does not have a static App Router page; it currently resolves through `[slug]` and renders the unknown-module view. Fix this before demoing catalogue search/filter.
-- Latest frontend CI: typecheck and production build passed; Playwright failed (4 passed, 2 failed) due to command-palette accessible-name mismatch and missing product index route.
-- Latest integrated Compose smoke job failed. API/PostgreSQL tests and worker build passed. Compose logs show EF `__EFMigrationsHistory` relation-not-found during smoke/startup path despite migration/seed logs; root cause is unconfirmed.
-- Localhost was not started or browser-tested during handover. URLs above are intended, not verified live.
+- Frontend CI passed typecheck, production build and Playwright on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115` ([run 42232693229](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693229)).
+- Integrated CI run [42235332198](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42235332198): API/PostgreSQL migration and test job passed; worker build/test job passed; Compose smoke failed. API readiness and the seeded catalogue API both passed, but the homepage rendered the API-error empty state.
+- A follow-up adds a direct Node fetch from inside the web container to `http://api:8080`, checks both filtered/unfiltered catalogue endpoints, and logs storefront API fetch exceptions. Its workflow runs [42236705796](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42236705796) and [42236706292](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42236706292) were pending at the last check; do not assume a result.
+- The EF initial `__EFMigrationsHistory` relation-not-found log is followed by successful migrations, seeding, and a visible history table in the diagnostic output. It is not the proven cause of the homepage failure.
+- No local Compose stack or browser walkthrough has been executed in this environment. The localhost URLs are documented instructions, not confirmed live endpoints.
+
+The storefront currently has a read-only catalogue and portfolio. Product detail pages, customer accounts, cart, checkout, order history, and secure customer downloads are not implemented. Console workspace operations are browser-local simulations; no real cloud, cluster, model-provider, pipeline execution, or payment action is connected.
 
 ## Credentials and security
 

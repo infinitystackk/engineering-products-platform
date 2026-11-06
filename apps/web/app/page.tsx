@@ -39,7 +39,8 @@ export default async function Home() {
   let apiError = false;
   try {
     products = await getProducts();
-  } catch {
+  } catch (error) {
+    console.error("[storefront] Catalogue API request failed", error);
     apiError = true;
   }
 

@@ -88,25 +88,99 @@ jobs:
       - name: Start demo stack
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 
-      - name: Smoke test storefront and seeded catalogue
+      - name: Smoke test API, seeded catalogue, storefront and workspaces
+        shell: bash
         run: |
+          set -euo pipefail
+
+          diagnose() {
+            echo "::error::$1"
+            echo "---- API logs ----"
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs api || true
+            echo "---- Demo seed logs ----"
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs demo-seed || true
+            echo "---- PostgreSQL migration-history location ----"
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db \
+              psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+              -c "SELECT current_database(), current_schema(), current_setting('search_path'); SELECT schemaname, tablename FROM pg_tables WHERE tablename = '__EFMigrationsHistory';" || true
+            exit 1
+          }
+
+          echo "Checkpoint 1/5: wait for API database readiness"
+          api_ready=false
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:8080/health/ready > /tmp/api-ready.json; then
+              api_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$api_ready" != true ]; then
+            diagnose "API readiness did not become healthy within 60 seconds"
+          fi
+          cat /tmp/api-ready.json
+
+          echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
+          if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
+            "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
+            diagnose "Unfiltered catalogue API request failed"
+          fi
+          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
+            diagnose "Unfiltered catalogue API response is missing the seeded sample product"
+          fi
+          if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
+            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
+            diagnose "Category-filtered catalogue API request failed"
+          fi
+          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
+            diagnose "Category-filtered catalogue API response is missing the seeded sample product"
+          fi
+          cat /tmp/catalogue-all.json
+
+          echo "Checkpoint 3/6: verify web container API connectivity and runtime configuration"
+          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T web \
+            node -e 'const url = process.env.PLATFORM_API_URL; if (!url) throw new Error("PLATFORM_API_URL is not set in the web container"); fetch(url + "/api/catalogue/products").then(async response => { const body = await response.text(); console.log("PLATFORM_API_URL=" + url); console.log("Catalogue HTTP " + response.status + ": " + body); if (!response.ok || !body.includes("sample-cloud-foundation")) process.exit(1); }).catch(error => { console.error("Web-container catalogue fetch failed:", error); process.exit(1); });' ||
+            diagnose "Web container cannot fetch the seeded catalogue API using its runtime PLATFORM_API_URL"
+
+          echo "Checkpoint 4/6: verify storefront server-rendered product"
+          storefront_ready=false
           for attempt in {1..24}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html; then
-              if grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
-                break
-              fi
+            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
+              grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
+              storefront_ready=true
+              break
             fi
             sleep 5
           done
-          grep -q "Sample Cloud Foundation" /tmp/storefront.html
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html
-          grep -q "Operational pulse" /tmp/console.html
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products/iac > /tmp/iac-console.html
-          grep -q "Infrastructure as Code" /tmp/iac-console.html
-          curl --fail --silent http://127.0.0.1:8080/health/live
-          curl --fail --silent http://127.0.0.1:8080/health/ready
-          curl --fail --silent "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" | grep -q "sample-cloud-foundation"
+          if [ "$storefront_ready" != true ]; then
+            echo "---- storefront response excerpt ----"
+            head -c 12000 /tmp/storefront.html || true
+            diagnose "Storefront did not render the seeded product despite a successful catalogue API check"
+          fi
 
+          echo "Checkpoint 5/6: verify console and all nine product workspaces"
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
+            diagnose "Console route returned a non-success response"
+          grep -q "Operational pulse" /tmp/console.html ||
+            diagnose "Console route did not render the expected dashboard content"
+
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
+            diagnose "Product catalogue route returned a non-success response"
+          grep -q "Engineering products" /tmp/product-catalogue.html ||
+            diagnose "Product catalogue route did not render its heading"
+          grep -q "Search products and capabilities" /tmp/product-catalogue.html ||
+            diagnose "Product catalogue search control is missing its accessible label"
+
+          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
+            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
+              diagnose "Workspace route /console/products/$slug returned a non-success response"
+            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
+              diagnose "Workspace route /console/products/$slug did not render expected workspace content"
+          done
+          curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
+            diagnose "API liveness endpoint failed"
+
+          echo "Checkpoint 6/6: all integrated demo smoke assertions passed"
       - name: Collect demo logs on failure
         if: failure()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs

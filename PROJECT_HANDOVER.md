@@ -155,3 +155,26 @@ OIDC/RBAC/tenant isolation are documented as a blueprint, not implemented runtim
 ## Continuation rule
 
 Read `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `TECHNICAL_DECISIONS.md`, `DEMO_GUIDE.md`, `AGENTS.md` and `DECISIONS.md`. Then inspect `git status --short`, current refs, latest CI and the exact route/component/test files. Continue with the missing static product index route and failing Playwright selectors; do not start new product/backend scope until the frontend demo gate is green.
+
+
+## Updated handover — 2026-11-06
+
+The earlier sections describe the initial develop baseline and should be read as historical audit notes. Current remote state has eight branches: `main`, `develop`, five feature branches, and `fix/demo-stabilization`. Open PRs are #4, #5, #6 and #9; PR #8 is closed. PR #9 has not been merged.
+
+The stabilization branch includes the static `/console/products` page, route parsing correction, command-palette accessibility/search improvements, Playwright script normalization, expanded Compose smoke tests, TCP PostgreSQL healthcheck, and detailed failure diagnostics.
+
+### Latest verification evidence
+
+- Frontend run `42232693229` passed typecheck, production build and Playwright on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115`.
+- Integrated run `42235332198`: API/PostgreSQL job passed, worker build/test passed, Compose smoke failed. The API readiness and seeded catalogue HTTP request passed. Homepage server rendering returned the catalogue-disconnected state despite the API returning the sample record.
+- API logs contain a `libgssapi_krb5.so.2` native-library warning; the catalogue SQL still executed successfully. PostgreSQL diagnostics found `__EFMigrationsHistory` in `public`. The earlier missing-history-table log is not established as the homepage root cause.
+- PR #9 commit `8b8f38e11bd62e52989fe8b34a715d429305a98b` adds a direct Node fetch from the web container and surfaces storefront fetch exceptions. Runs `42236705796` and `42236706292` were pending at last query.
+- No local checkout, browser, screenshot capture, npm, dotnet, or Docker Compose execution was available. The container environment could not resolve github.com for `git ls-remote`; GitHub connector reads/updates were used instead.
+
+### Actual demo capability boundaries
+
+The storefront is a read-only catalogue. The portfolio page describes engineering modules. Customer/product detail/cart/checkout/order/download journeys are not implemented. Nine workspace screens and platform sections are browser-local sample/demo experiences. The Product Factory has manifest/archive inspection and deterministic ZIP packaging/seed foundations, not a complete user-facing orchestration/publishing console. DevOps/IaC have plan-validation foundations, not live execution or cloud apply.
+
+### Safe next action
+
+Read the latest workflow results for PR #9 head `8b8f38e11bd62e52989fe8b34a715d429305a98b`. If the in-web-container Node fetch fails, fix Docker networking or runtime API URL. If it succeeds, use the logged server-side fetch exception to correct Next.js standalone runtime configuration. Keep the homepage seeded-product smoke assertion. Do not merge PR #9 until the frontend and integrated workflows pass on the same latest head; do not merge PR #6 or delete branches.
