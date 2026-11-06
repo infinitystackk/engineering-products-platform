@@ -11,11 +11,13 @@ Last updated: 2026-11-06
 - [x] Product-specific metrics, inventory tables, capability lists and contextual controls.
 - [x] Simulated actions with local activity/counter state and localStorage persistence.
 - [x] Product search and group filters.
+- [x] Functional Deployments, Workflows, Activity, Integrations and Settings navigation views.
 - [x] Command palette shortcut, notification panel, project/environment selectors and theme toggle.
 - [x] Responsive console styles and reduced-motion support.
 - [x] Storefront and portfolio links into the console.
 - [x] Frontend typecheck/build GitHub Actions workflow.
 - [x] Integrated Compose smoke checks for `/console` and `/console/products/iac`.
+- [x] Playwright E2E configuration and browser tests for all nine product routes, demo action persistence, command palette, theme, IaC provider selection, product filters, narrow viewport and primary navigation.
 
 ## Not yet verified
 - [ ] Frontend workflow passes on the latest develop head.
@@ -23,7 +25,7 @@ Last updated: 2026-11-06
 - [ ] Browser walkthrough of all nine modules.
 - [ ] Product action and persistence tests.
 - [ ] Responsive browser validation and reduced-motion inspection.
-- [ ] Automated Playwright E2E suite.
+- [ ] Latest Playwright CI run completes successfully; test suite is committed but not yet verified.
 - [ ] No critical browser console errors.
 
 ## Current execution boundary
