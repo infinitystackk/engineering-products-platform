@@ -55,3 +55,15 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - Payments remain sandbox-only.
 - No public artifact upload or download before quarantine, authorization and audit controls are implemented.
 - Simulated integrations must be labelled as simulations.
+
+
+## Frontend-first demo milestone (in progress)
+- [x] Existing Next.js 15.5.28/React 19/TypeScript storefront and portfolio preserved.
+- [x] Shared engineering console and nine route-specific workspaces added under `apps/web`.
+- [x] Overview metrics, sample telemetry, product tables, product-specific metrics, contextual controls and quick actions.
+- [x] Deterministic demo datasets and browser localStorage persistence; operations are explicitly simulated.
+- [x] Command palette, notifications, project/environment selectors, theme toggle, responsive styling and reduced-motion support.
+- [x] Storefront/portfolio entry links, frontend build workflow and integrated Compose route smoke checks.
+- [x] `PROJECT_STATUS.md`, `FRONTEND_DEMO_PLAN.md`, `DEMO_PROGRESS.md` added.
+- [ ] Latest frontend and integrated Compose workflows must pass; no local browser/E2E execution is claimed yet.
+- [ ] Playwright coverage, all-nine-product browser walkthrough, responsive and console-error checks remain outstanding.
