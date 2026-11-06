@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
       - name: Validate Terraform formatting
-        run: terraform fmt -check -recursive infrastructure/terraform/providers/${{ matrix.provider }}/network-baseline
+        run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.8.5 fmt -check -recursive infrastructure/terraform/providers/${{ matrix.provider }}/network-baseline
 
       - name: Initialize without backend
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.8.5 -chdir=infrastructure/terraform/providers/${{ matrix.provider }}/network-baseline init -backend=false -input=false -no-color
