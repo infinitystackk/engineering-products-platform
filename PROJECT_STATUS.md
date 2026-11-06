@@ -3,11 +3,11 @@
 Last audited: 2026-11-06 (UTC)
 Repository: https://github.com/Ravi-kumar532/engineering-products-platform
 Default branch: `main`; integration branch: `develop`.
-Audited source HEAD before handover docs: `d95210a7ddd9c7818084f75416a4be447231dec8`.
+Audited develop baseline: `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`. Stabilization branch is separately reviewed in PR #9.
 
 ## Overall status
 
-**IN PROGRESS — integrated demo not accepted.** PR #9 frontend workflow passed typecheck, production build and Playwright on commit `ed55f95a3adb532efcd2cceb480585d2591d0115`. API/PostgreSQL validation and worker build passed, but integrated Compose smoke failed at the first storefront HTML assertion. Follow-up commit `4c75ff444f630a72df6be5dec94b409024ff4f27` adds diagnostic checkpoints; its CI result is not yet available. No local browser session or localhost service was verified.
+**IN PROGRESS — integrated demo not accepted.** Frontend CI passed typecheck, production build and Playwright on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115` ([run 42232693229](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693229)). In [integrated run 42235332198](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42235332198), API/PostgreSQL migration/tests and worker build/tests passed; Compose smoke failed at storefront SSR. API readiness and seeded catalogue HTTP response passed, but homepage showed the API-error state. Follow-up commit `8b8f38e11bd62e52989fe8b34a715d429305a98b` adds a web-container Node fetch checkpoint and storefront error logging; its runs `42236705796` and `42236706292` were pending at last check. No local browser, screenshot, or localhost stack was verified.
 
 ## Completed foundations
 
@@ -84,3 +84,15 @@ PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route
 - Remote comparison shows `main` and `develop` diverged: 20 commits on main and 153 commits on develop relative to their common ancestor. PR #6 must not be merged until history is reviewed and an integration strategy is verified.
 - Catalogue branch PR #4 and ingestion branch PR #5 are substantially divergent from develop (56 and 82 commits ahead, and 153 behind relative to the shared ancestor). Do not blind-merge or wholesale-replace files; review unique commits and resolve locally with history-aware merge/cherry-pick.
 - GitHub API operations are available here, but no local checkout/shell is exposed. Local git status, full graph, conflict resolution, local tests and Docker Compose remain unverified.
+
+
+## Marketplace scope clarification
+
+The current storefront provides a read-only catalogue backed by the API, and `/products` provides a separate engineering portfolio/roadmap page. Product detail pages, customer accounts, cart, checkout, order history, entitlement management and secure customer downloads are not implemented. No demo credentials exist. The console's project/environment selectors, workspace records, action flows, telemetry and integration statuses are sample/local state, not live integrations.
+
+## Current remote source and CI notes
+
+- PR #9 source branch head at the last code check: `8b8f38e11bd62e52989fe8b34a715d429305a98b`; PR remains open against develop.
+- Latest confirmed integrated Compose result: API and worker jobs passed; storefront smoke failed after successful API and catalogue checkpoints.
+- Latest diagnostic workflow runs `42236705796` and `42236706292` were pending when queried. Verify them before updating acceptance.
+- Browser screenshots and visual inspection have not been produced. Source review indicates a consistent, responsive custom CSS design with reduced-motion support, but rendered visual quality is not independently verified.
