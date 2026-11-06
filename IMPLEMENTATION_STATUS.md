@@ -16,6 +16,7 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - [x] Product template v1.0 schema, versioned cloud-foundation fixture, allowlisted tool/operation validator, bounded validation API and negative/positive test cases.
 - [x] DevOps pipeline plan v1.0 schema and fixture, provider/environment/stage allowlist validator, API endpoint, production approval/federated identity checks, and unit/API tests.
 - [x] IaC infrastructure plan v1.0 schema/fixture, Azure/AWS/GCP and module/resource allowlists, remote encrypted/locked state checks, production approval checks, bounded API endpoint, unit/API tests and CI smoke coverage.
+- [x] Provider-native Terraform network-baseline modules for Azure (VNet/subnets), AWS (VPC/private subnet) and GCP (VPC/subnet), with outputs, typed inputs, provider version constraints and CI fmt/init/validate matrix. No live apply performed.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
 - [x] Next.js storefront foundation connected to Catalogue API.
 - [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
@@ -40,7 +41,7 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
 - Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
-- Real Azure/AWS/GCP adapters and provision/apply operations; provider-native IaC modules, policy engine and drift detection.
+- Real Azure/AWS/GCP provision/apply adapters, policy-as-code enforcement, drift detection, environment root modules and remote backend provisioning.
 - Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
 - Full browser E2E, SAST/secret/container/IaC scanning gates, end-to-end threat review and production operations.
 
