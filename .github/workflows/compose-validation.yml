@@ -60,6 +60,7 @@ jobs:
               curl --fail --silent http://127.0.0.1:8080/
               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/devops-cicd/examples/pipeline-plan.json http://127.0.0.1:8080/api/devops/pipelines/validate | grep -q "true"
               curl --fail --silent -H "Content-Type: application/json" --data-binary @shared/templates/cloud-foundation-starter/1.0.0/template.json http://127.0.0.1:8080/api/product-factory/templates/validate | grep -q "true"
+              curl --fail --silent -H "Content-Type: application/json" --data-binary @products/iac/examples/dev-azure-network.plan.json http://127.0.0.1:8080/api/iac/plans/validate | grep -q "true"
               exit 0
             fi
             sleep 2
