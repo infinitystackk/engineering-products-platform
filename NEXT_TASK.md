@@ -1,19 +1,19 @@
 # Next Task
 
 ## Objective
-Verify the first Catalogue and Product Registry slice, then add a controlled Product Factory ingestion workflow.
+Verify the package inspection slice, then build a deterministic Product Factory generation worker in isolation.
 
 ## Tasks
-1. Confirm CI passes the new migration, manifest tests, database-backed catalogue API tests, API container build, and smoke tests; fix any failures.
-2. Add seed/test fixtures that exercise a published product and release through the public catalogue query.
-3. Define Product Factory package output layout and deterministic build metadata.
-4. Add artifact ingestion validation: manifest/schema validation, SHA-256 recomputation, archive path traversal checks, and package size limits.
-5. Introduce a storage abstraction only when the first local artifact-storage adapter is implemented.
-6. Keep upload, publishing, downloads, authentication, payments, and production deployment disabled until their separate design and approval.
+1. Confirm CI passes ZIP/TAR.GZ inspection tests, existing API tests, migration validation, API container build, and smoke tests; fix failures.
+2. Add deterministic package generation from a declarative product source tree (stable ordering, timestamps, permissions, and compression settings).
+3. Generate a sidecar Product Manifest v1.0 containing the SHA-256 of the exact archive bytes.
+4. Run the generated archive through ProductPackageInspector before it can leave the worker.
+5. Keep the worker isolated from the public API process; do not execute untrusted templates or generated scripts in the API.
+6. Design private quarantine storage and an explicit approval-based publishing workflow as separate future milestones.
+7. Keep external upload, publishing, customer downloads, payments, and production deployment disabled until separately designed and approved.
 
 ## Acceptance criteria
-- Catalogue returns only published listings with published releases.
-- Product slug and product/version uniqueness are enforced by PostgreSQL.
-- Product manifest v1.0 is versioned and validated.
-- Artifact digests are verified against bytes before a future release can be published.
-- Tests use disposable PostgreSQL and no production credentials.
+- Repeated builds from the same declared source and build environment produce byte-identical archives.
+- Manifest digest matches exact generated archive bytes.
+- ZIP and TAR.GZ packages pass inspection; malformed, oversized, traversal, link and special-file packages fail.
+- Worker tests run without production credentials or external services.
