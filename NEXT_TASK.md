@@ -1,27 +1,27 @@
 # Next Task
 
-## Active milestone: frontend-first integrated demo
-The governing task is `FRONTEND_DEMO_PLAN.md`. Complete and verify the frontend demo before expanding backend/cloud production scope.
+Active milestone: frontend-first integrated demo. Audited source ref: `develop` at `d95210a7ddd9c7818084f75416a4be447231dec8`; documentation-only commits may follow.
 
-## Immediate verification
-1. Inspect the latest `Frontend demo validation` workflow. Fix TypeScript/build errors from logs.
-2. Inspect the latest `API and PostgreSQL validation` run. Confirm Compose smoke checks for storefront, `/console`, and `/console/products/iac`.
-3. Run the integrated stack locally when a local execution environment is available: `make demo-up`; browse `http://localhost:3000/console`; stop with `make demo-down`.
-4. Walk all nine product routes and execute each product's quick actions. Verify localStorage persistence, project/environment selection, notifications, theme and command palette.
-5. Add Playwright browser tests for navigation, product actions, state persistence and responsive layouts. Do not report E2E success until tests execute.
-6. Update `DEMO_PROGRESS.md` with actual workflow/browser evidence and fix all failures.
+## Immediate work
 
-## Product demo acceptance
-- Overview and nine dedicated workspaces render.
-- Each module has meaningful sample inventory, metrics, capabilities and demo actions.
-- Search/filter, navigation, project/environment, notifications, command palette and theme controls work.
-- Actions visibly update local demo state and activity after refresh.
-- Responsive layouts and reduced-motion preferences are respected.
-- No dead buttons, broken routes or critical browser console errors.
-- Production Next.js build and automated tests pass.
+1. Add `apps/web/app/console/products/page.tsx` as a static route rendering the existing shared product catalogue mode. Do not duplicate catalogue UI.
+2. Ensure `/console/products` is distinct from `/console/products/{slug}` in route detection.
+3. Inspect the actual command palette DOM/accessibility labels. Fix IaC navigation label or test locator based on rendered UI.
+4. Diagnose the integrated Compose failure. CI logs report migrations and seed completed, but a subsequent operation reports missing `__EFMigrationsHistory`. Verify database name, connection string, schema/search_path, startup order and migration lifecycle. Do not change migrations without proving cause.
+5. Run frontend lint/typecheck, production build and Playwright; run full Compose smoke; update `DEMO_PROGRESS.md` with exact results.
 
-## After frontend demo is verified
-Continue dependency order from `IMPLEMENTATION_STATUS.md`: OIDC/RBAC and audit, marketplace customer accounts/orders/sandbox payments/secure downloads, Product Factory publishing controls, then deeper product workflows and real integrations.
+Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
 
-## Safety boundaries
-Do not provision cloud resources or run real Helm/ArgoCD/database/model provider operations in this milestone. Keep all simulated actions labelled. Do not promote `develop` to `main` or delete feature branches while PRs remain open.
+## Acceptance criteria
+
+- `/console/products` displays searchable/filterable nine-product catalogue.
+- All nine `/console/products/{slug}` workspaces render.
+- Command palette works by Ctrl/Cmd+K and navigates to IaC with accessible labels.
+- All Playwright tests pass without disabling tests.
+- Compose smoke passes storefront, seeded catalogue, console overview, product index, IaC route and API health.
+- Local responsive walkthrough and browser console inspection recorded.
+- Demo operations remain visibly simulated.
+
+## Safety
+
+Inspect `git status --short` and preserve local modifications. No reset/clean/force push. Keep `main` and `develop`; preserve branches with open PRs. No live cloud apply, production deployment, external provider operation or live payment activation.
