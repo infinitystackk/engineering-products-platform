@@ -1,40 +1,44 @@
 # Implementation Status
 
 Last updated: 2026-11-06
+Latest inspected integration commit: 120ee0b00269fd239f245e9ae384680fe6c1c0e6
 
 ## Overall
-- Current phase: API foundation, Catalogue/Product Registry, and Product Factory packaging foundations.
-- Current feature branch: `feature/deterministic-product-factory`.
-- Deterministic Product Factory worker CI: pending for the latest branch commit.
-- Production migration, deployment, payments, external uploads, publishing, and customer downloads remain approval-gated.
+- Current phase: storefront/API demo foundation, Product Registry/Catalogue and deterministic Product Factory worker.
+- Active integration branch: develop. main remains stable.
+- Current milestone: repair integrated demo CI, then consolidate the outstanding Product Factory feature chain.
+- See docs/PROJECT_AUDIT.md and docs/PROJECT_SPECIFICATION.md.
 
-## Implemented foundations
-- [x] Private repository, engineering standards, architecture overview, security and contribution guidance.
-- [x] PostgreSQL Compose service with health check and persistent named volume.
-- [x] ASP.NET Core 10 API, non-root Docker image, EF Core 10 and Npgsql.
-- [x] Explicit database migration workflow and independent liveness/readiness endpoints.
-- [x] Product Registry identity and versioned release metadata.
-- [x] Catalogue listing metadata and read-only list/category/detail endpoints.
-- [x] Product Manifest v1.0 C# contract, JSON Schema and deterministic validator.
-- [x] Product package inspection for ZIP and TAR.GZ, digest verification, unsafe path/link rejection, and bounded resource limits.
+## Implemented and verified in repository
+- [x] Engineering standards, modular-monolith architecture, ADRs and security guidance.
+- [x] PostgreSQL Compose service, ASP.NET Core 10 API and non-root API container.
+- [x] EF Core 10/Npgsql persistence, explicit migrations and independent liveness/readiness probes.
+- [x] Product Registry identity/version metadata and read-only Catalogue list/category/detail API.
+- [x] Product Manifest v1.0 contract, JSON Schema and deterministic validation.
+- [x] ZIP/TAR.GZ package inspection, digest verification, unsafe archive entry rejection and resource bounds.
+- [x] Separate .NET 10 deterministic ZIP worker with sidecar manifest and reproducibility/integrity tests.
+- [x] Next.js/TypeScript storefront foundation connected to Catalogue API.
+- [x] Docker Compose demo profile and seeded sample catalogue workflow.
+- [x] GitHub Actions API/PostgreSQL validation and demo-stack build/smoke-test job definitions.
 
-## Deterministic Product Factory worker — implementation added, CI pending
-- [x] Separate .NET 10 worker project; it is not hosted inside the public API process.
-- [x] Declarative product build request and command-line entry point.
-- [x] Deterministic ZIP creation with ordinal path ordering, normalized timestamps, and regular-file permissions.
-- [x] Sidecar Product Manifest v1.0 generated from build metadata.
-- [x] SHA-256 computed over exact ZIP bytes and checked by ProductPackageInspector before output is accepted.
-- [x] Reject symbolic links/reparse points, device entries, unsafe paths, case-insensitive path collisions, and empty source trees.
-- [x] Reject output directories located inside the source tree.
-- [x] Tests for byte-identical repeated builds, digest accuracy, sorted entries, normalized timestamps, empty source, invalid request, and unsupported format.
-- [x] CI updated to test API suite (including worker tests) and build the worker.
-- [ ] Latest CI passes all existing migration/API checks and new worker tests.
+## Latest CI evidence
+Run 42219690712 on develop:
+- [x] API/PostgreSQL job passed, including migrations, API tests, API image build and smoke tests.
+- [ ] Demo job failed because frontend Dockerfile copies missing apps/web/public.
+- [ ] npm install reported 3 vulnerabilities (2 high, 1 critical); exact advisories require investigation.
+- [ ] CSS Autoprefixer compatibility warning remains.
 
-## Worker limitations
-- ZIP generation only. Inspector supports ZIP and TAR.GZ.
-- Compression reproducibility across different .NET runtime versions is not guaranteed; pin compatible SDK/runtime images for cross-run comparisons.
-- The worker packages trusted source trees; it does not execute source code, templates, shell commands, or autonomous generation prompts.
-- Output is local only. No remote quarantine, artifact persistence, release creation, publication, upload endpoint, or customer downloads are implemented.
+## Not implemented or not verified
+- [ ] Customer marketplace: accounts, authentication, orders, sandbox payments/webhooks, entitlements and secure downloads.
+- [ ] OIDC/SSO, RBAC, tenant isolation and centralized authorization/audit.
+- [ ] Product Factory templates, isolated generation, quarantine, SBOM/provenance and approval-based publishing.
+- [ ] Complete workflows for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC.
+- [ ] Multi-cloud adapters and multi-environment promotion.
+- [ ] Azure DevOps templates, reusable secure GitHub Actions and PowerShell/Pester automation.
+- [ ] Full browser E2E, security scanning gates, operational observability and production readiness.
 
-## Not implemented
-No storefront, autonomous template/code generation, authentication/authorization, artifact persistence/quarantine, orders, payments, secure downloads, or production deployment is complete.
+## Safety
+- No paid cloud resources or production deployments without explicit approval.
+- Payments remain sandbox-only.
+- Do not expose public artifact upload/download before quarantine, authorization and audit controls exist.
+- Clearly label simulated integrations.
