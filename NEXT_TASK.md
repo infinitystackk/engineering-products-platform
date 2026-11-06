@@ -10,6 +10,11 @@ Complete and verify the integrated demo, then implement the marketplace and prod
 4. Validate Azure DevOps YAML and PowerShell/Pester behavior; keep deployment disabled until OIDC service connection and environment approvals are configured.
 5. Reconcile PR #8 -> feature/product-factory-ingestion -> PR #5, plus PR #4, after inspecting all diffs, base/head SHAs, checks and conflicts. Preserve unmerged commits. Keep PR #6 to main open until develop is green and reviewed.
 
+## DevOps pipeline validation milestone (implemented, CI pending)
+- Validate pipeline plans using `POST /api/devops/pipelines/validate` and `docs/contracts/pipeline-plan-1.0.schema.json`.
+- Confirm latest CI run [42224220456](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42224220456), including the PostgreSQL/API tests and smoke tests for both DevOps and Product Factory endpoints.
+- If green, extend this slice with provider-specific reusable template generation and OIDC trust/RBAC configuration checks. Do not execute production deployments.
+
 ## Product Factory
 - Declarative template registry with typed parameter schemas and allowlisted build steps.
 - Isolated ephemeral workers, strict resource/time limits, no production credentials.
