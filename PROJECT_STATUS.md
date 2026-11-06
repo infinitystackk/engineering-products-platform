@@ -1,42 +1,72 @@
 # Project Status
 
-Last updated: 2026-11-06
-Integration branch: `develop`
-Stable branch: `main`
+Last audited: 2026-11-06 (UTC)
+Repository: https://github.com/Ravi-kumar532/engineering-products-platform
+Default branch: `main`; integration branch: `develop`.
+Audited source HEAD before handover docs: `d95210a7ddd9c7818084f75416a4be447231dec8`.
 
-## Active milestone
-Frontend-first integrated demo. The immediate goal is a premium, interactive Next.js console for all nine engineering products, using deterministic demo data and explicitly simulated operations. Production cloud provisioning and full backend implementation are out of scope for this milestone.
+## Overall status
 
-## Repository audit
-- Existing frontend: Next.js 15.5.28, React 19, TypeScript, app router, CSS design system.
-- Existing frontend surfaces: catalogue-backed storefront at `/` and searchable portfolio at `/products`.
-- Existing backend: ASP.NET Core 10 API, PostgreSQL/EF Core, catalogue and Product Factory foundations.
-- Existing local demo: Docker Compose demo profile, seed flow, API and storefront on ports 8080 and 3000.
-- Existing workflows: API/PostgreSQL/demo Compose validation, Terraform provider validation, PowerShell/Pester validation, reusable .NET worker validation.
-- Existing product catalog page was a discovery/roadmap page; it did not provide product workspaces.
-- Branch audit: `main`, `develop`, and five feature branches exist. Open PRs #4, #5, #6 and #8 were observed. No branches or PRs were deleted or rewritten. `develop` is not protected according to the branch metadata read at audit time; do not infer protection.
-- Latest develop head at audit: `21504e26fdc1bef3e7f7fe6f12fc998569bf9d9e`.
+**IN PROGRESS — integrated demo not accepted.** Frontend typecheck and production build passed in CI, but Playwright failed (4 passed, 2 failed), and integrated Compose smoke failed. No local browser session or running localhost service was verified.
 
-## Frontend implementation added
-- Shared engineering console at `/console`.
-- Nine product workspaces at `/console/products/{mlops,aiops,dbops,llmops,devops,argocd,helm,monitoring,iac}`.
-- Shared product metadata, deterministic chart series, environment/project choices and activity seed.
-- Shared overview metrics, product catalogue, activity stream, environment health, product tables, quick operations and product-specific contextual panels.
-- Local browser persistence for demo activity/counters.
-- Command palette (Ctrl/Cmd+K), notification popover, project/environment selectors, light/dark theme toggle, responsive layouts and reduced-motion handling.
-- Clearly labelled simulated operations. No real cloud, cluster, database or model provider action is performed.
-- Storefront and portfolio now link to the interactive console.
-- Dedicated frontend typecheck/build workflow and Compose smoke checks for console routes.
+## Completed foundations
 
-## Verification state
-The source files and workflows have been committed to `develop`. A local browser session has not been run by this GitHub-only execution; the new CI workflow must pass before the frontend demo can be called verified. Build, browser console, interaction, responsive and full E2E results must be recorded from actual execution, not inferred from source.
+- ASP.NET Core 10 API, PostgreSQL 16, EF Core migrations, health endpoints.
+- Product Registry and read-only catalogue endpoints.
+- Product manifest/template schemas and validators.
+- Safe archive inspection, SHA-256 verification, deterministic .NET ZIP Product Factory worker and demo seeder.
+- DevOps pipeline-plan validation and IaC plan validation APIs.
+- Azure/AWS/GCP Terraform network baseline modules and CI validation.
+- GitHub Actions reusable .NET workflow, API/PostgreSQL, Terraform, PowerShell/Pester and frontend workflows.
+- Azure DevOps staged pipeline template (deployment remains gated).
+- Existing Next.js storefront and portfolio preserved.
+- Shared engineering console with nine product workspaces, sample metrics/tables, local simulated actions, activity/localStorage, command palette, notifications, project/environment selectors, theme, responsive CSS, SVG graphics and motion.
+- Playwright config and six E2E tests committed.
 
-## Remaining demo acceptance work
-- Run `npm install`, `npm run lint`, and `npm run build` from `apps/web`.
-- Run the integrated stack with `make demo-up` and inspect `http://localhost:3000/console`.
-- Execute all nine product action flows and verify local persistence and navigation.
-- Add automated browser E2E coverage and responsive checks; no Playwright test suite is claimed yet.
-- Fix defects found by CI or browser execution and record final evidence in `DEMO_PROGRESS.md`.
+## Current milestone: frontend-first integrated demo
 
-## Safety boundaries
-All UI data and actions are illustrative. Terraform validation is not a cloud apply. Demo actions must never be presented as real deployments, synchronizations, backups, training or provider calls. Payments, customer downloads, production authentication and live integrations remain outside this frontend milestone.
+Implemented source surfaces include `/console`, nine `/console/products/{slug}` workspaces, and Deployments/Workflows/Activity/Integrations/Settings views. The catalogue rendering/search/filter logic exists in the shared component, but the static `/console/products` route is missing.
+
+### Verified CI evidence
+
+- [Frontend run 42229449085](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449085): TypeScript check passed; Next.js production build passed; Playwright failed (4/6 passed).
+  - Command palette test cannot locate the expected accessible Infrastructure as Code button.
+  - Catalogue search test cannot find its textbox because `/console/products` has no static route and falls through to the dynamic slug page.
+- [Integrated/API run 42229449151](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42229449151): API/PostgreSQL migrations and tests passed; reusable worker build passed; integrated Compose smoke failed.
+  - Logs show migrations and seed report success, but a subsequent database operation reports missing `__EFMigrationsHistory`. Root cause remains unconfirmed.
+- Local browser and localhost execution were not performed in this audit.
+
+## Product status
+
+| Product | Frontend | Backend status |
+|---|---|---|
+| MLOps | Mocked workspace and simulated actions | Not started |
+| AIOps | Mocked incident dashboard/actions | Not started |
+| DBOps | Mocked DB inventory/health | Not started |
+| LLMOps | Mocked provider/cost data; local prompt draft | Not started |
+| DevOps | Mocked pipeline UI | Partial: plan validation only; no execution |
+| ArgoCD | Mocked app sync/health UI | Not started |
+| Helm | Mocked chart/release UI | Not started |
+| Monitoring | Mocked telemetry and local log filter | Partial: liveness/readiness only |
+| IaC | Mocked plans/provider selector | Partial: plan validation and Terraform baselines; no apply |
+
+Product Factory foundations exist: schemas, validators, archive inspection, deterministic ZIP worker and catalogue seed. General build orchestration, quarantine, approvals, SBOM/provenance, artifact storage and secure customer downloads remain outstanding.
+
+## Repository collaboration state
+
+Branches observed: `main`, `develop`, `feature/api-persistence-foundation`, `feature/catalogue-product-registry`, `feature/deterministic-product-factory`, `feature/docker-postgres-foundation`, `feature/product-factory-ingestion`. Open PRs #4, #5, #6, #8; merged PRs #1, #2, #3, #7. Branch metadata reported all observed branches as unprotected. No branch or PR was changed in this handover.
+
+GitHub cannot reveal the local working tree. Run `git status --short` locally before any destructive git operation.
+
+## Next task
+
+Create static `apps/web/app/console/products/page.tsx` reusing the shared catalogue UI; correct route mode detection; inspect actual command palette markup and repair its accessible navigation/test; diagnose Compose database/migration lifecycle without changing migrations speculatively; rerun frontend and Compose workflows. See `NEXT_STEPS.md`.
+
+## Handover docs
+
+- `PROJECT_HANDOVER.md`
+- `NEXT_STEPS.md`
+- `DEMO_GUIDE.md`
+- `TECHNICAL_DECISIONS.md`
+
+No overall project completion percentage is asserted because marketplace, product-runtime and production-delivery scope remain at different maturity levels.
