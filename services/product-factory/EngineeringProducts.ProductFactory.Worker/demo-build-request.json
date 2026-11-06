@@ -1,0 +1,8 @@
+{
+  "productSlug": "sample-cloud-foundation",
+  "version": "1.0.0",
+  "title": "Sample Cloud Foundation",
+  "description": "A practical cloud landing-zone blueprint with architecture, security, deployment, and operations guidance.",
+  "category": "cloud-engineering",
+  "packageFormat": "zip"
+}
