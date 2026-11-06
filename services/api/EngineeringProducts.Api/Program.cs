@@ -1,4 +1,7 @@
 using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Catalogue.Api;
+using EngineeringProducts.Api.Catalogue.Application;
+using EngineeringProducts.Api.Products.Factory;
 using EngineeringProducts.Api.Health;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -6,6 +9,9 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddScoped<CatalogueQueryService>();
+builder.Services.AddSingleton<ProductPackageInspectionOptions>();
+builder.Services.AddSingleton<ProductPackageInspector>();
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -47,6 +53,8 @@ app.MapHealthChecks("/health/ready", new()
 {
     Predicate = check => check.Tags.Contains("ready")
 }).WithName("Readiness");
+
+app.MapCatalogueEndpoints();
 
 app.Run();
 

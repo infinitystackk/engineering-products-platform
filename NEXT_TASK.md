@@ -1,20 +1,20 @@
 # Next Task
 
 ## Objective
-Complete verification of the PostgreSQL/API foundation, then establish the first Catalogue and Product Registry application boundaries.
+Complete deterministic package generation verification, then add a trusted source-template catalogue and isolated generation orchestration.
 
 ## Tasks
-1. Confirm the latest CI run passes API tests, EF migration application, container build, and liveness/readiness smoke tests; fix any failures.
-2. Add minimal Catalogue and Product Registry domain/application boundaries without introducing premature abstractions.
-3. Define the first versioned product manifest contract and validation rules.
-4. Add persistence entities and migrations for product identity, version, status, and catalogue listing metadata.
-5. Add API tests for the first read-only catalogue endpoints.
-6. Update status with actual verification evidence.
+1. Verify latest CI passes the API, database migration, package-inspection, worker build, and reproducibility test suites; fix any failures.
+2. Add versioned declarative product templates and a small approved sample product source tree.
+3. Add allowlisted template selection and parameter validation; do not execute arbitrary shell commands or user-supplied scripts.
+4. Add package generation provenance (template ID/version, worker version, SDK/runtime, build timestamp policy) to a separate build report without changing the manifest digest semantics.
+5. Add deterministic TAR.GZ generation only if a stable implementation and tests are justified.
+6. Design private quarantine storage and an explicit approval-based publishing workflow as separate future milestones.
+7. Keep external upload, publishing, customer downloads, payments, and production deployment disabled until separately designed and approved.
 
 ## Acceptance criteria
-- The API remains a modular monolith.
-- Database migrations are explicit and do not run automatically at API startup.
-- Readiness verifies PostgreSQL connectivity; liveness remains database-independent.
-- Tests run against disposable PostgreSQL in CI.
-- Secrets remain external to source control.
-- No live payments or production deployment capability is activated.
+- Same source bytes, build request, and pinned worker environment produce byte-identical archives.
+- Sidecar manifest digest matches exact archive bytes and passes ProductPackageInspector.
+- Unsafe source entries and invalid requests fail before output is accepted.
+- Worker tests run without production credentials or external services.
+- No public upload, release publishing, or customer download capability is introduced.

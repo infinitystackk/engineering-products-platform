@@ -3,35 +3,38 @@
 Last updated: 2026-11-06
 
 ## Overall
-- Current phase: Phase 4 backend foundation.
-- Status: API test project, EF Core/PostgreSQL integration, health probes, initial schemas, migration workflow, and CI pipeline have been implemented.
-- Verification: the new pipeline is pending; do not treat build, test, migration, or readiness checks as passed until the latest workflow run completes.
-- Integration branch: `develop`.
-- Working branch: `feature/docker-postgres-foundation`.
+- Current phase: API foundation, Catalogue/Product Registry, and Product Factory packaging foundations.
+- Current feature branch: `feature/deterministic-product-factory`.
+- Deterministic Product Factory worker CI: pending for the latest branch commit.
+- Production migration, deployment, payments, external uploads, publishing, and customer downloads remain approval-gated.
 
-## Completed and previously verified
-- [x] Private repository, engineering standards, architecture overview, repository map, security and contribution guidance.
-- [x] Local PostgreSQL Compose service with health check, loopback-only port binding, and named persistent volume.
-- [x] Makefile developer commands and local development documentation.
-- [x] ASP.NET Core 10 minimal API and non-root multi-stage Dockerfile.
-- [x] Earlier CI validation of Compose, PostgreSQL startup/readiness, API image build, and initial endpoint smoke tests ([run 42211870873](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42211870873)).
+## Implemented foundations
+- [x] Private repository, engineering standards, architecture overview, security and contribution guidance.
+- [x] PostgreSQL Compose service with health check and persistent named volume.
+- [x] ASP.NET Core 10 API, non-root Docker image, EF Core 10 and Npgsql.
+- [x] Explicit database migration workflow and independent liveness/readiness endpoints.
+- [x] Product Registry identity and versioned release metadata.
+- [x] Catalogue listing metadata and read-only list/category/detail endpoints.
+- [x] Product Manifest v1.0 C# contract, JSON Schema and deterministic validator.
+- [x] Product package inspection for ZIP and TAR.GZ, digest verification, unsafe path/link rejection, and bounded resource limits.
 
-## Implemented; validation pending
-- [x] API integration test project for service information, liveness, and database readiness.
-- [x] EF Core 10 design package and Npgsql PostgreSQL provider.
-- [x] Environment-based `ConnectionStrings:Postgres` configuration; no credentials stored in source.
-- [x] PostgreSQL database health check at `/health/ready`; independent process liveness at `/health/live`.
-- [x] Design-time DbContext factory for explicit EF CLI migration commands.
-- [x] Initial migration creates empty `catalogue` and `product_registry` schemas.
-- [x] Local migration and test commands documented.
-- [x] CI updated to run tests, apply migrations against disposable PostgreSQL, build the API image, and smoke-test endpoints.
-- [ ] Latest GitHub Actions run completes successfully; confirm actual test, migration, build, and readiness outcomes.
+## Deterministic Product Factory worker — implementation added, CI pending
+- [x] Separate .NET 10 worker project; it is not hosted inside the public API process.
+- [x] Declarative product build request and command-line entry point.
+- [x] Deterministic ZIP creation with ordinal path ordering, normalized timestamps, and regular-file permissions.
+- [x] Sidecar Product Manifest v1.0 generated from build metadata.
+- [x] SHA-256 computed over exact ZIP bytes and checked by ProductPackageInspector before output is accepted.
+- [x] Reject symbolic links/reparse points, device entries, unsafe paths, case-insensitive path collisions, and empty source trees.
+- [x] Reject output directories located inside the source tree.
+- [x] Tests for byte-identical repeated builds, digest accuracy, sorted entries, normalized timestamps, empty source, invalid request, and unsupported format.
+- [x] CI updated to test API suite (including worker tests) and build the worker.
+- [ ] Latest CI passes all existing migration/API checks and new worker tests.
 
-## Current API scope
-The API exposes service information, process liveness, and database readiness. The two initial PostgreSQL schemas are boundaries only; no catalogue/product entities or business workflows are implemented yet. Identity, orders, payments, entitlements, downloads, and administration remain out of scope.
+## Worker limitations
+- ZIP generation only. Inspector supports ZIP and TAR.GZ.
+- Compression reproducibility across different .NET runtime versions is not guaranteed; pin compatible SDK/runtime images for cross-run comparisons.
+- The worker packages trusted source trees; it does not execute source code, templates, shell commands, or autonomous generation prompts.
+- Output is local only. No remote quarantine, artifact persistence, release creation, publication, upload endpoint, or customer downloads are implemented.
 
 ## Not implemented
-No storefront, Product Factory execution, first downloadable product, payment flow, secure download flow, or production deployment is complete. Production migrations, deployment, and live payments remain approval-gated.
-
-## Verification evidence
-The earlier CI run above verified the original API/Compose foundation only. The expanded test and migration pipeline has not yet been recorded as successful. CI uses a disposable PostgreSQL service and cleans up its volume; this is not a claim that local development has been configured.
+No storefront, autonomous template/code generation, authentication/authorization, artifact persistence/quarantine, orders, payments, secure downloads, or production deployment is complete.
