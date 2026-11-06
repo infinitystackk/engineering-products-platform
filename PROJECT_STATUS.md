@@ -70,3 +70,6 @@ Create static `apps/web/app/console/products/page.tsx` reusing the shared catalo
 - `TECHNICAL_DECISIONS.md`
 
 No overall project completion percentage is asserted because marketplace, product-runtime and production-delivery scope remain at different maturity levels.
+## 2026-11-06 stabilization follow-up
+
+PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route, fixes route-mode detection, exposes all nine products to command-palette search, improves accessible names and Enter-key navigation, and extends Compose smoke coverage to all nine workspace routes. These changes are awaiting CI verification. The latest source commit on the PR branch is not accepted as demo-complete until frontend and integrated Compose workflows pass. The migration-history failure remains unresolved; see `DEMO_PROGRESS.md` for the investigation and evidence boundaries.
