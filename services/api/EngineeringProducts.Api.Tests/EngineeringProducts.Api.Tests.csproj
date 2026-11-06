@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../EngineeringProducts.Api/EngineeringProducts.Api.csproj" />
+    <ProjectReference Include="../../product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj" />
   </ItemGroup>
 </Project>
