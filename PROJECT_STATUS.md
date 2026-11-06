@@ -7,7 +7,7 @@ Audited source HEAD before handover docs: `d95210a7ddd9c7818084f75416a4be447231d
 
 ## Overall status
 
-**IN PROGRESS — integrated demo not accepted.** Frontend typecheck and production build passed in CI, but Playwright failed (4 passed, 2 failed), and integrated Compose smoke failed. No local browser session or running localhost service was verified.
+**IN PROGRESS — integrated demo not accepted.** PR #9 frontend workflow passed typecheck, production build and Playwright on commit `ed55f95a3adb532efcd2cceb480585d2591d0115`. API/PostgreSQL validation and worker build passed, but integrated Compose smoke failed at the first storefront HTML assertion. Follow-up commit `4c75ff444f630a72df6be5dec94b409024ff4f27` adds diagnostic checkpoints; its CI result is not yet available. No local browser session or localhost service was verified.
 
 ## Completed foundations
 
@@ -25,7 +25,7 @@ Audited source HEAD before handover docs: `d95210a7ddd9c7818084f75416a4be447231d
 
 ## Current milestone: frontend-first integrated demo
 
-Implemented source surfaces include `/console`, nine `/console/products/{slug}` workspaces, and Deployments/Workflows/Activity/Integrations/Settings views. The catalogue rendering/search/filter logic exists in the shared component, but the static `/console/products` route is missing.
+Implemented source surfaces include `/console`, nine `/console/products/{slug}` workspaces, and Deployments/Workflows/Activity/Integrations/Settings views. PR #9 adds the static `/console/products` route and corrects catalogue/workspace route parsing.
 
 ### Verified CI evidence
 
@@ -54,7 +54,7 @@ Product Factory foundations exist: schemas, validators, archive inspection, dete
 
 ## Repository collaboration state
 
-Branches observed: `main`, `develop`, `feature/api-persistence-foundation`, `feature/catalogue-product-registry`, `feature/deterministic-product-factory`, `feature/docker-postgres-foundation`, `feature/product-factory-ingestion`. Open PRs #4, #5, #6, #8; merged PRs #1, #2, #3, #7. Branch metadata reported all observed branches as unprotected. No branch or PR was changed in this handover.
+Current remote branches: `main`, `develop`, `feature/api-persistence-foundation`, `feature/catalogue-product-registry`, `feature/deterministic-product-factory`, `feature/docker-postgres-foundation`, `feature/product-factory-ingestion`, `fix/demo-stabilization`. Open PRs #4, #5, #6, #9; PR #8 is closed. No branch has been deleted or merged.
 
 GitHub cannot reveal the local working tree. Run `git status --short` locally before any destructive git operation.
 
@@ -73,3 +73,14 @@ No overall project completion percentage is asserted because marketplace, produc
 ## 2026-11-06 stabilization follow-up
 
 PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route, fixes route-mode detection, exposes all nine products to command-palette search, improves accessible names and Enter-key navigation, and extends Compose smoke coverage to all nine workspace routes. These changes are awaiting CI verification. The latest source commit on the PR branch is not accepted as demo-complete until frontend and integrated Compose workflows pass. The migration-history failure is still awaiting rerun verification. The Compose PostgreSQL healthcheck now requires TCP readiness, and CI records the migration-history schema/search_path for diagnosis; see `DEMO_PROGRESS.md` for the evidence and hypothesis.
+
+
+## Remote integration audit — 2026-11-06
+
+- PR #9 frontend run `42232693229` passed typecheck, production build and Playwright.
+- PR #9 integrated run `42232693435`: API/PostgreSQL tests/migrations and worker build passed; Compose smoke failed at the first storefront HTML assertion.
+- The EF missing-history-table query appears during initial EF history lookup; the same run applied both migrations and completed demo seeding. Root cause remains unconfirmed.
+- PR #9 follow-up commit `4c75ff444f630a72df6be5dec94b409024ff4f27` adds five diagnostic checkpoints; CI result not yet available.
+- Remote comparison shows `main` and `develop` diverged: 20 commits on main and 153 commits on develop relative to their common ancestor. PR #6 must not be merged until history is reviewed and an integration strategy is verified.
+- Catalogue branch PR #4 and ingestion branch PR #5 are substantially divergent from develop (56 and 82 commits ahead, and 153 behind relative to the shared ancestor). Do not blind-merge or wholesale-replace files; review unique commits and resolve locally with history-aware merge/cherry-pick.
+- GitHub API operations are available here, but no local checkout/shell is exposed. Local git status, full graph, conflict resolution, local tests and Docker Compose remain unverified.
