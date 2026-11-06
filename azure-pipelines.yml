@@ -1,0 +1,69 @@
+# Azure DevOps pipeline — template-first, environment approvals are configured in Azure DevOps.
+# Create an Azure Resource Manager service connection using workload identity federation (OIDC).
+# Keep the service connection name in a protected pipeline variable; never store client secrets here.
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+variables:
+  buildConfiguration: Release
+
+stages:
+  - stage: Validate
+    displayName: Build, test and validate
+    jobs:
+      - job: DotNet
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            clean: true
+            persistCredentials: false
+          - task: UseDotNet@2
+            displayName: Install .NET SDK
+            inputs:
+              packageType: sdk
+              version: 10.0.x
+          - script: dotnet restore services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj
+            displayName: Restore solution dependencies
+          - script: dotnet build services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration $(buildConfiguration) --no-restore
+            displayName: Build API and worker test graph
+          - script: dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration $(buildConfiguration) --no-build
+            displayName: Run API and Product Factory tests
+          - script: docker compose config --quiet
+            displayName: Validate Compose configuration
+
+  - stage: Deploy_Dev
+    displayName: Deploy to development (approval-controlled)
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/develop'))
+    jobs:
+      - deployment: Dev
+        environment: engineering-products-dev
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+                  persistCredentials: false
+                - pwsh: |
+                    ./scripts/powershell/Test-PlatformConfiguration.ps1 -EnvironmentName dev
+                  displayName: Validate deployment configuration
+                # Add AzureCLI@2 with an ARM service connection configured for
+                # workload identity federation only after subscription/resource
+                # scope and environment approvals are configured by an administrator.
+                - pwsh: |
+                    Write-Host "Validation passed. Configure the approved OIDC deployment task for this environment."
+                  displayName: OIDC deployment integration gate
