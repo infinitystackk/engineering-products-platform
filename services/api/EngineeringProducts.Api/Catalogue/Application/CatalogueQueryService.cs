@@ -10,27 +10,40 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
         string? category,
         CancellationToken cancellationToken)
     {
-        var query =
-            from listing in dbContext.CatalogueListings.AsNoTracking()
-            join product in dbContext.Products.AsNoTracking() on listing.ProductId equals product.Id
-            join release in dbContext.ProductReleases.AsNoTracking() on product.Id equals release.ProductId
-            where listing.IsPublished && release.Status == "published" && release.PublishedAtUtc != null
-            select new { listing, product, release };
+        var query = dbContext.CatalogueListings.AsNoTracking()
+            .Where(listing => listing.IsPublished)
+            .Join(
+                dbContext.Products.AsNoTracking(),
+                listing => listing.ProductId,
+                product => product.Id,
+                (listing, product) => new { listing, product })
+            .Select(item => new
+            {
+                item.listing,
+                item.product,
+                release = dbContext.ProductReleases.AsNoTracking()
+                    .Where(release =>
+                        release.ProductId == item.product.Id &&
+                        release.Status == "published" &&
+                        release.PublishedAtUtc != null)
+                    .OrderByDescending(release => release.PublishedAtUtc)
+                    .FirstOrDefault()
+            })
+            .Where(item => item.release != null);
 
         if (!string.IsNullOrWhiteSpace(category))
-            query = query.Where(x => x.listing.Category == category);
+            query = query.Where(item => item.listing.Category == category);
 
         return await query
-            .OrderBy(x => x.listing.SortOrder)
-            .ThenBy(x => x.product.Name)
-            .ThenByDescending(x => x.release.PublishedAtUtc)
-            .Select(x => new CatalogueProductResponse(
-                x.product.Slug,
-                x.product.Name,
-                x.listing.Summary,
-                x.listing.Category,
-                x.release.Version,
-                x.release.PublishedAtUtc!.Value))
+            .OrderBy(item => item.listing.SortOrder)
+            .ThenBy(item => item.product.Name)
+            .Select(item => new CatalogueProductResponse(
+                item.product.Slug,
+                item.product.Name,
+                item.listing.Summary,
+                item.listing.Category,
+                item.release!.Version,
+                item.release.PublishedAtUtc!.Value))
             .ToListAsync(cancellationToken);
     }
 
