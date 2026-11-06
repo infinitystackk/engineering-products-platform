@@ -3,23 +3,26 @@
 Last verified: 2026-11-06
 
 ## Overall
-- Current phase: Phase 1 — repository structure and engineering standards.
-- Status: In progress.
-- Repository: private GitHub repository; `main` and `develop` verified.
-- Working branch: `feature/bootstrap-foundation`.
+- Current phase: Phase 3 — local development and API foundation.
+- Status: Initial source files committed; runtime verification pending.
+- Repository: private GitHub repository.
+- Active branch: `feature/docker-postgres-foundation` (based on current `main`).
 
 ## Verified milestones
-- [x] GitHub repository found and metadata inspected.
-- [x] Private visibility and write permission verified.
-- [x] `main` and `develop` branches verified.
-- [x] Existing README inspected; no application implementation was present.
-- [x] Bootstrap feature branch created from `develop`.
-- [ ] Publish repository structure and engineering standards.
-- [ ] Add CI baseline and local development foundation.
-- [ ] Verify branch contents and CI results.
+- [x] Private repository, permissions, and `main`/`develop` inspected.
+- [x] Existing README and repository root inspected.
+- [x] Engineering guidance and architecture documents published to `main`.
+- [x] Feature branch created from `main` for local development foundation.
+- [x] PostgreSQL Docker Compose service, health check, loopback-only port binding, and named volume committed to active branch.
+- [x] Makefile commands and Compose validation workflow committed to active branch.
+- [x] ASP.NET Core 10 minimal API source and non-root multi-stage Dockerfile committed to active branch.
+- [ ] Validate Compose configuration and start PostgreSQL in a local Docker environment.
+- [ ] Build and test API using .NET 10 SDK.
+- [ ] Add EF Core/PostgreSQL persistence and migrations after base runtime checks.
+- [ ] Open pull request to `develop` after review.
 
 ## Not implemented
-No storefront, API, database integration, Product Factory, payment flow, secure download flow, or production deployment is claimed complete.
+No catalogue, identity, orders, payment integration, entitlements, secure downloads, Product Factory execution, storefront, or admin UI is complete. The API currently exposes only service information and process health. No database integration or production deployment is claimed.
 
 ## Verification evidence
-Initial repository inspection reported a 0 KB repository size and only a root README. No build or test suite exists yet; therefore no application tests have been run.
+GitHub confirmed successful commits for the Compose, Makefile, workflow, documentation, and API source files. The connected GitHub file-editing tools do not execute Docker or .NET builds; those runtime checks remain pending. Do not interpret committed source as a passing build.
