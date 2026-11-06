@@ -3,47 +3,40 @@
 Last updated: 2026-11-06
 
 ## Overall
-- Current phase: Phase 4 backend foundation and first catalogue/registry slice.
-- Status: PostgreSQL foundation and first Catalogue/Product Registry implementation are committed on feature branches.
-- Verified persistence foundation: CI run [42213287316](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42213287316) passed for the previous persistence commit.
-- Current milestone verification: pending CI for `feature/catalogue-product-registry`.
-- Integration branch: `develop`.
+- Current phase: Backend foundation, Catalogue/Product Registry, and first Product Factory package validation slice.
+- Current feature branch: `feature/product-factory-ingestion`.
+- Product Factory ingestion validation CI: pending for the latest branch commit.
+- Production migration, deployment, payments, external uploads, publishing, and customer downloads remain approval-gated.
 
-## Completed and verified
-- [x] Private repository, engineering standards, architecture overview, repository map, security and contribution guidance.
-- [x] Local PostgreSQL Compose service with health check, loopback-only port binding, and named persistent volume.
-- [x] ASP.NET Core 10 minimal API and non-root multi-stage Dockerfile.
-- [x] EF Core 10 and Npgsql provider, design-time context factory, and explicit migration workflow.
-- [x] Independent process liveness and PostgreSQL-backed readiness endpoints.
-- [x] API integration test project for service information and health behavior.
-- [x] CI validation for Compose, PostgreSQL startup, migrations, API tests, container build, and smoke tests on the persistence foundation commit.
+## Implemented foundations
+- [x] Private repository, engineering standards, architecture overview, security and contribution guidance.
+- [x] PostgreSQL Compose service with health check and persistent named volume.
+- [x] ASP.NET Core 10 API, non-root Docker image, EF Core 10 and Npgsql.
+- [x] Explicit database migration workflow and independent liveness/readiness endpoints.
+- [x] Product Registry identity and versioned release metadata.
+- [x] Catalogue listing metadata and read-only list/category/detail endpoints.
+- [x] Product Manifest v1.0 C# contract, JSON Schema and deterministic validator.
+- [x] Unique product slug and product/version database indexes.
+- [x] CI for migrations, API integration tests, container build and smoke tests.
 
-## Catalogue and Product Registry milestone — implemented, validation pending
-- [x] Separate Product Registry and Catalogue domain folders and persistence schemas.
-- [x] Product identity entity with unique slug.
-- [x] Versioned product release entity with unique product/version, JSONB manifest, SHA-256 metadata, status, and publication timestamp.
-- [x] Catalogue listing entity with category, summary, publication state, and sort order.
-- [x] Scalar ProductId module reference; no cross-module EF navigation from Catalogue into Product Registry.
-- [x] Product Manifest v1.0 C# contract, deterministic validator, and JSON Schema.
-- [x] Manifest validation tests including safe artifact file-name checks.
-- [x] Read-only catalogue list, category filter, and product detail endpoints.
-- [x] API tests for empty catalogue and unknown product behavior.
-- [x] Explicit migration adding Product Registry and Catalogue tables and indexes.
-- [x] CI order updated to apply migrations before database-backed tests.
-- [ ] Latest milestone CI succeeds: tests, migration, API container build, and endpoint smoke tests.
+## Product Factory package validation — implemented, validation pending
+- [x] Defined deterministic product package layout and sidecar manifest digest convention.
+- [x] Added configurable package byte, archive entry count, per-entry and expanded-size limits.
+- [x] Added bounded in-memory staging with package-size enforcement.
+- [x] Added SHA-256 recomputation against exact package bytes.
+- [x] Added ZIP archive inspection without extraction.
+- [x] Added TAR.GZ archive inspection without extraction.
+- [x] Reject absolute, drive-qualified, null-byte, dot-segment and malformed archive paths.
+- [x] Reject ZIP links/special file types and TAR symbolic links, hard links and special entries.
+- [x] Reject empty archives and enforce entry/resource limits.
+- [x] Added tests for valid ZIP/TAR.GZ, digest mismatch, unsafe ZIP/TAR paths, empty archive, package size, entry count, expanded size and per-entry size.
+- [ ] Latest CI succeeds for package inspector tests and existing API/database integration suite.
 
-## API endpoints
-- `GET /`
-- `GET /health/live`
-- `GET /health/ready`
-- `GET /api/catalogue/products`
-- `GET /api/catalogue/products?category=cloud-infrastructure`
-- `GET /api/catalogue/products/{slug}`
-
-Only published catalogue listings with published releases are returned. No write, upload, publish, payment, or download endpoint is exposed.
+## Package validation limitations
+- Validation does not extract files, execute content, malware-scan, store artifacts, create releases, or publish products.
+- Default limits: 100 MiB package, 1,000 entries, 500 MiB expanded total, 100 MiB per entry.
+- Current implementation stages package bytes in memory; configured package limit is capped to the MemoryStream-supported range. A future external upload flow must enforce request limits and use private quarantine storage for larger artifacts.
+- No public ingestion/upload endpoint is enabled.
 
 ## Not implemented
-No storefront, Product Factory execution, artifact storage/verification pipeline, authentication/authorization, orders, payments, secure downloads, or production deployment is complete. Production migrations, deployment, and live payments remain approval-gated.
-
-## Verification evidence
-The prior persistence milestone passed in CI run 42213287316. The new Catalogue/Registry changes have not yet been marked as verified; wait for the current branch workflow. CI uses disposable PostgreSQL and cleans up its test volume. This does not imply that local developer machines are configured.
+No storefront, Product Factory execution worker, artifact persistence/quarantine, authentication/authorization, orders, payments, secure downloads, or production deployment is complete.
