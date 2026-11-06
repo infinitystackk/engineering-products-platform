@@ -39,8 +39,9 @@ test("demo action is recorded and persists after refresh", async ({ page }) => {
 test("command palette, theme and IaC provider controls work", async ({ page }) => {
   await page.goto("/console");
   await page.keyboard.press("Control+k");
-  await expect(page.locator(".ep-command-modal")).toBeVisible();
-  await page.getByRole("button", { name: /Infrastructure as Code/ }).click();
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Search command palette" }).fill("Infrastructure as Code");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
   await page.getByRole("button", { name: "AWS" }).click();
   await expect(page.getByRole("button", { name: "AWS" })).toHaveClass(/selected/);
