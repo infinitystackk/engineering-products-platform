@@ -8,6 +8,8 @@ The active objective is full platform implementation plus a verified local runni
 
 Feature branch `codex/multicloud-infra-factory` adds API-backed Azure/AWS/GCP capability data, network-baseline-only package generation, input/private-CIDR validation, a ZIP download and generated-file preview in the IaC workspace. PR #10 CI passed: API/PostgreSQL/Compose, worker, checked-in Terraform modules and all 7 Playwright tests. Generated-code CLI validation and plan/apply/approval execution, state bootstrap, cost, inventory and drift remain unavailable. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md). PR #10 remains draft; no production deployment occurred.
 
+Follow-up commit `5bdfd603ea79a91fed70891a3c96619f5119e570` accepts aligned subnets whose ranges include either boundary of the configured network and adds regression cases. `git diff --check` passed. CI passed on the subsequent documentation head `c5b1bb008809a38760f086e672d110426a8e9635`: frontend/typecheck/build/Playwright [42282304650](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304650), API/PostgreSQL/tests/container/endpoint and integrated Compose smoke [42282304633](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304633), and Terraform validation [42282304504](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304504). The API tests could not run locally because this host has .NET SDK 8.0.129 while the project targets .NET 10.
+
 Last updated: 2026-11-06
 Integration branch: `develop`
 Stable branch: `main`

@@ -96,6 +96,17 @@ public sealed class InfrastructureConfigurationGeneratorTests
         Assert.Contains(result.Errors, error => error.Contains("subnetCidr", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("10.40.0.0/24")]
+    [InlineData("10.40.255.0/24")]
+    public void Accepts_aligned_subnets_at_network_boundaries(string subnet)
+    {
+        var result = InfrastructureConfigurationGenerator.Generate(
+            AzureConfiguration.Replace("10.40.1.0/24", subnet, StringComparison.Ordinal));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+    }
+
     [Fact]
     public void Rejects_unknown_fields_and_unapproved_regions()
     {
