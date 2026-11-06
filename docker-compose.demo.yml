@@ -1,0 +1,71 @@
+services:
+  migrate:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["demo"]
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    # Put the full command in entrypoint: Compose command strings can otherwise
+    # be passed as a single argv value and dotnet exits with its usage banner.
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet tool restore
+        dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+        dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: services/api/EngineeringProducts.Api
+      dockerfile: Dockerfile
+    profiles: ["demo"]
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  demo-seed:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["demo"]
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - ./artifacts/demo:/artifacts
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-demo products/cloud-engineering/sample-cloud-foundation services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json /artifacts/sample-cloud-foundation/1.0.0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  web:
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    profiles: ["demo"]
+    environment:
+      PLATFORM_API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+      demo-seed:
+        condition: service_completed_successfully
+    restart: unless-stopped

@@ -1,17 +1,19 @@
 # Engineering Products Platform
 
-A modular-monolith marketplace for downloadable engineering products, supported by an automated Product Factory for validation, testing, packaging, and release evidence.
+A modular-monolith marketplace for downloadable engineering products, supported by a Product Factory for validation, testing, deterministic packaging, and release evidence.
 
 ## Product scope
+
 Initial categories: Cloud Engineering, Infrastructure as Code, DevOps/CI/CD, Docker/Kubernetes, GitOps/Platform Engineering, MLOps, AIOps, and LLMOps/AI Engineering.
 
-Products are versioned ZIP packages containing source, documentation, configuration, tests, examples, licensing, and release metadata. The initial target price is approximately USD 50; pricing and payment activation remain business decisions.
+Products are versioned packages containing source, documentation, configuration, tests, examples, licensing, and release metadata. Payment activation remains a separate business decision and is not implemented.
 
 ## Architecture direction
-- Storefront and administration: Next.js, React, TypeScript.
+
+- Storefront and administration: Next.js, React, TypeScript (planned).
 - Platform API: ASP.NET Core, C#, Entity Framework Core.
 - Data: PostgreSQL.
-- Product Factory: Python orchestration; Go and .NET utilities where justified.
+- Product Factory: Python orchestration (planned) and an isolated .NET deterministic package worker.
 - Product source: `products/`, organized by category.
 - Shared contracts and schemas: `shared/`.
 - Local infrastructure and delivery: Docker, Docker Compose, GitHub Actions.
@@ -20,17 +22,35 @@ Products are versioned ZIP packages containing source, documentation, configurat
 Start with a modular monolith. Split deployables only when operational or scaling evidence justifies it.
 
 ## Repository layout
-See [docs/architecture/repository-structure.md](docs/architecture/repository-structure.md) for the directory ownership map and [docs/architecture/architecture-overview.md](docs/architecture/architecture-overview.md) for boundaries and dependencies.
+
+See [repository structure](docs/architecture/repository-structure.md) and [architecture overview](docs/architecture/architecture-overview.md).
 
 ## Development workflow
+
 - `main`: stable releases.
 - `develop`: integration.
 - `feature/<short-description>`: isolated work.
 - Use Conventional Commits and semantic versioning.
 - Every milestone must build, pass relevant tests, update status documentation, and be reviewed before merge.
 
+## Interactive frontend demo
+
+A shared engineering console is available at `/console`, with dedicated demo workspaces for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC. The console uses deterministic fictional data and browser-local demo state; actions do not provision cloud resources or invoke external services. See [frontend demo plan](FRONTEND_DEMO_PLAN.md), [project status](PROJECT_STATUS.md) and [demo progress](DEMO_PROGRESS.md).
+
+After starting the integrated stack, open http://localhost:3000/console.
+
 ## Getting started
-Prerequisites: Git, Docker Engine with Compose v2, and GNU Make (optional).\n\n1. Run `make setup`.\n2. Edit `.env` and set a unique local-only PostgreSQL password.\n3. Run `make db-up` and verify with `make db-ps`.\n4. Run the API locally with `dotnet run --project services/api/EngineeringProducts.Api` after installing the .NET 10 SDK.\n\nSee [docs/development](docs/development/README.md) for commands and safety notes. The API currently exposes only `/` and `/health`; database integration is the next backend milestone.
+
+Prerequisites: Git, Docker Engine with Compose v2, .NET 10 SDK, and GNU Make (optional).
+
+1. Run `make setup`.
+2. Edit `.env` and set a unique local-only PostgreSQL password.
+3. Run `make db-up` and verify with `make db-ps`.
+4. Run the API with `dotnet run --project services/api/EngineeringProducts.Api`.
+5. Build the package worker with `dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker`.
+
+See [development guidance](docs/development/README.md) and [Product Factory usage](services/product-factory/README.md).
 
 ## Project status
-The repository bootstrap and engineering standards are being established. Application features, payment integration, and production deployment are not yet implemented. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
+The API, PostgreSQL persistence, Product Registry, read-only Catalogue, manifest validation, package inspection, and deterministic ZIP packaging foundations are implemented on feature branches. Check [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the verified state. Storefront, autonomous generation, artifact persistence, payments, secure downloads, and production deployment remain incomplete.

@@ -1,0 +1,46 @@
+name: Reusable .NET validation
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Path to the .NET project to build.
+        required: true
+        type: string
+      test-project:
+        description: Optional test project to run after building.
+        required: false
+        type: string
+        default: ""
+      configuration:
+        required: false
+        type: string
+        default: Release
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Restore, build and test in one isolated SDK invocation
+        env:
+          PROJECT: ${{ inputs.project }}
+          TEST_PROJECT: ${{ inputs.test-project }}
+          CONFIGURATION: ${{ inputs.configuration }}
+        run: |
+          docker run --rm \
+            -e PROJECT -e TEST_PROJECT -e CONFIGURATION \
+            -v "$PWD:/src" -w /src \
+            mcr.microsoft.com/dotnet/sdk:10.0 \
+            bash -euc '
+              dotnet restore "$PROJECT"
+              dotnet build "$PROJECT" --configuration "$CONFIGURATION" --no-restore
+              if [ -n "$TEST_PROJECT" ]; then
+                dotnet test "$TEST_PROJECT" --configuration "$CONFIGURATION"
+              fi
+            '

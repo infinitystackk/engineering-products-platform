@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "templateId": "cloud-foundation-starter",
+  "templateVersion": "1.0.0",
+  "name": "Cloud Foundation Starter",
+  "description": "A reviewed starter package for cloud foundation architecture and operational guidance.",
+  "parameters": [
+    { "name": "projectSlug", "type": "string", "required": true, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    { "name": "cloudProvider", "type": "enum", "required": true, "enum": ["azure", "aws", "gcp"] },
+    { "name": "includeKubernetes", "type": "boolean", "required": false, "default": false }
+  ],
+  "buildSteps": [
+    { "tool": "archive", "operation": "validate", "arguments": ["manifest"] },
+    { "tool": "archive", "operation": "package", "arguments": ["deterministic-zip"] }
+  ],
+  "outputs": ["README.md", "docs/architecture.md", "docs/security-checklist.md"]
+}
