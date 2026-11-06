@@ -84,7 +84,7 @@ jobs:
       - name: Smoke test storefront and seeded catalogue
         run: |
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html; then
+            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html; then
               if grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
                 break
               fi
