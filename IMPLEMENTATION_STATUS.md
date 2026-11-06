@@ -14,6 +14,7 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - [x] ZIP/TAR.GZ inspection, SHA-256 validation, unsafe path/link/special-entry rejection and resource bounds.
 - [x] Separate .NET 10 deterministic ZIP Product Factory worker with sidecar manifest and reproducibility tests.
 - [x] Product template v1.0 schema, versioned cloud-foundation fixture, allowlisted tool/operation validator, bounded validation API and negative/positive test cases.
+- [x] DevOps pipeline plan v1.0 schema and fixture, provider/environment/stage allowlist validator, API endpoint, production approval/federated identity checks, and unit/API tests.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
 - [x] Next.js storefront foundation connected to Catalogue API.
 - [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
@@ -37,7 +38,7 @@ Continue from the audited API/Catalogue/Product Factory foundation toward an int
 - OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
 - Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
-- Complete product workflows for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows.
+- Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps now has a functional plan-validation slice but no pipeline execution/provider adapters.
 - Real Azure/AWS/GCP adapters and provision/apply operations.
 - Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
 - Full browser E2E, SAST/secret/container/IaC scanning gates, end-to-end threat review and production operations.
