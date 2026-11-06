@@ -2,9 +2,9 @@
 
 Audit date: 2026-11-06
 Repository: https://github.com/Ravi-kumar532/engineering-products-platform
-Audit performed against GitHub remote refs; no local checkout was available.
+The original audit below records the pre-reconciliation state. A local checkout and GitHub refs were reviewed again on 2026-11-06; see the final update at the end.
 
-## Executive status
+## Historical executive status (superseded by final update)
 
 **Integration is not complete. Do not merge PR #6 or delete feature branches.** The repository has substantial divergent history between main, develop, and the catalogue/Product Factory feature branches. PR #9 frontend verification has passed on an earlier commit, but its latest diagnostic follow-up is still running CI. The integrated Compose smoke test has not passed.
 
@@ -21,7 +21,7 @@ Audit performed against GitHub remote refs; no local checkout was available.
 
 No branch was deleted.
 
-## Pull request state
+## Pull request state at initial audit
 
 | PR | Scope | Remote state | Action |
 |---|---|---|---|
@@ -33,7 +33,7 @@ No branch was deleted.
 
 PR #8's closed status alone does not prove the worker is in develop; the develop tree was inspected and contains the worker foundations via `8e23c0b`. PR #9 has since merged to develop as `09c66d4`.
 
-## Ancestry and divergence
+## Ancestry and divergence at initial audit
 
 Remote comparison against develop at 423d2bd57577d485c8ab31b2d57eb04ce0545fa0 reported:
 
@@ -51,7 +51,7 @@ The reported common ancestor for these older branches was 8563be175bf8baf510e59e
 
 These counts are evidence of divergence, not a substitute for commit-by-commit review. Do not merge the feature branches wholesale or overwrite develop with their snapshots. The feature branches must be reviewed for unique commits and merged/cherry-picked in a local Git checkout while preserving merge ancestry and resolving individual conflicts.
 
-## CI evidence
+## CI evidence at initial audit
 
 - Frontend run 42232693229 on PR #9 source commit ed55f95a3adb532efcd2cceb480585d2591d0115: typecheck, production build, Chromium installation and Playwright all passed.
 - Integrated run 42232693435 on that source commit: API/PostgreSQL validation passed; reusable Product Factory worker build passed; integrated Compose demo smoke failed at the initial storefront HTML assertion.
@@ -59,7 +59,7 @@ These counts are evidence of divergence, not a substitute for commit-by-commit r
 - Follow-up source commit 4c75ff444f630a72df6be5dec94b409024ff4f27 added five checkpoints: API readiness, catalogue API response, storefront server-rendered product, console and all nine workspaces, and API liveness. Failure diagnostics print API/seed logs and the PostgreSQL migration-history schema/search_path.
 - Latest diagnostic workflow runs at audit time: frontend 42235074435 and API/PostgreSQL 42235074481. Both were in progress. The worker job in the integrated run had passed; API migration/test and Compose stack jobs were still running.
 
-## Conflict/integration decision
+## Conflict/integration decision at initial audit
 
 No merge conflict was resolved in a local working tree during this audit. The execution environment provides GitHub API operations but no local shell/checkout, so git status, local branches, uncommitted changes, git log graph, merge-base conflict files, and local test commands cannot be inspected. Do not claim these checks occurred.
 
@@ -75,6 +75,14 @@ Safe next sequence:
 ## Safety
 
 No force push, hard reset, clean, branch deletion, production deployment, paid cloud provisioning, or live payment action was performed. No local checkout state was modified.
+
+## Final reconciliation and release preparation — 2026-11-06
+
+- PR #4 and #5 were closed as superseded after comparing their trees to `develop`; their source branches were kept. Catalogue, Product Registry, package inspection and Product Factory foundations are already represented on `develop` through `8e23c0b` and later commits. Using either stale branch snapshot would remove newer code and tests.
+- `main` was merged into `develop` with merge commit `9ad2fb93d9d290df74ade0d0a9b04cf6990f6001`. The resulting tree is unchanged from the prior `develop` tree; the merge aligns ancestry without rolling back newer code. The Compose workflow retained `develop`'s migration/API/worker/demo checks and `main`'s concurrency setting.
+- PR #6 is open, mergeable, and in draft as `release: promote validated develop to main`. It now points from `develop` at `9ad2fb9` to `main` and documents the release scope and gates. It was not merged.
+- On that exact head, API/PostgreSQL migration and tests, container smoke, worker build, integrated Compose seeded-catalogue/all-routes smoke, Terraform validation, and PowerShell tests passed (runs `42248374691`, `42248374697`, `42248374657`). Frontend typecheck/build passed in `42248374616`; Playwright was still pending at the last check while Chromium installation remained in progress.
+- No production deployment, Terraform apply, or production database migration was run. Keep PR #6 draft until Playwright completes and a reviewer checks the 121-file release diff.
 
 
 ## Demo review update — 2026-11-06
@@ -96,6 +104,6 @@ No force push, hard reset, clean, branch deletion, production deployment, paid c
 - PR-head frontend run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484) passed typecheck, production build, Chromium install and Playwright. Integrated run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418) passed API tests/migrations, Docker image build, Compose smoke and worker build/tests. Duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) also passed. Smoke log confirms `PLATFORM_API_URL=http://api:8080`, catalogue HTTP 200 with the seeded product, successful storefront SSR and all nine route checks.
 - Local `npm run lint`/`npm run build` passed; `npm audit` reports zero vulnerabilities after the PostCSS 8.5.23 override and lockfile. Local Playwright could not launch because Chromium was unavailable. Local backend restore/test could not run because the installed SDK is .NET 8 while projects target .NET 10. Docker is not installed, so there was no local Compose run.
 - Actual Next.js production frontend was opened in the browser: console overview, catalogue index, IaC workspace, command palette → IaC, simulated plan action and all nine workspace URLs were inspected. Local storefront showed its API-disconnected state because API/Compose was not running. Browser captures were taken during this session; no screenshot files were exported.
-- Develop already contains catalogue and Product Factory foundations via `8e23c0b`. The latest `feature/catalogue-product-registry` and `feature/product-factory-ingestion` trees are stale and non-mergeable; their current versions would remove newer tests/files and thousands of lines. PR #4/#5 remain open and untouched. PR #8 is merged into the ingestion feature branch. No branch was deleted.
-- PR #6 remains open, `develop` → `main`; no main merge occurred. The local ref comparison after PR #9 showed 20 main-only and 183 develop-only commits. A separate post-merge push-workflow status for `09c66d4` was not returned by the connected workflow query; the passing PR-head runs above are the available CI evidence.
+- Develop already contains catalogue and Product Factory foundations via `8e23c0b`. PR #4/#5 are closed as superseded; both source branches remain intact. PR #8 is merged into the ingestion feature branch. No branch was deleted.
+- `main` is now an ancestor of `develop` through `9ad2fb9`. PR #6 remains open, mergeable, and draft at that head. The current release-head workflow state is recorded in the final reconciliation section above; Playwright and reviewer approval remain outstanding.
 - Security review: only `.env.example` is tracked; no local `.env` or production secret was created. npm audit reports zero advisories after locking PostCSS 8.5.23. Authentication/tenant authorization, real payment, secure downloads, and live cloud operations are not implemented; demo controls remain local/mock.

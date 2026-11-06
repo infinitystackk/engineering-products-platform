@@ -47,8 +47,10 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 
 ## Branch safety
 - Keep `main` and `develop`.
-- PR #4/#5 remain open but their current branch trees are stale and non-mergeable; catalogue/worker foundations are already present in develop. PR #8 is merged into the ingestion feature branch. PR #6 remains open and unmerged; no feature branch was deleted.
-- Do not force-push shared branches or promote `develop` to `main` before integrated checks and review pass.
+- PR #4/#5 are closed as superseded; their branches remain intact and their Catalogue/Product Factory foundations are on `develop`.
+- `main` is now an ancestor of `develop` through merge commit `9ad2fb9`; the merge introduced no source-tree changes.
+- PR #6 is open, mergeable, and draft at head `9ad2fb9`. API/PostgreSQL, worker, Compose smoke, Terraform, PowerShell, and frontend typecheck/build checks passed. Playwright was still pending while Chromium installation remained in progress. Do not promote to `main` until it passes and a reviewer checks the release diff.
+- Do not force-push shared branches or deploy production resources as part of this release PR.
 
 ## Safety boundaries
 - No production deployment or paid cloud provisioning without explicit approval.
