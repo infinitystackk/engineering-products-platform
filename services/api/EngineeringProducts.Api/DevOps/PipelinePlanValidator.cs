@@ -17,6 +17,7 @@ public static class PipelinePlanValidator
     private static readonly HashSet<string> CredentialModes = ["oidc", "managed-identity", "workload-identity"];
 
     private static readonly string[] StageOrder = ["validate", "build", "test", "scan", "package", "deploy"];
+    private static readonly string[] EnvironmentOrder = ["dev", "test", "staging", "production"];
 
     public static PipelinePlanValidationResult Validate(string json)
     {
@@ -82,7 +83,7 @@ public static class PipelinePlanValidator
                 if (!result.Add(name))
                     errors.Add($"{path}.name must be unique.");
 
-                var order = Array.IndexOf(["dev", "test", "staging", "production"], name);
+                var order = Array.IndexOf(EnvironmentOrder, name);
                 if (order >= 0 && order <= previous)
                     errors.Add("$.environments must follow dev, test, staging, production promotion order.");
                 if (order >= 0) previous = order;
