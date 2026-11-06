@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 
 help: ## Show available development commands
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\n", $$1, $$2}'
 
 setup: ## Create a local .env from the example if one does not exist
 	@test -f .env || cp .env.example .env
