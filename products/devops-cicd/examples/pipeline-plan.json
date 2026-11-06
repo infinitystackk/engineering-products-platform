@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "pipelineId": "platform-release",
+  "provider": "github-actions",
+  "environments": [
+    { "name": "dev", "approvalRequired": false, "credentialMode": "oidc" },
+    { "name": "test", "approvalRequired": false, "credentialMode": "oidc" },
+    { "name": "staging", "approvalRequired": true, "credentialMode": "oidc" },
+    { "name": "production", "approvalRequired": true, "credentialMode": "workload-identity" }
+  ],
+  "stages": [
+    { "name": "validate", "type": "validate", "enabled": true },
+    { "name": "build", "type": "build", "enabled": true },
+    { "name": "unit-tests", "type": "test", "enabled": true },
+    { "name": "security-scans", "type": "scan", "enabled": true },
+    { "name": "publish-artifact", "type": "package", "enabled": true },
+    { "name": "deploy-development", "type": "deploy", "environment": "dev", "enabled": true },
+    { "name": "deploy-staging", "type": "deploy", "environment": "staging", "enabled": true },
+    { "name": "deploy-production", "type": "deploy", "environment": "production", "enabled": true }
+  ]
+}
