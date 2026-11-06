@@ -63,10 +63,10 @@ public sealed class PipelinePlanValidatorTests
     [Fact]
     public void Rejects_stages_out_of_order()
     {
-        var json = ValidPlan.Replace(
-            "        { \"name\": \"build\", \"type\": \"build\", \"enabled\": true },\n        { \"name\": \"security-scan\", \"type\": \"scan\", \"enabled\": true },",
-            "        { \"name\": \"security-scan\", \"type\": \"scan\", \"enabled\": true },\n        { \"name\": \"build\", \"type\": \"build\", \"enabled\": true },",
-            StringComparison.Ordinal);
+        var json = ValidPlan
+            .Replace("\"name\": \"build\", \"type\": \"build\"", "\"name\": \"TEMP\", \"type\": \"TEMP\"", StringComparison.Ordinal)
+            .Replace("\"name\": \"security-scan\", \"type\": \"scan\"", "\"name\": \"build\", \"type\": \"build\"", StringComparison.Ordinal)
+            .Replace("\"name\": \"TEMP\", \"type\": \"TEMP\"", "\"name\": \"security-scan\", \"type\": \"scan\"", StringComparison.Ordinal);
 
         Assert.NotEqual(ValidPlan, json);
         var result = PipelinePlanValidator.Validate(json);
