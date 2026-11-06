@@ -39,6 +39,12 @@ public sealed class DeterministicProductPackageBuilder(ProductPackageInspector i
         if ((rootAttributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Product source root must not be a symbolic link or reparse point.");
 
+        var outputRelativeToSource = Path.GetRelativePath(sourceRoot, outputRoot);
+        if (outputRelativeToSource == "." ||
+            (!outputRelativeToSource.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+             outputRelativeToSource != ".." && !Path.IsPathRooted(outputRelativeToSource)))
+            throw new InvalidOperationException("Output directory must be outside the product source tree.");
+
         var files = EnumerateFilesSafely(sourceRoot);
         if (files.Count == 0)
             throw new InvalidOperationException("Product source directory must contain at least one regular file.");
