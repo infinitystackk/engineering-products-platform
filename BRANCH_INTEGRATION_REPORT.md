@@ -75,3 +75,16 @@ Safe next sequence:
 ## Safety
 
 No force push, hard reset, clean, branch deletion, production deployment, paid cloud provisioning, or live payment action was performed. No local checkout state was modified.
+
+
+## Demo review update — 2026-11-06
+
+- Latest reviewed PR #9 head after documentation updates: `85d8bb693d7b4e7411e6b76354453fa2560a91c9`; PR #9 remains open and mergeable according to GitHub metadata, but mergeability is not acceptance.
+- Frontend run `42232693229` passed on earlier code head `ed55f95a3adb532efcd2cceb480585d2591d0115`.
+- Integrated run `42235332198`: API/PostgreSQL tests/migrations passed; worker build/tests passed; Compose smoke failed. API readiness and seeded catalogue API both passed, but storefront SSR showed its catalogue API error state.
+- Migration diagnostics found `__EFMigrationsHistory` in schema `public` after migrations. A native GSSAPI library warning appears in API logs while the catalogue query succeeds. Neither is confirmed as the storefront root cause.
+- Diagnostic follow-up `8b8f38e11bd62e52989fe8b34a715d429305a98b` adds unfiltered/filtered API tests, an in-web-container Node fetch against runtime `PLATFORM_API_URL`, and storefront fetch-error logging. Runs `42236705796` and `42236706292` were pending at the time queried.
+- Documentation commits advanced PR head to `85d8bb693d7b4e7411e6b76354453fa2560a91c9`; runs `42236921161` and `42236921142` were pending at the time queried.
+- Source review confirms a polished custom CSS storefront and shared console with responsive breakpoints, reduced-motion rules, SVG sparkline graphics, nine workspace sample screens, keyboard command palette and localStorage demo state. This is a source-level design assessment only; no rendered browser inspection or screenshot is available.
+- Storefront product detail, customer account, cart, checkout, order history and customer download journeys remain unimplemented. No demo credentials are configured.
+- Local clone attempt from the execution container failed because it could not resolve github.com; GitHub connector operations were used. No local test or Compose execution is claimed.
