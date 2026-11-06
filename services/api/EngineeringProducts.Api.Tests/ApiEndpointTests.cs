@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using EngineeringProducts.Api.Catalogue.Contracts;
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Products.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
