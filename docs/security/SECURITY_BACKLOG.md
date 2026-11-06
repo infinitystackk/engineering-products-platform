@@ -1,0 +1,22 @@
+# Security implementation backlog
+
+## Current verified controls
+- API container runs as non-root.
+- Database port binds to loopback in local Compose.
+- PostgreSQL credentials are supplied via environment/.env, with .env.example guidance.
+- Product package inspector validates digest, path safety, links/special entries and resource limits.
+- Product Factory worker is separate from the public API and deterministic.
+- CI uses read-only contents permission and a pinned checkout action.
+- No production cloud credentials are stored in repository configuration.
+
+## Required next controls
+- OIDC token validation, scoped RBAC and tenant isolation (see IDENTITY_OIDC_RBAC.md).
+- Secret scanning, dependency scanning, SAST, container scanning and IaC policy checks as enforced CI gates.
+- SBOM and provenance for all published packages and container releases.
+- Immutable artifact storage, private quarantine and approved promotion.
+- Signed payment webhooks, idempotency and reconciliation before payment entitlements.
+- Short-lived, entitlement-checked download URLs and download audit.
+- Threat model and security review before production exposure.
+
+## CI credential guidance
+The local Compose password and GitHub Actions database password are disposable test-only credentials, not production credentials. Production uses short-lived OIDC/workload identities and secret-manager references. No cloud provisioning is enabled by these templates.
