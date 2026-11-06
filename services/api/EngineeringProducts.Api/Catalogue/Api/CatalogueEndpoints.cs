@@ -6,8 +6,7 @@ public static class CatalogueEndpoints
 {
     public static IEndpointRouteBuilder MapCatalogueEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/catalogue/products")
-            .WithTags("Catalogue");
+        var group = endpoints.MapGroup("/api/catalogue/products");
 
         group.MapGet("/", async (
             string? category,
