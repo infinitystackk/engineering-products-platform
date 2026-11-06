@@ -222,6 +222,7 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         using var productionFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
+            builder.UseSetting("Authentication:Jwt:SigningKey", "test-only-signing-secret-at-least-32-bytes-long");
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
