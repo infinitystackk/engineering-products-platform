@@ -24,3 +24,16 @@ Last updated: 2026-11-06; source audited at develop HEAD `d95210a7ddd9c7818084f7
 ## Next
 
 Follow `NEXT_STEPS.md`. Do not mark the integrated demo complete until all browser E2E and integrated Compose smoke checks pass on the latest develop commit, and local browser walkthrough is recorded.
+
+## Stabilization changes in PR #9 (verification pending)
+
+- Added the static `/console/products` route and retained the shared `EngineeringConsole` implementation.
+- Corrected pathname parsing so `/console/products` renders the catalogue while `/console/products/{slug}` resolves a workspace.
+- Expanded command-palette search to all nine product definitions; previously the seven-result cap excluded Infrastructure as Code.
+- Added accessible names/dialog semantics and Enter-key navigation for command palette search; aligned the catalogue search accessible name with its Playwright locator.
+- Extended integrated Compose smoke coverage to request the catalogue and all nine workspace routes.
+- Changes are on `fix/demo-stabilization` in [PR #9](https://github.com/Ravi-kumar532/engineering-products-platform/pull/9). No local checkout, npm/Playwright execution, Docker Compose run, or responsive browser walkthrough is available in this execution environment. CI results are not yet available; no pass is claimed.
+
+### Compose failure investigation
+
+Inspected the demo Compose definitions, API `Program.cs`, `PlatformDbContext`, design-time factory, database health check, and Product Factory seeder. The migration, API, and seeder services all receive a `ConnectionStrings__Postgres` value built from the same Compose `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` variables; the API does not call `Database.Migrate()` at startup, and the seeder uses that same connection string directly. No migration or database configuration was changed. The `__EFMigrationsHistory` failure has not been reproduced here and its root cause remains unconfirmed; obtain the complete failing job log and inspect the actual PostgreSQL schemas/history-table location before changing migrations or search-path configuration.
