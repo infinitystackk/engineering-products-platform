@@ -66,3 +66,40 @@ jobs:
         run: |
           docker stop engineering-products-api-ci || true
           docker compose down -v
+
+  demo:
+    name: Build and smoke-test integrated demo
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: engineering_products
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - name: Start demo stack
+        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+
+      - name: Smoke test storefront and seeded catalogue
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html; then
+              if grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
+                break
+              fi
+            fi
+            sleep 5
+          done
+          grep -q "Sample Cloud Foundation" /tmp/storefront.html
+          curl --fail --silent http://127.0.0.1:8080/health/live
+          curl --fail --silent http://127.0.0.1:8080/health/ready
+          curl --fail --silent "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" | grep -q "sample-cloud-foundation"
+
+      - name: Collect demo logs on failure
+        if: failure()
+        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
+
+      - name: Stop demo stack and remove disposable CI volume
+        if: always()
+        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
