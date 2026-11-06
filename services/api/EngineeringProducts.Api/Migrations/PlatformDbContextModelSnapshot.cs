@@ -12,7 +12,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
         modelBuilder
-            .HasAnnotation("ProductVersion", "10.0.4")
+            .HasAnnotation("ProductVersion", "10.0.13")
             .HasAnnotation("Relational:MaxIdentifierLength", 63)
             .HasAnnotation("Relational:DefaultSchema", "product_registry");
     }
