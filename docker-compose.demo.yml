@@ -7,11 +7,15 @@ services:
       - ./:/workspace
     environment:
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
-    entrypoint: ["bash", "-lc"]
-    command: >
-      dotnet tool restore &&
-      dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj &&
-      dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+    # Put the full command in entrypoint: Compose command strings can otherwise
+    # be passed as a single argv value and dotnet exits with its usage banner.
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet tool restore
+        dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+        dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
     depends_on:
       db:
         condition: service_healthy
@@ -40,13 +44,11 @@ services:
       - ./artifacts/demo:/artifacts
     environment:
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
-    entrypoint: ["bash", "-lc"]
-    command: >
-      dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker
-      -- --seed-demo
-      products/cloud-engineering/sample-cloud-foundation
-      services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json
-      /artifacts/sample-cloud-foundation/1.0.0
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-demo products/cloud-engineering/sample-cloud-foundation services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json /artifacts/sample-cloud-foundation/1.0.0
     depends_on:
       migrate:
         condition: service_completed_successfully
