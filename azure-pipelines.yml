@@ -60,9 +60,9 @@ stages:
                   persistCredentials: false
                 - pwsh: |
                     ./scripts/powershell/Test-PlatformConfiguration.ps1 -EnvironmentName dev
-                env:
-                  PLATFORM_ENVIRONMENT: $(PLATFORM_ENVIRONMENT)
                   displayName: Validate deployment configuration
+                  env:
+                    PLATFORM_ENVIRONMENT: $(PLATFORM_ENVIRONMENT)
                 # Add AzureCLI@2 with an ARM service connection configured for
                 # workload identity federation only after subscription/resource
                 # scope and environment approvals are configured by an administrator.
