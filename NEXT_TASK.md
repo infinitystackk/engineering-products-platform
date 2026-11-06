@@ -6,14 +6,18 @@ Active mission: build the complete Engineering Products Platform per the master 
 
 The branch now has tenant and user persistence, password hashing, short-lived signed HTTP-only sessions, tenant-admin authorization, security audit events, rate-limited Development-only password registration/login, and a same-origin account page. API and frontend tests exercise registration, login, cookie auth, role-protected tenant access, weak-password rejection and production route gating. Production requires a configured signing key and does not enable local password endpoints. OIDC/SSO, account recovery, email verification, MFA, invitations, revocation and tenant switching remain open.
 
+## Completed milestone: tenant workspace API
+
+The API supports persisted project list/detail/create/update/archive and environment list/create/update/archive. Tenant scope comes only from the signed session, and cross-tenant reads and writes return 404. The PostgreSQL migration and 74 API tests passed in hosted CI run [42289581701](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42289581701).
+
 ## Immediate work
 
-1. Add tenant-scoped projects and environments with PostgreSQL persistence and CRUD APIs.
-2. Enforce tenant ownership and least-privilege access in every project/environment query and mutation; add cross-tenant negative tests.
-3. Add account/tenant administration and shared audit/event primitives needed by the product workspaces.
-4. Update the console to list and manage persisted projects/environments, replacing its local-only selector state.
-5. Verify migrations, API tests, frontend/browser tests and integrated Compose smoke in hosted CI; update status with run links and exact limitations.
-6. Continue with the marketplace account → sandbox checkout → entitlement workflow once tenant resource isolation is tested.
+1. Connect console project/environment selectors to these APIs and add create/manage interactions with clear sign-in behavior.
+2. Add member invitation and scoped roles after the identity-provider boundary is designed; do not expand the current single-user tenant role model implicitly.
+3. Define shared product workflow records and audit transitions so DevOps, IaC and Factory views can use persisted tenant context.
+4. Build the marketplace account → sandbox checkout → entitlement workflow on the tenant/auth foundation.
+5. Continue the Product Factory template → isolated build → inspect → quarantine/approve/publish vertical slice.
+6. Preserve explicit disconnected/sandbox states for provider and payment adapters without credentials.
 
 Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
 

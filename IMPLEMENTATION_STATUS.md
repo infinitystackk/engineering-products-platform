@@ -6,7 +6,11 @@ The active objective is full platform implementation plus a verified local runni
 
 ## Identity foundation — implemented on draft PR #10
 
-Adds PostgreSQL tenants, users and security audit events; ASP.NET password hashing; 15-minute signed JWT sessions in HttpOnly SameSite=Strict cookies; authentication and tenant-admin policy; per-IP auth rate limiting; Development-only password registration/login; a same-origin Next.js account page; and identity API/browser tests. Production password endpoints return 503 until an OIDC provider is implemented, and production startup requires a configured signing key. API tests (73 total) and nine Playwright tests passed on commit `1b8e907`; Terraform validation passed. The API container endpoint smoke was still failing because the CI local-stack container inherited its production default without a key. The workflow now explicitly selects Development for that local CI container; CI is pending. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker. OIDC/SSO, recovery, email verification, MFA, invitations, revocation, tenant switching and tenant-scoped project/environment APIs remain incomplete.
+Adds PostgreSQL tenants, users and security audit events; ASP.NET password hashing; 15-minute signed JWT sessions in HttpOnly SameSite=Strict cookies; authentication and tenant-admin policy; per-IP auth rate limiting; Development-only password registration/login; a same-origin Next.js account page; and identity API/browser tests. Production password endpoints return 503 until an OIDC provider is implemented, and production startup requires a configured signing key. The identity API/browser tests passed; the CI local-stack container now explicitly selects Development. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker. OIDC/SSO, recovery, email verification, MFA, invitations, revocation and tenant switching remain incomplete.
+
+## Tenant workspace API — implemented on draft PR #10
+
+Adds project and environment list/detail/create/update/archive endpoints with PostgreSQL persistence, validated slugs/tiers, session-derived tenant scoping, cross-tenant 404 behavior and audit events. Migration, all 74 API tests, API image, endpoint smoke and integrated Compose smoke passed in run [42289581701](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42289581701); Terraform module validation passed. The frontend end-to-end run is still in progress. The console has not yet been connected to persisted projects/environments. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker.
 
 ## IaC factory vertical slice — implemented on draft PR #10
 
@@ -14,7 +18,7 @@ Feature branch `codex/multicloud-infra-factory` adds API-backed Azure/AWS/GCP ca
 
 Follow-up commit `5bdfd603ea79a91fed70891a3c96619f5119e570` accepts aligned subnets whose ranges include either boundary of the configured network and adds regression cases. `git diff --check` passed. CI passed on the subsequent documentation head `c5b1bb008809a38760f086e672d110426a8e9635`: frontend/typecheck/build/Playwright [42282304650](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304650), API/PostgreSQL/tests/container/endpoint and integrated Compose smoke [42282304633](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304633), and Terraform validation [42282304504](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304504). The API tests could not run locally because this host has .NET SDK 8.0.129 while the project targets .NET 10.
 
-Last updated: 2026-11-06
+Last updated: 2026-11-07
 Integration branch: `develop`
 Stable branch: `main`
 

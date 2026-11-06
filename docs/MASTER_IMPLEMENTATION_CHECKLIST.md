@@ -5,7 +5,7 @@ This checklist tracks the full Engineering Products Platform mission. A capabili
 ## Shared platform foundations
 
 - [x] First-party identity foundation: persisted tenants/users/audit events, hashed passwords, short-lived signed HTTP-only sessions, tenant-admin authorization, Development-only password auth and same-origin account UI. OIDC and recovery controls remain incomplete.
-- [ ] Tenant-scoped projects and environments with persisted CRUD and authorization tests.
+- [x] Tenant-scoped projects and environments with persisted CRUD, session-derived scoping, cross-tenant denial tests and audit events. Console integration remains open.
 - [ ] Shared integration configuration and secret references; no credential values in ordinary records or logs.
 - [ ] Workflow status, notifications and audit evidence shared by products.
 - [ ] Local Compose startup, migrations, safe development seed, health and browser walkthrough.
@@ -38,15 +38,15 @@ This checklist tracks the full Engineering Products Platform mission. A capabili
 
 ## Current position — 2026-11-07
 
-- Current checkout is `codex/multicloud-infra-factory`; IaC PR #10 is open as a draft against `develop`. The identity foundation is implemented on this branch.
+- Current checkout is `codex/multicloud-infra-factory`; IaC PR #10 is open as a draft against `develop`. Identity and tenant workspace APIs are implemented on this branch.
 - The IaC slice generates network-baseline configuration offline for Azure/AWS/GCP. It does not execute Terraform or provision cloud resources.
-- Identity API tests and all 9 Playwright tests passed on commit `1b8e907`; Terraform module validation passed. API endpoint smoke exposed a missing Development setting on the CI-only API container; the workflow fix is pending hosted CI. Local API/Compose verification is unavailable because this host has .NET 8 and no Docker. Customer commerce and product workflows beyond existing validation/package foundations remain unimplemented. Hosting target is unspecified; use localhost for final presentation if the environment supports it.
-- OIDC/SSO, recovery, email verification, MFA, invitations, session revocation, tenant switching and tenant-scoped projects/environments remain unimplemented. Do not present the identity slice as production-ready.
+- Migration, 74 API tests, API container and endpoint smoke passed in hosted run [42289581701](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42289581701). Frontend end-to-end checks are still running. The console still uses local project/environment selector state. Local API/Compose verification is unavailable because this host has .NET 8 and no Docker. Customer commerce and product workflows beyond existing validation/package foundations remain unimplemented. Hosting target is unspecified; use localhost for final presentation if the environment supports it.
+- OIDC/SSO, recovery, email verification, MFA, invitations, session revocation, tenant switching, full tenant RBAC and frontend project/environment management remain open. Do not present the identity slice as production-ready.
 
 ## Sequence
 
 1. Complete shared identity integration and security boundary review.
-2. Persisted tenant projects/environments and protected administrative workflows.
+2. Connect the console to persisted tenant projects/environments and add protected administrative workflows.
 3. Marketplace account → sandbox order → entitlement/download vertical slice.
 4. Product Factory template → isolated build → inspect → quarantine/approve/publish vertical slice.
 5. Functional DevOps and IaC workflows with explicit external-adapter status.
