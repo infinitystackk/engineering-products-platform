@@ -29,6 +29,9 @@ Use capability contracts in the platform, but keep provider-native modules separ
 | Identity | Managed Identity / OIDC federation | IAM OIDC federation | Workload Identity Federation |
 | Secrets | Key Vault | Secrets Manager | Secret Manager |
 
+## Provider-native starter module
+Three separate Terraform network-baseline modules now exist under `infrastructure/terraform/providers/{azure,aws,gcp}/network-baseline`. Each creates a provider-native virtual network and private subnet and exposes `network_id` / `subnet_ids`. Azure expects an existing resource group. AWS and GCP use the provider's standard workload identity chain. A dedicated CI workflow runs formatting, backend-disabled initialization and validation for all three modules. These are code artifacts only; they have not been applied to any account.
+
 ## Required controls before real plan/apply
 - Remote encrypted state with locking and provider/environment-specific keys.
 - OIDC federation; no long-lived cloud keys or committed credentials.
