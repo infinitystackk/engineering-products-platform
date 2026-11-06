@@ -1,20 +1,24 @@
 # Next Task
 
-## Objective
-Complete deterministic package generation verification, then add a trusted source-template catalogue and isolated generation orchestration.
+## Current milestone
+Stabilize the integrated demo branch before expanding product scope.
 
 ## Tasks
-1. Verify latest CI passes the API, database migration, package-inspection, worker build, and reproducibility test suites; fix any failures.
-2. Add versioned declarative product templates and a small approved sample product source tree.
-3. Add allowlisted template selection and parameter validation; do not execute arbitrary shell commands or user-supplied scripts.
-4. Add package generation provenance (template ID/version, worker version, SDK/runtime, build timestamp policy) to a separate build report without changing the manifest digest semantics.
-5. Add deterministic TAR.GZ generation only if a stable implementation and tests are justified.
-6. Design private quarantine storage and an explicit approval-based publishing workflow as separate future milestones.
-7. Keep external upload, publishing, customer downloads, payments, and production deployment disabled until separately designed and approved.
+1. Fix the failing demo image build by tracking apps/web/public/.gitkeep or making the Dockerfile handle an absent public directory safely.
+2. Trigger and verify the complete GitHub Actions workflow on develop; the API/PostgreSQL job passed in run 42219690712.
+3. Investigate the 3 npm advisories (2 high, 1 critical) with dependency paths and safe compatible upgrades. Avoid forced major upgrades; commit and verify a lockfile.
+4. Fix the Autoprefixer CSS warning.
+5. Reconcile open PRs #4, #5 and #8 and their feature-branch dependency chain. Merge only after checks pass and preserve unmerged commits.
+6. Keep PR #6 (develop -> main) open until integrated develop checks and required review are green.
+7. Continue Product Factory templates, allowlisted parameter schemas, isolated execution, provenance, SBOM and private quarantine.
+8. Implement marketplace identity/tenant/RBAC, customer accounts, sandbox order/payment lifecycle, entitlements and secure downloads.
+9. Deliver one complete end-to-end workflow for each engineering product module.
+10. Add Azure DevOps templates, reusable GitHub Actions, OIDC, environment protections, cloud adapters, IaC and PowerShell automation.
 
-## Acceptance criteria
-- Same source bytes, build request, and pinned worker environment produce byte-identical archives.
-- Sidecar manifest digest matches exact archive bytes and passes ProductPackageInspector.
-- Unsafe source entries and invalid requests fail before output is accepted.
-- Worker tests run without production credentials or external services.
-- No public upload, release publishing, or customer download capability is introduced.
+## Acceptance criteria for this milestone
+- Demo Compose stack builds and starts on a clean CI runner.
+- Storefront, API, PostgreSQL and seeded Catalogue work together.
+- API and demo smoke tests pass.
+- npm advisories are triaged and remediated or explicitly documented with an approved exception.
+- Status documentation reflects only verified results.
+- No unapproved paid infrastructure, production changes or live payments.
