@@ -70,7 +70,7 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 
 ## Verified integrated demo update — 2026-11-06
 
-Current develop merge commit: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merged PR #9 source: `22bb405387e16d1d6fc1694334dd0fc82e80a34b`. The internal API fetch failure was the ASP.NET `AllowedHosts` filter rejecting Compose host `api`; the allowlist now includes it.
+PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merged source head: `22bb405387e16d1d6fc1694334dd0fc82e80a34b`. The internal API fetch failure was the ASP.NET `AllowedHosts` filter rejecting Compose host `api`; the allowlist now includes it.
 
 - Frontend/Playwright CI [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484): passed.
 - API/PostgreSQL migration/tests, integrated Compose smoke, and Product Factory worker CI [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418): passed. Duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266): passed.

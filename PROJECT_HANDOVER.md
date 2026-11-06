@@ -157,7 +157,7 @@ OIDC/RBAC/tenant isolation are documented as a blueprint, not implemented runtim
 Read `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `TECHNICAL_DECISIONS.md`, `DEMO_GUIDE.md`, `AGENTS.md` and `DECISIONS.md`. Then inspect `git status --short`, current refs, latest CI and the exact route/component/test files. Continue with the missing static product index route and failing Playwright selectors; do not start new product/backend scope until the frontend demo gate is green.
 
 
-## Updated handover — 2026-11-06
+## Historical handover snapshot — 2026-11-06 (superseded by current verification below)
 
 The earlier sections describe the initial develop baseline and should be read as historical audit notes. Current remote state has eight branches: `main`, `develop`, five feature branches, and `fix/demo-stabilization`. Open PRs are #4, #5, #6 and #9; PR #8 is closed. PR #9 has not been merged.
 

@@ -28,10 +28,10 @@ No branch was deleted.
 | #4 | Catalogue Product Registry | Open; targets develop | Preserve; requires history-aware integration |
 | #5 | Product Factory ingestion and archive inspection | Open; targets develop | Preserve; requires history-aware integration |
 | #6 | develop to main | Open | Do not merge until histories and develop CI are reconciled |
-| #8 | Deterministic Product Factory worker | Closed | Worker changes are on feature/product-factory-ingestion; develop integration not verified |
-| #9 | Frontend/demo stabilization | Open; targets develop | Preserve; frontend passed; Compose diagnostic rerun pending |
+| #8 | Deterministic Product Factory worker | Closed | Worker changes are on feature/product-factory-ingestion; equivalent foundations are on develop via `8e23c0b` |
+| #9 | Frontend/demo stabilization | Merged to develop as `09c66d4` | Source head `22bb405` passed frontend and integrated CI |
 
-PR #8's closed status does not prove the worker is in develop. PR #9's changes remain isolated on fix/demo-stabilization until merged.
+PR #8's closed status alone does not prove the worker is in develop; the develop tree was inspected and contains the worker foundations via `8e23c0b`. PR #9 has since merged to develop as `09c66d4`.
 
 ## Ancestry and divergence
 

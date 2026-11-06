@@ -107,7 +107,7 @@ npm run test:e2e
 
 There are no demo credentials. The console is not authenticated. All product workspace operations and integration status displays are sample/local simulations. GitHub connector row is informational/read-only demo text, not proof of a live connector session.
 
-## Current verification and known limitations
+## Historical verification and known limitations (superseded by the update below)
 
 - Frontend CI passed typecheck, production build and Playwright on PR #9 commit `ed55f95a3adb532efcd2cceb480585d2591d0115` ([run 42232693229](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42232693229)).
 - Integrated CI run [42235332198](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42235332198): API/PostgreSQL migration and test job passed; worker build/test job passed; Compose smoke failed. API readiness and the seeded catalogue API both passed, but the homepage rendered the API-error empty state.

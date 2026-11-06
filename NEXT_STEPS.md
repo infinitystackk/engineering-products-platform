@@ -1,6 +1,6 @@
 # Next Steps — Exact Continuation Plan
 
-Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; current develop is `09c66d414d0430f142f53d7e19083f7c1b788d87`, which merged stabilization PR #9. Last checked 2026-11-06 UTC. See `PROJECT_HANDOVER.md` and `BRANCH_INTEGRATION_REPORT.md`.
+Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; PR #9 merged to develop at `09c66d414d0430f142f53d7e19083f7c1b788d87`. Last checked 2026-11-06 UTC. See `PROJECT_HANDOVER.md` and `BRANCH_INTEGRATION_REPORT.md`.
 
 ## Active milestone
 
@@ -31,6 +31,6 @@ Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; curre
 
 ## Current verification — 2026-11-06
 
-PR #9 is merged into `develop` at `09c66d414d0430f142f53d7e19083f7c1b788d87` (source head `22bb405387e16d1d6fc1694334dd0fc82e80a34b`). The actual CI failure was host filtering: API `AllowedHosts` lacked the Compose DNS name `api`. It now allows that service host. Frontend/Playwright run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484), integrated API/PostgreSQL/Compose/worker run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418), and duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) all passed. CI verified HTTP 200 from the web container, seeded-product SSR and all nine workspace routes.
+PR #9 is merged into `develop` with merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87` (source head `22bb405387e16d1d6fc1694334dd0fc82e80a34b`). The actual CI failure was host filtering: API `AllowedHosts` lacked the Compose DNS name `api`. It now allows that service host. Frontend/Playwright run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484), integrated API/PostgreSQL/Compose/worker run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418), and duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) all passed. CI verified HTTP 200 from the web container, seeded-product SSR and all nine workspace routes.
 
 Local frontend typecheck/build and npm audit passed (0 advisories after the PostCSS 8.5.23 override). Browser inspection covered console, product index, IaC action and all nine routes. Local Docker is unavailable, so the local storefront has no API and displays its explicit disconnected state; .NET 10 is unavailable and local Playwright Chromium could not be installed. CI is the integrated-stack evidence. Catalogue/worker foundations are already on `develop` via `8e23c0b`; PR #4/#5 remain stale/open/non-mergeable and their current trees are not safe to merge. PR #6 remains open; do not merge `develop` to `main`.

@@ -1,6 +1,6 @@
 # Frontend Demo Progress
 
-Last updated: 2026-11-06; current develop merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87`.
+Last updated: 2026-11-06; PR #9 merge commit on `develop`: `09c66d414d0430f142f53d7e19083f7c1b788d87`.
 
 ## Implemented
 - [x] Existing storefront and portfolio preserved.

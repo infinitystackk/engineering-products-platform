@@ -70,12 +70,12 @@ Create static `apps/web/app/console/products/page.tsx` reusing the shared catalo
 - `TECHNICAL_DECISIONS.md`
 
 No overall project completion percentage is asserted because marketplace, product-runtime and production-delivery scope remain at different maturity levels.
-## 2026-11-06 stabilization follow-up
+## Historical stabilization follow-up (before final CI verification)
 
 PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route, fixes route-mode detection, exposes all nine products to command-palette search, improves accessible names and Enter-key navigation, and extends Compose smoke coverage to all nine workspace routes. These changes are awaiting CI verification. The latest source commit on the PR branch is not accepted as demo-complete until frontend and integrated Compose workflows pass. The migration-history failure is still awaiting rerun verification. The Compose PostgreSQL healthcheck now requires TCP readiness, and CI records the migration-history schema/search_path for diagnosis; see `DEMO_PROGRESS.md` for the evidence and hypothesis.
 
 
-## Remote integration audit — 2026-11-06
+## Historical remote integration audit — 2026-11-06
 
 - PR #9 frontend run `42232693229` passed typecheck, production build and Playwright.
 - PR #9 integrated run `42232693435`: API/PostgreSQL tests/migrations and worker build passed; Compose smoke failed at the first storefront HTML assertion.
@@ -90,7 +90,7 @@ PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route
 
 The current storefront provides a read-only catalogue backed by the API, and `/products` provides a separate engineering portfolio/roadmap page. Product detail pages, customer accounts, cart, checkout, order history, entitlement management and secure customer downloads are not implemented. No demo credentials exist. The console's project/environment selectors, workspace records, action flows, telemetry and integration statuses are sample/local state, not live integrations.
 
-## Current remote source and CI notes
+## Historical remote source and CI notes (superseded below)
 
 - PR #9 source branch head at the last code check: `8b8f38e11bd62e52989fe8b34a715d429305a98b`; PR remains open against develop.
 - Latest confirmed integrated Compose result: API and worker jobs passed; storefront smoke failed after successful API and catalogue checkpoints.
@@ -99,7 +99,7 @@ The current storefront provides a read-only catalogue backed by the API, and `/p
 
 ## Current verification — 2026-11-06
 
-This section supersedes the historical pending/failing status above. `develop` is now at merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87`; PR #9 was merged with ancestry preserved. Its verified source head was `22bb405387e16d1d6fc1694334dd0fc82e80a34b`.
+This section supersedes the historical pending/failing status above. PR #9 was merged into `develop` with merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87`; its verified source head was `22bb405387e16d1d6fc1694334dd0fc82e80a34b`. A later docs-only commit records this verification on `develop`.
 
 - Root cause: API `AllowedHosts` omitted the Compose DNS host `api`, so ASP.NET host filtering returned HTTP 400 to the web container. The allowlist now includes `api` while retaining localhost/IP restrictions.
 - PR-head CI passed: frontend run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484); integrated API/PostgreSQL, Compose smoke, and Product Factory worker run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418). Duplicate push-triggered run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) also passed. The in-container fetch returned HTTP 200, SSR rendered the seeded product, and all nine workspace assertions passed.
