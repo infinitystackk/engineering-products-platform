@@ -187,5 +187,59 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Devops_pipeline_validation_accepts_federated_multi_environment_plan()
+    {
+        const string plan = """
+        {
+          "schemaVersion": "1.0",
+          "pipelineId": "platform-release",
+          "provider": "github-actions",
+          "environments": [
+            { "name": "dev", "approvalRequired": false, "credentialMode": "oidc" },
+            { "name": "production", "approvalRequired": true, "credentialMode": "workload-identity" }
+          ],
+          "stages": [
+            { "name": "validate", "type": "validate", "enabled": true },
+            { "name": "build", "type": "build", "enabled": true },
+            { "name": "scan", "type": "scan", "enabled": true },
+            { "name": "deploy-production", "type": "deploy", "environment": "production", "enabled": true }
+          ]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/devops/pipelines/validate",
+            new StringContent(plan, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Devops_pipeline_validation_rejects_production_without_approval()
+    {
+        const string plan = """
+        {
+          "schemaVersion": "1.0",
+          "pipelineId": "platform-release",
+          "provider": "azure-devops",
+          "environments": [
+            { "name": "production", "approvalRequired": false, "credentialMode": "oidc" }
+          ],
+          "stages": [
+            { "name": "validate", "type": "validate", "enabled": true },
+            { "name": "deploy-production", "type": "deploy", "environment": "production", "enabled": true }
+          ]
+        }
+        """;
+
+        var response = await _client.PostAsync(
+            "/api/devops/pipelines/validate",
+            new StringContent(plan, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private sealed record ServiceInfo(string Name, string Status);
 }
