@@ -25,6 +25,7 @@ public sealed class ProductManifestValidatorTests
     [Theory]
     [InlineData("../escape.zip")]
     [InlineData("nested/package.zip")]
+    [InlineData("..")]
     public void Artifact_file_name_rejects_directory_components(string fileName)
     {
         var manifest = ValidManifest() with { ArtifactFileName = fileName };
