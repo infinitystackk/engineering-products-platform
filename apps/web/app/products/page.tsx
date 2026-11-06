@@ -40,7 +40,7 @@ export default function ProductsPage() {
     <main className="portfolio-shell">
       <header className="portfolio-header">
         <a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a>
-        <a className="back-link" href="/">← Storefront</a>
+        <div className="portfolio-links"><a className="back-link" href="/">← Storefront</a><a className="back-link" href="/console">Open demo console ↗</a></div>
       </header>
       <section className="portfolio-hero">
         <span className="eyebrow"><span className="eyebrow-dot" /> ENGINEERING CONTROL PLANE</span>
