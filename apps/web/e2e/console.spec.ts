@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+
+const workspaces = [
+  ["mlops", /MLOps/],
+  ["aiops", /AIOps/],
+  ["dbops", /DBOps/],
+  ["llmops", /LLMOps/],
+  ["devops", /DevOps/],
+  ["argocd", /ArgoCD/],
+  ["helm", /Helm/],
+  ["monitoring", /Monitoring/],
+  ["iac", /Infrastructure as Code/]
+] as const;
+
+test("overview and all nine product workspaces render", async ({ page }) => {
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
+  await expect(page.getByText("Operational pulse")).toBeVisible();
+
+  for (const [slug, heading] of workspaces) {
+    await page.goto(`/console/products/${slug}`);
+    await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
+    await expect(page.getByText("Demo mode")).toBeVisible();
+    await expect(page.getByText("Included in this workspace")).toBeVisible();
+  }
+});
+
+test("demo action is recorded and persists after refresh", async ({ page }) => {
+  await page.goto("/console/products/mlops");
+  await page.getByRole("button", { name: /Start training run/ }).first().click();
+  await expect(page.locator(".ep-toast")).toContainText("Start training run", { timeout: 5000 });
+  await page.goto("/console");
+  await expect(page.getByText("Start training run").first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Start training run").first()).toBeVisible();
+});
+
+test("command palette, theme and IaC provider controls work", async ({ page }) => {
+  await page.goto("/console");
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".ep-command-modal")).toBeVisible();
+  await page.getByRole("button", { name: /Infrastructure as Code/ }).click();
+  await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
+  await page.getByRole("button", { name: "AWS" }).click();
+  await expect(page.getByRole("button", { name: "AWS" })).toHaveClass(/selected/);
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await expect(page.locator(".ep-app")).toHaveClass(/light/);
+  await expect(page.getByText(/No cloud resources are created/)).toBeVisible();
+});
+
+test("product search and category filters narrow the catalogue", async ({ page }) => {
+  await page.goto("/console/products");
+  await page.getByRole("textbox", { name: "Search products and capabilities..." }).fill("prompt");
+  await expect(page.getByRole("heading", { name: "LLMOps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Search products and capabilities..." }).fill("");
+  await page.getByRole("combobox").selectOption("Delivery");
+  await expect(page.getByRole("heading", { name: "DevOps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
+});
+
+test("console remains usable on a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
+  await page.goto("/console/products/monitoring");
+  await expect(page.getByRole("heading", { name: /Monitoring/ })).toBeVisible();
+  await expect(page.getByText("Recent logs")).toBeVisible();
+});
