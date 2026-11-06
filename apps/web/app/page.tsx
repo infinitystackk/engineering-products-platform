@@ -52,6 +52,7 @@ export default async function Home() {
         </a>
         <nav aria-label="Main navigation">
           <a href="#catalogue">Catalogue</a>
+          <a href="/products">Products</a>
           <a href="#how-it-works">How it works</a>
           <span className="demo-pill">DEMO</span>
         </nav>
