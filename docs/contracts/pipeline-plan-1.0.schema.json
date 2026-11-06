@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-products.example/schemas/pipeline-plan-1.0.schema.json",
+  "title": "Platform-neutral delivery pipeline plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pipelineId", "provider", "environments", "stages"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "pipelineId": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{2,79}$" },
+    "provider": { "enum": ["github-actions", "azure-devops"] },
+    "environments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "approvalRequired", "credentialMode"],
+        "properties": {
+          "name": { "enum": ["dev", "test", "staging", "production"] },
+          "approvalRequired": { "type": "boolean" },
+          "credentialMode": { "enum": ["oidc", "managed-identity", "workload-identity"] }
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type", "enabled"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "type": { "enum": ["validate", "build", "test", "package", "scan", "deploy"] },
+          "environment": { "enum": ["dev", "test", "staging", "production"] },
+          "enabled": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
