@@ -2,15 +2,18 @@
 
 Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
+## Completed milestone: identity foundation
+
+The branch now has tenant and user persistence, password hashing, short-lived signed HTTP-only sessions, tenant-admin authorization, security audit events, rate-limited Development-only password registration/login, and a same-origin account page. API and frontend tests exercise registration, login, cookie auth, role-protected tenant access, weak-password rejection and production route gating. Production requires a configured signing key and does not enable local password endpoints. OIDC/SSO, account recovery, email verification, MFA, invitations, revocation and tenant switching remain open.
+
 ## Immediate work
 
-1. Implement persistent user accounts, tenant membership and least-privilege roles in the existing modular-monolith API/PostgreSQL context.
-2. Use vetted password hashing and signed short-lived sessions; keep signing secrets in environment/secret configuration and fail safely when production configuration is missing.
-3. Add authentication and tenant/role authorization primitives, keeping public catalogue reads separate from protected account/admin APIs.
-4. Add append-only audit events for security-sensitive account and administrative actions.
-5. Add schema migration, validation, safe error handling, rate limits and positive/negative API tests.
-6. Add frontend registration/sign-in without storing credentials or bearer tokens in localStorage.
-7. Verify API/frontend builds and CI; record exact outcomes in progress documentation.
+1. Add tenant-scoped projects and environments with PostgreSQL persistence and CRUD APIs.
+2. Enforce tenant ownership and least-privilege access in every project/environment query and mutation; add cross-tenant negative tests.
+3. Add account/tenant administration and shared audit/event primitives needed by the product workspaces.
+4. Update the console to list and manage persisted projects/environments, replacing its local-only selector state.
+5. Verify migrations, API tests, frontend/browser tests and integrated Compose smoke in hosted CI; update status with run links and exact limitations.
+6. Continue with the marketplace account → sandbox checkout → entitlement workflow once tenant resource isolation is tested.
 
 Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
 

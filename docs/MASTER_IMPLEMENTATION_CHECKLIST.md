@@ -4,7 +4,7 @@ This checklist tracks the full Engineering Products Platform mission. A capabili
 
 ## Shared platform foundations
 
-- [ ] First-party identity, secure sessions, tenant membership, role authorization, audit events.
+- [x] First-party identity foundation: persisted tenants/users/audit events, hashed passwords, short-lived signed HTTP-only sessions, tenant-admin authorization, Development-only password auth and same-origin account UI. OIDC and recovery controls remain incomplete.
 - [ ] Tenant-scoped projects and environments with persisted CRUD and authorization tests.
 - [ ] Shared integration configuration and secret references; no credential values in ordinary records or logs.
 - [ ] Workflow status, notifications and audit evidence shared by products.
@@ -38,14 +38,14 @@ This checklist tracks the full Engineering Products Platform mission. A capabili
 
 ## Current position — 2026-11-07
 
-- Current checkout is `codex/multicloud-infra-factory`, head `9623c01`; IaC PR #10 is open as a draft against `develop` and its recorded CI gates pass.
+- Current checkout is `codex/multicloud-infra-factory`; IaC PR #10 is open as a draft against `develop`. The identity foundation is implemented on this branch.
 - The IaC slice generates network-baseline configuration offline for Azure/AWS/GCP. It does not execute Terraform or provision cloud resources.
-- Identity and tenant persistence are the active implementation milestone on the current branch; the new API/frontend/migration work is not yet CI-verified. Customer commerce and product workflows beyond existing validation/package foundations remain unimplemented. Hosting target is unspecified; use localhost for final presentation if the environment supports it.
-- Docker, .NET 10 and local Playwright Chromium were unavailable on the host during preceding verification. Hosted API, Compose, Terraform-module and Playwright CI passed on PR #10 head. Recheck host tools before final runtime.
+- Identity API tests and all 9 Playwright tests passed on commit `1b8e907`; Terraform module validation passed. API endpoint smoke exposed a missing Development setting on the CI-only API container; the workflow fix is pending hosted CI. Local API/Compose verification is unavailable because this host has .NET 8 and no Docker. Customer commerce and product workflows beyond existing validation/package foundations remain unimplemented. Hosting target is unspecified; use localhost for final presentation if the environment supports it.
+- OIDC/SSO, recovery, email verification, MFA, invitations, session revocation, tenant switching and tenant-scoped projects/environments remain unimplemented. Do not present the identity slice as production-ready.
 
 ## Sequence
 
-1. Shared identity, tenant membership, audit and authorization foundations.
+1. Complete shared identity integration and security boundary review.
 2. Persisted tenant projects/environments and protected administrative workflows.
 3. Marketplace account → sandbox order → entitlement/download vertical slice.
 4. Product Factory template → isolated build → inspect → quarantine/approve/publish vertical slice.

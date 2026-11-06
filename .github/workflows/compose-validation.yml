@@ -50,6 +50,7 @@ jobs:
         run: |
           docker run --detach --name engineering-products-api-ci --network host \
             --env ConnectionStrings__Postgres \
+            --env ASPNETCORE_ENVIRONMENT=Development \
             engineering-products-api:ci
 
       - name: Smoke test API endpoints

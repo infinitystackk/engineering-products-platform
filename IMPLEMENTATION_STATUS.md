@@ -2,7 +2,11 @@
 
 ## Master mission and current work — 2026-11-07
 
-The active objective is full platform implementation plus a verified local running application, tracked in [MASTER_IMPLEMENTATION_CHECKLIST.md](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Current work begins with persistent identity, tenant membership, authorization and audit primitives. This is a multi-milestone effort; this file and `NEXT_TASK.md` are continuation state, not completion evidence.
+The active objective is full platform implementation plus a verified local running application, tracked in [MASTER_IMPLEMENTATION_CHECKLIST.md](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). This is a multi-milestone effort; this file and `NEXT_TASK.md` are continuation state, not completion evidence.
+
+## Identity foundation — implemented on draft PR #10
+
+Adds PostgreSQL tenants, users and security audit events; ASP.NET password hashing; 15-minute signed JWT sessions in HttpOnly SameSite=Strict cookies; authentication and tenant-admin policy; per-IP auth rate limiting; Development-only password registration/login; a same-origin Next.js account page; and identity API/browser tests. Production password endpoints return 503 until an OIDC provider is implemented, and production startup requires a configured signing key. API tests (73 total) and nine Playwright tests passed on commit `1b8e907`; Terraform validation passed. The API container endpoint smoke was still failing because the CI local-stack container inherited its production default without a key. The workflow now explicitly selects Development for that local CI container; CI is pending. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker. OIDC/SSO, recovery, email verification, MFA, invitations, revocation, tenant switching and tenant-scoped project/environment APIs remain incomplete.
 
 ## IaC factory vertical slice — implemented on draft PR #10
 
@@ -47,7 +51,7 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
 ## Not yet implemented or not yet verified
-- OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
+- OIDC runtime configuration, customer identity, complete scoped RBAC and tenant isolation across product APIs; tenant-scoped projects/environments and protected admin APIs.
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
 - Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
