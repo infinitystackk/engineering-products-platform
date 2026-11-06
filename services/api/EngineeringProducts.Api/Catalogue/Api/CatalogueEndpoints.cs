@@ -17,8 +17,7 @@ public static class CatalogueEndpoints
             var products = await catalogue.GetPublishedProductsAsync(category, cancellationToken);
             return Results.Ok(products);
         })
-        .WithName("GetPublishedCatalogueProducts")
-        .WithSummary("List published products, optionally filtered by category.");
+        .WithName("GetPublishedCatalogueProducts");
 
         group.MapGet("/{slug}", async (
             string slug,
@@ -28,8 +27,7 @@ public static class CatalogueEndpoints
             var product = await catalogue.GetPublishedProductAsync(slug, cancellationToken);
             return product is null ? Results.NotFound() : Results.Ok(product);
         })
-        .WithName("GetPublishedCatalogueProduct")
-        .WithSummary("Get the latest published version of a product.");
+        .WithName("GetPublishedCatalogueProduct");
 
         return endpoints;
     }
