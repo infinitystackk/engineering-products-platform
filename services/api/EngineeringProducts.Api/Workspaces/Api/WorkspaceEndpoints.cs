@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text.RegularExpressions;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Application;
