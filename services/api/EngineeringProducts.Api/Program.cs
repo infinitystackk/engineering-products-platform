@@ -2,6 +2,7 @@ using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Catalogue.Api;
 using EngineeringProducts.Api.Catalogue.Application;
 using EngineeringProducts.Api.Products.Factory;
+using EngineeringProducts.Api.Products.Api;
 using EngineeringProducts.Api.Health;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -55,6 +56,7 @@ app.MapHealthChecks("/health/ready", new()
 }).WithName("Readiness");
 
 app.MapCatalogueEndpoints();
+app.MapProductFactoryEndpoints();
 
 app.Run();
 
