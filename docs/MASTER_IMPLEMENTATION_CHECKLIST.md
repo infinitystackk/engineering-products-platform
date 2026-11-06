@@ -1,0 +1,57 @@
+# Master Platform Implementation Checklist
+
+This checklist tracks the full Engineering Products Platform mission. A capability is complete only when its working path, persistence/security boundary, automated evidence and documentation exist. Sample or roadmap entries are not completed products.
+
+## Shared platform foundations
+
+- [ ] First-party identity, secure sessions, tenant membership, role authorization, audit events.
+- [ ] Tenant-scoped projects and environments with persisted CRUD and authorization tests.
+- [ ] Shared integration configuration and secret references; no credential values in ordinary records or logs.
+- [ ] Workflow status, notifications and audit evidence shared by products.
+- [ ] Local Compose startup, migrations, safe development seed, health and browser walkthrough.
+
+## Product workspaces
+
+| Product | Working local scope to deliver | External boundary |
+| --- | --- | --- |
+| Marketplace | Search, categories, details, authenticated account, cart, sandbox order, entitlement and authorized download | Payment processor stays sandbox; object storage requires a configured private store |
+| Product Factory | Templates, validated requests, bounded isolated build, package inspection, SHA-256, SBOM/provenance where available, quarantine and publish approval | Untrusted builds receive no production credentials |
+| DevOps | Persisted pipeline definitions, YAML generation/validation, safe local workflow execution, logs, environments and approval records | GitHub/Azure DevOps adapters require configured identity and repositories |
+| IaC Factory | Provider-native generation, validation, review plans, isolated state metadata and environment controls | Cloud planning/apply, cost, inventory and drift require execution infrastructure; apply stays gated |
+| Kubernetes / ArgoCD | Manifest validation, local inventory and GitOps application sync/status workflows | Cluster/ArgoCD actions require a configured local or remote endpoint |
+| Helm | Chart templates, values, validation, deterministic package and version history | Cluster release requires configured cluster/Helm runtime |
+| Monitoring | Real local health/metrics/log adapters, dashboards, alerts and incident records | External telemetry/notification services remain disconnected until configured |
+| AIOps | Persisted events, deduplication/correlation, explainable anomaly/RCA suggestions and approval-tracked remediation | AI suggestions remain distinct from verified actions |
+| MLOps | Dataset metadata, experiments, training/evaluation definitions, model registry/versioning and lifecycle | Actual training/deploy requires a configured execution adapter |
+| LLMOps | Provider references, prompt/version registry, evaluation results, token/cost/latency tracking and guardrails | Secret values never enter database records or API responses |
+| DBOps | Connection references, inventory, schema/migration metadata, health and safe auditable operations | Backup/restore and destructive SQL remain disabled unless configured and approved |
+
+## Verification and delivery gates
+
+- [ ] Frontend typecheck, build, browser tests and responsive/console-error walkthrough.
+- [ ] Backend build, unit/API/integration tests and PostgreSQL migration tests.
+- [ ] Tenant/RBAC negative authorization tests for all protected paths.
+- [ ] Product Factory extracted-package tests, secret/archive safety, SBOM/provenance and scanner coverage.
+- [ ] Terraform format/validate for generated and checked-in source; no live apply in CI.
+- [ ] Compose build/start, migrations, seed, health, front-to-back checks and end-to-end workflows.
+- [ ] Final local URL, API health URL, screenshots, walkthrough evidence and accurate capability matrix.
+
+## Current position — 2026-11-07
+
+- Current checkout is `codex/multicloud-infra-factory`, head `9623c01`; IaC PR #10 is open as a draft against `develop` and its recorded CI gates pass.
+- The IaC slice generates network-baseline configuration offline for Azure/AWS/GCP. It does not execute Terraform or provision cloud resources.
+- Identity and tenant persistence are the active implementation milestone on the current branch; the new API/frontend/migration work is not yet CI-verified. Customer commerce and product workflows beyond existing validation/package foundations remain unimplemented. Hosting target is unspecified; use localhost for final presentation if the environment supports it.
+- Docker, .NET 10 and local Playwright Chromium were unavailable on the host during preceding verification. Hosted API, Compose, Terraform-module and Playwright CI passed on PR #10 head. Recheck host tools before final runtime.
+
+## Sequence
+
+1. Shared identity, tenant membership, audit and authorization foundations.
+2. Persisted tenant projects/environments and protected administrative workflows.
+3. Marketplace account → sandbox order → entitlement/download vertical slice.
+4. Product Factory template → isolated build → inspect → quarantine/approve/publish vertical slice.
+5. Functional DevOps and IaC workflows with explicit external-adapter status.
+6. Kubernetes/ArgoCD and Helm local validation/package workflows.
+7. Monitoring and AIOps event-to-incident workflows.
+8. MLOps and LLMOps registry/evaluation workflows.
+9. DBOps inventory and safe operational workflow.
+10. Integrated verification, localhost runtime, screenshots, walkthrough and status evidence.

@@ -1,27 +1,19 @@
 # Next Task
 
-Active milestone: frontend-first integrated demo. Audited source ref: `develop` at `d95210a7ddd9c7818084f75416a4be447231dec8`; documentation-only commits may follow.
+Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
 ## Immediate work
 
-1. Add `apps/web/app/console/products/page.tsx` as a static route rendering the existing shared product catalogue mode. Do not duplicate catalogue UI.
-2. Ensure `/console/products` is distinct from `/console/products/{slug}` in route detection.
-3. Inspect the actual command palette DOM/accessibility labels. Fix IaC navigation label or test locator based on rendered UI.
-4. Diagnose the integrated Compose failure. CI logs report migrations and seed completed, but a subsequent operation reports missing `__EFMigrationsHistory`. Verify database name, connection string, schema/search_path, startup order and migration lifecycle. Do not change migrations without proving cause.
-5. Run frontend lint/typecheck, production build and Playwright; run full Compose smoke; update `DEMO_PROGRESS.md` with exact results.
+1. Implement persistent user accounts, tenant membership and least-privilege roles in the existing modular-monolith API/PostgreSQL context.
+2. Use vetted password hashing and signed short-lived sessions; keep signing secrets in environment/secret configuration and fail safely when production configuration is missing.
+3. Add authentication and tenant/role authorization primitives, keeping public catalogue reads separate from protected account/admin APIs.
+4. Add append-only audit events for security-sensitive account and administrative actions.
+5. Add schema migration, validation, safe error handling, rate limits and positive/negative API tests.
+6. Add frontend registration/sign-in without storing credentials or bearer tokens in localStorage.
+7. Verify API/frontend builds and CI; record exact outcomes in progress documentation.
 
 Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
 
-## Acceptance criteria
-
-- `/console/products` displays searchable/filterable nine-product catalogue.
-- All nine `/console/products/{slug}` workspaces render.
-- Command palette works by Ctrl/Cmd+K and navigates to IaC with accessible labels.
-- All Playwright tests pass without disabling tests.
-- Compose smoke passes storefront, seeded catalogue, console overview, product index, IaC route and API health.
-- Local responsive walkthrough and browser console inspection recorded.
-- Demo operations remain visibly simulated.
-
 ## Safety
 
-Inspect `git status --short` and preserve local modifications. No reset/clean/force push. Keep `main` and `develop`; preserve branches with open PRs. No live cloud apply, production deployment, external provider operation or live payment activation.
+Preserve current work and branches, including IaC PR #10. No force-push, reset, clean, or branch deletion. No hardcoded credentials, live payment activation, paid infrastructure, cloud apply or production deployment without explicit owner approval. External adapters must show disconnected status when unconfigured. Prefer localhost Compose for final presentation while no hosting target is configured.

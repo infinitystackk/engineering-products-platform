@@ -41,6 +41,39 @@ test("demo action is recorded and persists after refresh", async ({ page }) => {
   await expect(page.getByText("Start training run").first()).toBeVisible();
 });
 
+test("account sign-in uses the same-origin session API and keeps tokens out of local storage", async ({ page }) => {
+  const account = {
+    userId: "user-1", tenantId: "tenant-1", email: "person@example.test",
+    displayName: "Platform User", tenantRole: "tenant-admin", createdAtUtc: "2026-11-07T00:00:00Z",
+  };
+  await page.route("**/api/identity/me", async (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.route("**/api/identity/login", async (route) => {
+    const body = route.request().postDataJSON() as { email: string; password: string };
+    expect(body.email).toBe("person@example.test");
+    expect(body.password).toBe("Correct-Horse7!Battery");
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: account, expiresAtUtc: "2026-11-07T00:15:00Z" }) });
+  });
+  await page.goto("/account");
+  await page.getByLabel("Email").fill("person@example.test");
+  await page.getByLabel("Password").fill("Correct-Horse7!Battery");
+  await page.getByRole("button", { name: "Sign in securely" }).click();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(page.getByText("tenant-admin")).toBeVisible();
+  const stored = await page.evaluate(() => JSON.stringify(Object.values(localStorage)));
+  expect(stored).not.toContain("Correct-Horse7!Battery");
+  expect(stored).not.toContain("engineering_platform_session");
+});
+
+test("account registration collects a workspace and password policy inputs", async ({ page }) => {
+  await page.route("**/api/identity/me", async (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Create account" }).first().click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await expect(page.getByLabel("Workspace name")).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveAttribute("minlength", "12");
+  await expect(page.getByText(/12 or more characters/)).toBeVisible();
+});
+
 test("command palette, theme and IaC provider controls work", async ({ page }) => {
   await page.goto("/console");
   await page.keyboard.press("Control+k");

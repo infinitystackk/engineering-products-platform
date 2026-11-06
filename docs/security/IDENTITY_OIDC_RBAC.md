@@ -1,5 +1,13 @@
 # Identity, OIDC and RBAC implementation blueprint
 
+## Current development implementation — 2026-11-07
+
+The API now contains a local Development-only account flow backed by PostgreSQL: registration creates an isolated tenant and its first tenant-admin, passwords use ASP.NET Core's vetted password hasher, and a short-lived signed session is set in an HTTP-only `SameSite=Strict` cookie. `GET /api/identity/me` and `GET /api/identity/tenant` require a validated session; account attempts are rate-limited and security-sensitive outcomes are recorded in the append-only application audit table. The web app calls these endpoints through a same-origin Next.js route and does not store passwords or tokens in localStorage.
+
+Development without `Authentication:Jwt:SigningKey` creates a cryptographically random process-local key; sessions stop working after an API restart. Outside Development the API fails closed unless a >=32-byte signing key is supplied from a secret store. The current password registration/login endpoints are a local development capability, not a production identity integration. OIDC/SSO, email verification, password recovery, MFA, invitations, tenant switching, session revocation and a production IdP remain unimplemented. Do not expose this account flow publicly until production OIDC and related account controls are complete.
+
+The current tenant role set is deliberately narrow: self-registration creates only a `tenant-admin` within the newly created tenant. It grants no platform-wide privilege. Protected product operations must still derive and enforce `tenant_id` from the validated session server-side.
+
 ## Security posture
 The current API exposes only service information, health probes and published catalogue reads. There is no customer identity, tenant context or protected write API yet. Do not represent the demo as authenticated or multi-tenant.
 

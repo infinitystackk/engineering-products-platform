@@ -1,5 +1,6 @@
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Products.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -65,6 +66,51 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => x.ProductId).IsUnique();
             entity.HasIndex(x => new { x.IsPublished, x.Category, x.SortOrder });
+        });
+
+        modelBuilder.Entity<PlatformTenant>(entity =>
+        {
+            entity.ToTable("tenants", "platform_identity");
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Slug).IsUnique();
+        });
+
+        modelBuilder.Entity<PlatformUser>(entity =>
+        {
+            entity.ToTable("users", "platform_identity");
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.Email).IsRequired().HasMaxLength(254).HasColumnType("character varying(254)");
+            entity.Property(x => x.NormalizedEmail).IsRequired().HasMaxLength(254).HasColumnType("character varying(254)");
+            entity.Property(x => x.DisplayName).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.PasswordHash).IsRequired().HasMaxLength(512).HasColumnType("character varying(512)");
+            entity.Property(x => x.TenantRole).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.NormalizedEmail).IsUnique();
+            entity.HasIndex(x => x.TenantId);
+            entity.HasOne(x => x.Tenant).WithMany(x => x.Users)
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
+        modelBuilder.Entity<PlatformAuditEvent>(entity =>
+        {
+            entity.ToTable("audit_events", "platform_identity");
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ActorUserId).HasColumnType("uuid");
+            entity.Property(x => x.Action).IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+            entity.Property(x => x.Target).IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property(x => x.Outcome).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.ActorUserId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
         });
     }
 }

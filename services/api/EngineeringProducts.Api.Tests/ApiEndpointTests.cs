@@ -5,6 +5,8 @@ using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Products.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -136,6 +138,99 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     {
         var response = await _client.GetAsync("/health/ready");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Identity_registration_creates_tenant_scoped_admin_and_http_only_session()
+    {
+        var email = $"identity-{Guid.NewGuid():N}@example.test";
+        var registration = new
+        {
+            email,
+            password = "Correct-Horse7!Battery",
+            displayName = "Identity Test",
+            tenantName = "Identity Test Workspace"
+        };
+        var response = await _client.PostAsJsonAsync("/api/identity/register", registration);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith("engineering_platform_session=", StringComparison.Ordinal) &&
+            value.Contains("httponly", StringComparison.OrdinalIgnoreCase) &&
+            value.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
+        var payload = await response.Content.ReadFromJsonAsync<SessionResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(email, payload.User.Email);
+        Assert.Equal("tenant-admin", payload.User.TenantRole);
+        var cookie = response.Headers.GetValues("Set-Cookie").Single().Split(';', 2)[0];
+        using var meRequest = new HttpRequestMessage(HttpMethod.Get, "/api/identity/me");
+        meRequest.Headers.Add("Cookie", cookie);
+        var meResponse = await _client.SendAsync(meRequest);
+        Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
+
+        using var tenantRequest = new HttpRequestMessage(HttpMethod.Get, "/api/identity/tenant");
+        tenantRequest.Headers.Add("Cookie", cookie);
+        var tenantResponse = await _client.SendAsync(tenantRequest);
+        Assert.Equal(HttpStatusCode.OK, tenantResponse.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        Assert.Contains(db.AuditEvents, audit => audit.Action == "account.registered" && audit.ActorUserId == payload.User.UserId);
+    }
+
+    [Fact]
+    public async Task Identity_protects_account_and_tenant_routes_and_rejects_weak_passwords()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/identity/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/identity/tenant")).StatusCode);
+
+        var response = await _client.PostAsJsonAsync("/api/identity/register", new
+        {
+            email = $"weak-{Guid.NewGuid():N}@example.test",
+            password = "password",
+            displayName = "Weak Password Test",
+            tenantName = "Weak Password Workspace"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Identity_login_uses_a_generic_failure_and_returns_a_fresh_session_on_success()
+    {
+        var email = $"login-{Guid.NewGuid():N}@example.test";
+        var password = "Correct-Horse7!Battery";
+        var registration = await _client.PostAsJsonAsync("/api/identity/register", new
+        {
+            email, password, displayName = "Login Test", tenantName = "Login Test Workspace"
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+
+        var wrongPassword = await _client.PostAsJsonAsync("/api/identity/login", new { email, password = "incorrect" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        var missingAccount = await _client.PostAsJsonAsync("/api/identity/login", new { email = "missing@example.test", password });
+        Assert.Equal(wrongPassword.StatusCode, missingAccount.StatusCode);
+
+        var login = await _client.PostAsJsonAsync("/api/identity/login", new { email, password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Contains(login.Headers.GetValues("Set-Cookie"), value => value.StartsWith("engineering_platform_session=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Local_password_registration_and_login_are_disabled_outside_development()
+    {
+        using var productionFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Authentication:Jwt:SigningKey"] = "test-only-signing-secret-at-least-32-bytes-long"
+                }));
+        });
+        using var productionClient = productionFactory.CreateClient();
+
+        var response = await productionClient.PostAsJsonAsync("/api/identity/login", new { email = "user@example.test", password = "not-used" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
 

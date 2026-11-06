@@ -55,6 +55,7 @@ export default async function Home() {
           <a href="#catalogue">Catalogue</a>
           <a href="/products">Products</a>
           <a href="/console">Console</a>
+          <a href="/account">Account</a>
           <a href="#how-it-works">How it works</a>
           <span className="demo-pill">DEMO</span>
         </nav>
