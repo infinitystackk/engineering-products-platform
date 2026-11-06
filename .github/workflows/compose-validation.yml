@@ -88,6 +88,11 @@ jobs:
       - name: Start demo stack
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 
+      - name: Inspect PostgreSQL migration history and schema
+        run: |
+          docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+            -c "SELECT current_database(), current_schema(), current_setting('search_path'); SELECT schemaname, tablename FROM pg_tables WHERE tablename = '__EFMigrationsHistory';"
+
       - name: Smoke test storefront and seeded catalogue
         run: |
           for attempt in {1..24}; do
