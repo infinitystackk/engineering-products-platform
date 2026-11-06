@@ -1,6 +1,7 @@
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Workspaces.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -13,6 +14,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<PlatformTenant> Tenants => Set<PlatformTenant>();
     public DbSet<PlatformUser> Users => Set<PlatformUser>();
     public DbSet<PlatformAuditEvent> AuditEvents => Set<PlatformAuditEvent>();
+    public DbSet<PlatformProject> Projects => Set<PlatformProject>();
+    public DbSet<PlatformEnvironment> Environments => Set<PlatformEnvironment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -91,6 +94,32 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.ActorUserId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<PlatformProject>(entity =>
+        {
+            entity.ToTable("projects", "platform_workspace");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.Name });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformEnvironment>(entity =>
+        {
+            entity.ToTable("environments", "platform_workspace");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Tier).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         });
 
         base.OnModelCreating(modelBuilder);

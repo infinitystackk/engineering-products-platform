@@ -9,6 +9,7 @@ using EngineeringProducts.Api.IaC.Api;
 using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Workspaces.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -107,6 +108,7 @@ app.MapProductFactoryEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
 app.MapIdentityEndpoints(builder.Environment);
+app.MapWorkspaceEndpoints();
 
 app.Run();
 

@@ -5,6 +5,7 @@ using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Workspaces.Api;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -233,6 +234,77 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
 
         var response = await productionClient.PostAsJsonAsync("/api/identity/login", new { email = "user@example.test", password = "not-used" });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Workspace_projects_and_environments_are_persisted_and_tenant_scoped()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/workspaces/projects")).StatusCode);
+        var firstCookie = await RegisterAndGetCookieAsync($"workspace-{Guid.NewGuid():N}@example.test");
+        var secondCookie = await RegisterAndGetCookieAsync($"workspace-{Guid.NewGuid():N}@example.test");
+
+        using var createProjectRequest = JsonRequest(HttpMethod.Post, "/api/workspaces/projects", firstCookie,
+            new { name = "Payments API", slug = "payments-api", description = "Core payments service" });
+        using var createProjectResponse = await _client.SendAsync(createProjectRequest);
+        Assert.Equal(HttpStatusCode.Created, createProjectResponse.StatusCode);
+        var project = await createProjectResponse.Content.ReadFromJsonAsync<ProjectResponse>();
+        Assert.NotNull(project);
+        Assert.Equal("payments-api", project.Slug);
+
+        using var createEnvironmentRequest = JsonRequest(HttpMethod.Post, $"/api/workspaces/projects/{project.Id}/environments", firstCookie,
+            new { name = "Production EU", tier = "production" });
+        using var createEnvironmentResponse = await _client.SendAsync(createEnvironmentRequest);
+        Assert.Equal(HttpStatusCode.Created, createEnvironmentResponse.StatusCode);
+        var environment = await createEnvironmentResponse.Content.ReadFromJsonAsync<EnvironmentResponse>();
+        Assert.NotNull(environment);
+        Assert.Equal("production-eu", environment.Slug);
+
+        using var updateEnvironmentRequest = JsonRequest(HttpMethod.Put, $"/api/workspaces/projects/{project.Id}/environments/{environment.Id}", firstCookie,
+            new { name = "Production EU Primary", tier = "production" });
+        using var updateEnvironmentResponse = await _client.SendAsync(updateEnvironmentRequest);
+        Assert.Equal(HttpStatusCode.OK, updateEnvironmentResponse.StatusCode);
+        environment = await updateEnvironmentResponse.Content.ReadFromJsonAsync<EnvironmentResponse>();
+        Assert.Equal("production-eu-primary", environment!.Slug);
+
+        using var ownProjectRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/workspaces/projects/{project.Id}");
+        ownProjectRequest.Headers.Add("Cookie", firstCookie);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(ownProjectRequest)).StatusCode);
+
+        using var otherTenantRead = new HttpRequestMessage(HttpMethod.Get, $"/api/workspaces/projects/{project.Id}");
+        otherTenantRead.Headers.Add("Cookie", secondCookie);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(otherTenantRead)).StatusCode);
+
+        using var otherTenantEnvironment = JsonRequest(HttpMethod.Post, $"/api/workspaces/projects/{project.Id}/environments", secondCookie,
+            new { name = "Staging", tier = "staging" });
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(otherTenantEnvironment)).StatusCode);
+
+        using var archiveEnvironment = new HttpRequestMessage(HttpMethod.Post, $"/api/workspaces/projects/{project.Id}/environments/{environment.Id}/archive");
+        archiveEnvironment.Headers.Add("Cookie", firstCookie);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(archiveEnvironment)).StatusCode);
+        using var listEnvironments = new HttpRequestMessage(HttpMethod.Get, $"/api/workspaces/projects/{project.Id}/environments");
+        listEnvironments.Headers.Add("Cookie", firstCookie);
+        var environments = await (await _client.SendAsync(listEnvironments)).Content.ReadFromJsonAsync<List<EnvironmentResponse>>();
+        Assert.Empty(environments!);
+    }
+
+    private async Task<string> RegisterAndGetCookieAsync(string email)
+    {
+        var response = await _client.PostAsJsonAsync("/api/identity/register", new
+        {
+            email,
+            password = "Correct-Horse7!Battery",
+            displayName = "Workspace Test",
+            tenantName = "Workspace Test Tenant"
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return response.Headers.GetValues("Set-Cookie").Single().Split(';', 2)[0];
+    }
+
+    private static HttpRequestMessage JsonRequest(HttpMethod method, string path, string cookie, object body)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Cookie", cookie);
+        return request;
     }
 
 

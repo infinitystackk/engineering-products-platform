@@ -2,6 +2,7 @@ using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Workspaces.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -111,6 +112,40 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.ActorUserId, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<PlatformProject>(entity =>
+        {
+            entity.ToTable("projects", "platform_workspace");
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Description).IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.Name });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
+        modelBuilder.Entity<PlatformEnvironment>(entity =>
+        {
+            entity.ToTable("environments", "platform_workspace");
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+            entity.Property(x => x.Tier).IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.ProjectId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).IsRequired();
         });
     }
 }
