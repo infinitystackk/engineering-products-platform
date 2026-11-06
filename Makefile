@@ -25,7 +25,7 @@ db-ps: ## Show service status
 	docker compose ps
 
 db-shell: ## Open a psql session in the PostgreSQL container
-	docker compose exec db psql -U "$$${POSTGRES_USER:-app}" -d "$$${POSTGRES_DB:-engineering_products}"
+	docker compose exec db psql -U "${POSTGRES_USER:-app}" -d "${POSTGRES_DB:-engineering_products}"
 
 api-test: ## Run API automated tests (requires .NET 10 SDK)
 	dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj
