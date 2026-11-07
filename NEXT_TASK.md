@@ -35,3 +35,21 @@ Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. 
 - Do not merge to `main`.
 - Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
 - Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.
+
+## Mandatory product catalogue acceptance — added 2026-11-07
+
+The permanent 14-product requirements are in `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md`; the evidence-based audit is in `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md`. These govern all subsequent prompts and milestones. Do not treat workspace routes or marketplace listings as completed products.
+
+### Next product-focused increment
+
+After this acceptance-documentation PR is integrated, begin the Kubernetes Management product as a vertical slice because it is a missing operational product and a dependency for Helm, GitOps and DevOps delivery:
+
+1. Inspect the latest `develop` source and existing identity, tenant, secret, integration, job, approval, audit and artifact abstractions. Do not duplicate them.
+2. Define a versioned Kubernetes product contract and domain model for tenant-owned cluster connections, provider/type, endpoint metadata, credential/secret references, lifecycle, health observations and inventory snapshots. Never persist or return raw kubeconfig/token/client secrets.
+3. Implement tenant-scoped API operations for registering, listing, testing and disabling cluster connections, with deny-by-default authorization, secret-reference validation, audit and rate limits.
+4. Implement a real Kubernetes API adapter using configured credentials resolved through the existing secret boundary; connection tests and read-only cluster/namespace/node/workload inventory must call the actual configured cluster. Keep write operations disabled until explicit approval and policy controls exist.
+5. Add additive EF migration, focused domain/API/adapter tests, cross-tenant and secret-redaction tests, frontend workspace backed by these APIs, local reproducible demo using an explicitly local disposable cluster, and deployment/operations docs.
+6. Clearly distinguish a connected live cluster from a simulated/demo cluster. Do not claim Kubernetes support for AKS/EKS/GKE until provider-specific connection behavior is verified.
+7. Run exact API, migration, frontend and Compose CI; update the completion matrix with commit/run evidence and blockers. Do not provision or modify paid/production clusters.
+
+Do not restart Prompts 09–10, repeat the IaC configuration generator, or divert to cosmetic console work. Preserve `main` and `develop`; no production deployment or destructive cluster action without explicit owner approval.
