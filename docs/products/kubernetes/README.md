@@ -3,7 +3,7 @@
 ## Scope delivered
 
 This increment provides a tenant-admin-only Kubernetes product slice:
-- Tenant-scoped cluster registration, listing and disable.
+- Tenant-scoped cluster registration, listing and disable; optional active-project association is validated against the caller tenant.
 - Service-account bearer token encryption through the existing AES-256-GCM secret vault; API responses never include the token or secret ID.
 - Credential rotation without exposing the stored value.
 - Explicit operator hostname allowlisting, HTTPS-only endpoints, ports 443/6443, redirects disabled and normal TLS certificate validation.
@@ -63,9 +63,12 @@ Registration body:
 {
   "name": "development",
   "endpoint": "https://api.dev.example.internal:6443",
+  "projectId": "00000000-0000-4000-8000-000000000000",
   "bearerToken": "<short-lived service-account token>"
 }
 ```
+
+Omit `projectId` for a tenant-level connection; when supplied, the project must be active and owned by the authenticated tenant. The product UI can select from the caller tenant's active projects.
 
 The product UI calls the same-origin `/api/kubernetes/*` BFF. The BFF forwards the platform session cookie and allowlists only the documented cluster routes.
 
