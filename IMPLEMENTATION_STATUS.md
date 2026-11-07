@@ -107,7 +107,7 @@ Branch: `feat/shared-platform-foundation` (based on develop `bd0b70c2f63f688c4be
 - Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
 - Added password-hashed Development/Testing registration/login, logout, current-account/tenant endpoints, and tenant-scoped project/environment APIs.
 - Added AES-256-GCM encrypted secret storage with metadata-only API responses, tenant-scoped secret references, and allowlisted integration configuration.
-- Added immutable workflow definition versions, a persisted job record, a bounded in-process queue, a hosted worker, startup recovery of pending jobs, and a real notification-create workflow step.
+- Added immutable workflow definition versions, a persisted job record, a bounded in-process queue, a hosted worker, startup recovery of pending and stale-running jobs, and a real notification-create workflow step.
 - Added tenant-admin approval requests, separation-of-duties check preventing self-approval, decision notifications, audit events, and a deterministic baseline policy evaluation endpoint.
 - Added tenant-scoped private filesystem artifact uploads, version metadata, SHA-256 verification on download, and cross-tenant access checks.
 - Added focused API tests for registration, tenant workspace isolation, encrypted secrets, integration secret references, workflow execution, approval separation-of-duties, policy decisions, artifact integrity and cross-tenant downloads.
