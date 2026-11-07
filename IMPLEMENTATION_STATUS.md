@@ -143,3 +143,17 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 1. Complete the remaining production identity lifecycle and shared-service hardening.
 2. Implement marketplace commerce and the two separately deployable portals in dependency order.
 3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.
+
+
+## Admin Operations increment — Prompt 19 in progress (2026-11-07)
+
+Feature branch: `feat/admin-operations`.
+
+- Added role-protected Admin Operations APIs for a live database connectivity probe, persisted job-state counts/listing, integration metadata and artifact-record counts.
+- Added an Operations tab to the separately deployed Admin Portal.
+- Integration output is metadata-only: configuration JSON, credential IDs and secret material are excluded.
+- Backup status is explicitly `unknown`; no backup provider, schedule, retention or restore verification exists.
+- Job controls are intentionally absent because the current worker queue is a single-instance in-process channel without durable leases or concurrency-safe retry/cancellation semantics.
+- Added focused API tests for role enforcement, status-filter validation and secret/configuration non-disclosure. These tests have not yet been run in this environment.
+- Remaining Prompt 19 scope includes product/catalogue lifecycle configuration, orders/refunds, payment reconciliation, payout approvals, integration connection/rotation lifecycle, durable worker controls and backup/database/storage operations.
+- No financial transaction, refund, payout, destructive database operation or backup mutation is enabled.
