@@ -158,8 +158,9 @@ public sealed class KubernetesApiClient(HttpClient http, IConfiguration configur
     {
         foreach (var part in path)
         {
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(part, out element))
+            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(part, out var child))
                 return null;
+            element = child;
         }
         return element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var value) ? value : null;
     }
