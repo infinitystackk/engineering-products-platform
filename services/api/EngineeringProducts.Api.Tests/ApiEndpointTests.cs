@@ -1,21 +1,31 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using EngineeringProducts.Api.Catalogue.Contracts;
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Products.Factory;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace EngineeringProducts.Api.Tests;
 
-public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiEndpointTests : IClassFixture<TestingWebApplicationFactory>
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
 
-    public ApiEndpointTests(WebApplicationFactory<Program> factory)
+  public ApiEndpointTests(TestingWebApplicationFactory factory)
     {
         _factory = factory;
         _client = factory.CreateClient();
@@ -301,4 +311,64 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     }
 
     private sealed record ServiceInfo(string Name, string Status);
+}
+
+public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program>
+{
+    private readonly string _artifactRoot = Path.Combine(
+        Path.GetTempPath(), "engineering-products-api-tests", Guid.NewGuid().ToString("N"));
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ArtifactStorage:RootPath"] = _artifactRoot,
+                ["Secrets:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+            }));
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ProductPackageInspectionOptions>();
+            services.AddSingleton(new ProductPackageInspectionOptions { MaxPackageBytes = 1024 });
+            services.AddAuthentication(options =>
+            {
+                options.DefaultScheme = "Test";
+                options.DefaultAuthenticateScheme = "Test";
+                options.DefaultChallengeScheme = "Test";
+            }).AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("Test", _ => { });
+        });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_artifactRoot))
+            Directory.Delete(_artifactRoot, recursive: true);
+    }
+}
+
+public sealed class TestAuthenticationHandler(
+  IOptionsMonitor<AuthenticationSchemeOptions> options,
+  ILoggerFactory logger,
+  UrlEncoder encoder)
+  : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var subject = Request.Headers["X-Test-Subject"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(subject))
+            return Task.FromResult(AuthenticateResult.NoResult());
+
+        var claims = new List<Claim> { new("sub", subject) };
+        var tenantId = Request.Headers["X-Test-Tenant"].FirstOrDefault();
+        if (Guid.TryParse(tenantId, out var parsedTenantId))
+            claims.Add(new Claim("tenant_id", parsedTenantId.ToString()));
+        claims.AddRange(Request.Headers["X-Test-Roles"]
+            .SelectMany(value => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(role => new Claim("role", role)));
+        var identity = new ClaimsIdentity(claims, Scheme.Name, "sub", "role");
+        var principal = new ClaimsPrincipal(identity);
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+    }
 }

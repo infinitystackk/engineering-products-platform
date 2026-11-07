@@ -27,12 +27,15 @@ The Compose setup consumes:
 - API connection string is constructed from the PostgreSQL variables in Compose.
 - Frontend uses `PLATFORM_API_URL=http://api:8080` inside the demo network.
 
-## Start integrated demo
+## Validate and start integrated demo
 
 ```sh
+make demo-config
 make demo-up
 make demo-ps
 ```
+
+`make demo-config` validates the merged base and demo Compose files before startup. The API and storefront ports bind to loopback by default; set `API_HOST_BIND` or `WEB_HOST_BIND` explicitly only if you intend to expose the demo on another interface.
 
 Expected URLs (intended endpoints; **not confirmed running during handover**):
 - Storefront: http://localhost:3000/
@@ -58,9 +61,12 @@ Other useful commands:
 
 ```sh
 make help
+make setup
 make compose-config
-make db-up
+make demo-config
+make db-up       # starts only PostgreSQL
 make db-ps
+make db-shell    # uses the container's configured database/user
 make api-test
 ```
 

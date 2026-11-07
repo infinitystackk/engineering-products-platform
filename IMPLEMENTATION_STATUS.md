@@ -1,11 +1,11 @@
 # Implementation Status
 
-Last updated: 2026-11-06
+Last updated: 2026-11-07
 Integration branch: `develop`
 Stable branch: `main`
 
 ## Current milestone
-The frontend-first integrated demo is implemented and merged to `develop`; PR-head Playwright and Compose smoke checks pass. Continue from the API/Catalogue/Product Factory foundation toward the broader marketplace and engineering control plane. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
+Prompt 09 — User Portal Foundation is implemented on draft PR #18 (`feat/user-portal-foundation`) and hosted CI passed on exact head `384fd1411192cfb0beaefdb44539626af886c4ec`. It is not yet merged into `develop`. Current `develop` is `874d2e551d635a83cc7a9c84a5631e6055998b42`. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
 
 ## Implemented foundations (repository evidence)
 - [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
@@ -15,10 +15,12 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - [x] Separate .NET 10 deterministic ZIP Product Factory worker with sidecar manifest and reproducibility tests.
 - [x] Product template v1.0 schema, versioned cloud-foundation fixture, allowlisted tool/operation validator, bounded validation API and negative/positive test cases.
 - [x] DevOps pipeline plan v1.0 schema and fixture, provider/environment/stage allowlist validator, API endpoint, production approval/federated identity checks, and unit/API tests.
+- [x] Authenticated Product Factory draft/upload/publish path: vendor-owned drafts, bounded ZIP ingestion, manifest/checksum/archive validation, private quarantine, recorded validation evidence, unique immutable versions, and a distinct publisher-role transition to catalogue publication.
 - [x] IaC infrastructure plan v1.0 schema/fixture, Azure/AWS/GCP and module/resource allowlists, remote encrypted/locked state checks, production approval checks, bounded API endpoint, unit/API tests and CI smoke coverage.
 - [x] Provider-native Terraform network-baseline modules for Azure (VNet/subnets), AWS (VPC/private subnet) and GCP (VPC/subnet), with outputs, typed inputs, provider version constraints and CI fmt/init/validate matrix. No live apply performed.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
 - [x] Next.js storefront foundation connected to Catalogue API.
+- [ ] User Portal foundation on PR #18: account registration/login/logout using existing Development/Testing identity endpoints, profile update with audit, persisted vendor onboarding request/status, tenant workspace context, responsive account UI and theme control. Exact PR-head CI passed; integration into develop is pending.
 - [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
 - [x] Responsive motion/graphics styling, CSS reduced-motion handling and mobile layouts.
 - [x] Next.js upgraded from 15.5.9 to 15.5.28 following current upstream security updates.
@@ -37,9 +39,9 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
 ## Not yet implemented or not yet verified
-- OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
+- A real OIDC authority/audience and vendor/publisher role provisioning must be configured by the deployment owner; customer identity lifecycle, organizations, tenant persistence/isolation, broader scoped RBAC and protected admin APIs remain unimplemented.
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
-- Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
+- Product Factory allowlisted build orchestration, malware/secret/license scanning, SBOM/provenance/signatures, quarantine retention management, production object-storage adapter and artifact download authorization remain unimplemented. Uploaded archives are never executed.
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
 - Real Azure/AWS/GCP provision/apply adapters, policy-as-code enforcement, drift detection, environment root modules and remote backend provisioning.
 - Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
@@ -79,3 +81,74 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Compose smoke confirms API HTTP 200 from the web container, seeded product in server-rendered home, and console/catalogue/all nine workspace routes.
 - Local npm lint/typecheck and production build passed; npm audit reports zero vulnerabilities with PostCSS 8.5.23 locked. Browser inspection checked console overview, index, IaC simulated action and all nine routes. Local Compose/backend/Playwright remain unverified here because Docker, .NET 10 and Playwright Chromium are unavailable.
 - The storefront is read-only. Console telemetry, selectors and actions are sample/local; plan/template validation APIs are real backend behavior. Payments, customer accounts, orders, secure downloads, cloud applies and external provider execution are not implemented.
+
+## Verified pipeline contract hardening — 2026-11-07
+
+- Enabled `deploy` stages now require an explicit declared environment target in both the API validator and the v1.0 JSON Schema. This remains declaration-only validation; no pipeline code is executed.
+- PostgreSQL remains required outside the explicit `Testing` environment; only test hosts use EF Core InMemory. This prevents a missing production database configuration from being reported as healthy.
+- Focused pipeline validator tests: 6 passed, 0 failed; full API test suite: 57 passed, 0 failed. Updated schema parses as valid JSON.
+- This change is currently in the local working tree on `main`; it has not been committed or merged. Existing unrelated working-tree modifications were preserved.
+
+## Verified Product Factory publishing slice — 2026-11-07
+
+- Vendor commands require validated JWT claims `sub` and `role=vendor`; publication separately requires `role=product-publisher`. Test-only synthetic authentication is registered only in the API test host.
+- `POST /api/product-factory/products` creates an owned draft. Multipart ZIP uploads are bounded, staged under generated IDs in private quarantine, inspected without extraction/execution, checksum-verified, and recorded as validated or rejected. Duplicate versions conflict. A publisher revalidates the bytes before private promotion and catalogue visibility.
+- The additive migration `20261107100000_AddProductPublishingWorkflow` was applied to the local development database. Generated SQL was checked for added columns/constraints/index only; existing sample catalogue data remained visible afterward.
+- API suite: 63 passed, 0 failed. Compose configuration validated. Rebuilt API health returned Healthy, the catalogue returned the existing sample product, anonymous draft creation returned HTTP 401, and the storefront returned HTTP 200.
+- Local artifact storage is a persistent private Compose volume for development only. No public downloads, malware scanner, live identity-provider configuration, customer orders, entitlements, payments, or deployment execution are implemented.
+- Changes remain uncommitted on `main`; pre-existing unrelated working-tree changes were preserved.
+
+## Local development environment hardening — PR verification pending (2026-11-07)
+
+- Scoped `make db-up` and the foundation CI job to start only PostgreSQL; database-only setup no longer starts the API, worker seed, or web application.
+- Updated `make db-shell` to read the configured database/user from the PostgreSQL container, supporting custom local `.env` values.
+- Added `make demo-config` and made `make demo-up` validate the merged demo Compose configuration before startup.
+- Changed default API and storefront host bindings to loopback to avoid exposing local development ports on all network interfaces.
+- Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
+- Verification status: GitHub Actions PR run 42361445819 passed all jobs. PR #15 was squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2. A local Docker/Compose execution was not performed here.
+
+## Shared platform foundation — implementation candidate (2026-11-07)
+
+Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
+
+### Implemented in this candidate
+- Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
+- Added additive migrations after the existing Product Factory publishing migration for platform identity, workspaces, secrets/integrations, workflow/jobs/approvals/notifications, and tenant artifacts.
+- Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
+- Added password-hashed Development/Testing registration/login, logout, current-account/tenant endpoints, and tenant-scoped project/environment APIs.
+- Added AES-256-GCM encrypted secret storage with metadata-only API responses, tenant-scoped secret references, and allowlisted integration configuration.
+- Added immutable workflow definition versions, a persisted job record, a bounded in-process queue, a hosted worker, startup recovery of pending and stale-running jobs, and a real notification-create workflow step.
+- Added tenant-admin approval requests, separation-of-duties check preventing self-approval, decision notifications, audit events, and a deterministic baseline policy evaluation endpoint.
+- Added tenant-scoped private filesystem artifact uploads, version metadata, SHA-256 verification on download, and cross-tenant access checks.
+- Added focused API tests for registration, tenant workspace isolation, encrypted secrets, integration secret references, workflow execution, approval separation-of-duties, policy decisions, artifact integrity and cross-tenant downloads.
+- Documented API routes, configuration and explicit integration limitations.
+
+### Verification status
+- Hosted CI has not yet been run for this branch; compile, migration and test results are pending PR validation.
+- No local .NET/Docker execution is claimed.
+- EF migrations are additive and the model snapshot was updated; generated SQL and PostgreSQL application must still be verified by CI.
+- The in-process job queue is a single-instance POC; it is not a distributed queue or safe horizontal worker lease system.
+- Integration records are configuration only; provider connection checks/OAuth adapters are not implemented.
+- Secret vault uses one configured AES-256-GCM key version; key rotation and external secret-manager adapters remain incomplete.
+- Policy rules are a fixed baseline, not configurable policy-as-code.
+- Workflow v1.0 supports notification creation only.
+- Artifact storage is private local filesystem storage, not production object storage or signed URL distribution.
+- Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
+
+### Next
+1. Complete hosted CI on the reconciled PR #16 head.
+2. Fix any compile, migration, test or integrated-demo failures.
+3. Merge PR #16 into develop only after required checks pass.
+4. Continue production identity lifecycle, distributed job execution, provider adapters, configurable policy enforcement, notifications delivery and production artifact storage.
+
+
+## Prompt 09 verification — 2026-11-07
+
+- PR #18: https://github.com/Ravi-kumar532/engineering-products-platform/pull/18
+- Branch: `feat/user-portal-foundation`; verified head: `384fd1411192cfb0beaefdb44539626af886c4ec`.
+- Frontend run [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804): typecheck, production build and 8 Playwright tests passed.
+- API/integration run [42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817): clean PostgreSQL migrations, 75 API tests, API container smoke, integrated Compose demo smoke and worker validation passed.
+- Profile updates and vendor onboarding are tenant/user-scoped and audit logged. Vendor onboarding creates a pending approval request only; it does not grant a vendor role.
+- `apps/web` is independently containerized with its own multi-stage Dockerfile and Compose service. The public storefront, account portal and tenant workspace console share this User Portal application.
+- Outstanding production identity requirements (OIDC provider/account provisioning, email verification/recovery, refresh/revocation, multi-organization membership and complete RBAC) remain explicitly tracked for Prompt 17. Admin Portal is Prompt 10.
+- The pull request remains draft and not merged. Do not describe Prompt 09 as integrated until reviewed and merged into `develop`.

@@ -18,7 +18,7 @@ async function getProducts(): Promise<CatalogueProduct[]> {
 
 function ProductCard({ product }: { product: CatalogueProduct }) {
   return (
-    <article className="product-card">
+    <a className="product-card" href={`/catalogue/${encodeURIComponent(product.slug)}`} aria-label={`View ${product.name} product details`}>
       <div className="card-topline">
         <span className="category">{product.category.replaceAll("-", " ")}</span>
         <span className="version">v{product.version}</span>
@@ -30,7 +30,7 @@ function ProductCard({ product }: { product: CatalogueProduct }) {
         <span>Published {new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
         <span className="included">Package validated</span>
       </div>
-    </article>
+    </a>
   );
 }
 
@@ -55,6 +55,7 @@ export default async function Home() {
           <a href="#catalogue">Catalogue</a>
           <a href="/products">Products</a>
           <a href="/console">Console</a>
+          <a href="/account">Account</a>
           <a href="#how-it-works">How it works</a>
           <span className="demo-pill">DEMO</span>
         </nav>

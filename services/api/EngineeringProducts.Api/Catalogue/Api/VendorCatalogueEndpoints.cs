@@ -1,0 +1,291 @@
+using System.Security.Claims;
+using System.Text.Json;
+using EngineeringProducts.Api.Approvals.Domain;
+using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Products.Api;
+using EngineeringProducts.Api.Products.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace EngineeringProducts.Api.Catalogue.Api;
+
+public sealed record VendorListingWriteRequest(
+    string Slug, string Name, string Description, string Category, string Summary,
+    string[] Tags, string[] Screenshots, string[] DocumentationUrls, string[] SupportedPlatforms,
+    string[] Dependencies, string PricingModel, decimal? PriceAmount, string Currency,
+    string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
+public sealed record VendorListingResponse(
+    Guid ProductId, Guid ListingId, string Slug, string Name, string Description, string Category, string Summary,
+    string ListingType, string SubmissionStatus, bool IsPublished, string[] Tags, string[] Screenshots,
+    string[] DocumentationUrls, string[] SupportedPlatforms, string[] Dependencies, string PricingModel,
+    decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes,
+    string ProductLifecycleStatus, string? LatestPublishedVersion, DateTimeOffset UpdatedAtUtc);
+public sealed record VendorProfileWriteRequest(string BusinessName, string? Website, string Description);
+public sealed record PublicVendorProfileResponse(string Slug, string BusinessName, string? Website, string Description, IReadOnlyList<VendorListingResponse> Products);
+
+public static class VendorCatalogueEndpoints
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly string[] PricingModels = ["free", "one-time", "subscription", "quote"];
+
+    public static IEndpointRouteBuilder MapVendorCatalogueEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var vendor = endpoints.MapGroup("/api/vendor").RequireAuthorization(ProductAuthorizationPolicies.Vendor);
+        vendor.MapGet("/profile", GetOwnProfileAsync);
+        vendor.MapPut("/profile", UpdateOwnProfileAsync);
+        vendor.MapGet("/listings", ListOwnListingsAsync);
+        vendor.MapPost("/listings", CreateListingAsync);
+        vendor.MapPut("/listings/{productId:guid}", UpdateListingAsync);
+        vendor.MapPost("/listings/{productId:guid}/submit", SubmitListingAsync);
+
+        endpoints.MapGet("/api/catalogue/vendors/{slug}", GetPublicVendorAsync)
+            .WithName("GetPublicVendorProfile");
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetOwnProfileAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.VendorSubjectId == subject, token);
+        return profile is null ? Results.NotFound() : Results.Ok(profile);
+    }
+
+    private static async Task<IResult> UpdateOwnProfileAsync(VendorProfileWriteRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var errors = ValidateProfile(request);
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+        var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == subject, token);
+        if (profile is null || !profile.IsPublic) return Results.NotFound();
+        profile.BusinessName = request.BusinessName.Trim();
+        profile.Website = NormalizeUrl(request.Website);
+        profile.Description = request.Description.Trim();
+        profile.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.profile-updated", profile.Id.ToString(), profile.UpdatedAtUtc));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(profile);
+    }
+
+    private static async Task<IResult> ListOwnListingsAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var rows = await db.CatalogueListings.AsNoTracking()
+            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == subject)
+            .Join(db.Products.AsNoTracking(), listing => listing.ProductId, product => product.Id, (listing, product) => new { listing, product })
+            .OrderByDescending(x => x.listing.UpdatedAtUtc)
+            .ToListAsync(token);
+        var productIds = rows.Select(x => x.product.Id).ToArray();
+        var latest = await db.ProductReleases.AsNoTracking()
+            .Where(x => productIds.Contains(x.ProductId) && x.Status == "published" && x.PublishedAtUtc != null)
+            .GroupBy(x => x.ProductId)
+            .Select(group => new { ProductId = group.Key, Version = group.OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).First() })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Version, token);
+        return Results.Ok(rows.Select(x => ToResponse(x.listing, x.product, latest.GetValueOrDefault(x.product.Id))).ToArray());
+    }
+
+    private static async Task<IResult> CreateListingAsync(VendorListingWriteRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.VendorSubjectId == subject && x.IsPublic, token);
+        if (profile is null) return Results.Forbid();
+        var errors = ValidateListing(request);
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+        if (await db.Products.AnyAsync(x => x.Slug == request.Slug, token))
+            return Results.Conflict(new { error = "This slug already belongs to a Product Registry identity. Use the existing product instead of creating a duplicate." });
+
+        var now = DateTimeOffset.UtcNow;
+        var product = new ProductRecord
+        {
+            Id = Guid.NewGuid(), Slug = request.Slug, Name = request.Name.Trim(),
+            Description = request.Description.Trim(), OwnerSubjectId = subject,
+            LifecycleStatus = "draft", CreatedAtUtc = now, UpdatedAtUtc = now
+        };
+        var listing = new CatalogueListing
+        {
+            Id = Guid.NewGuid(), ProductId = product.Id, Category = request.Category.Trim(),
+            Summary = request.Summary.Trim(), IsPublished = false, SortOrder = 0,
+            ListingType = "third-party", SubmissionStatus = "draft", VendorSubjectId = subject,
+            TagsJson = JsonSerializer.Serialize(NormalizeList(request.Tags), JsonOptions),
+            ScreenshotsJson = JsonSerializer.Serialize(NormalizeList(request.Screenshots), JsonOptions),
+            DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions),
+            SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions),
+            DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions),
+            PricingModel = request.PricingModel.Trim().ToLowerInvariant(), PriceAmount = request.PriceAmount,
+            Currency = request.Currency.Trim().ToUpperInvariant(), LicenseName = request.LicenseName.Trim(),
+            LicenseTermsUrl = NormalizeUrl(request.LicenseTermsUrl), ReleaseNotes = request.ReleaseNotes.Trim(),
+            CreatedAtUtc = now, UpdatedAtUtc = now
+        };
+        db.Products.Add(product);
+        db.CatalogueListings.Add(listing);
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-created", product.Id.ToString(), now));
+        try { await db.SaveChangesAsync(token); }
+        catch (DbUpdateException) { return Results.Conflict(new { error = "The product slug or listing identity already exists." }); }
+        return Results.Created($"/api/vendor/listings/{product.Id}", ToResponse(listing, product, null));
+    }
+
+    private static async Task<IResult> UpdateListingAsync(Guid productId, VendorListingWriteRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var errors = ValidateListing(request);
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+        var row = await db.CatalogueListings.Join(db.Products, listing => listing.ProductId, product => product.Id,
+            (listing, product) => new { listing, product })
+            .SingleOrDefaultAsync(x => x.product.Id == productId && x.product.OwnerSubjectId == subject &&
+                                       x.listing.ListingType == "third-party" && x.listing.VendorSubjectId == subject, token);
+        if (row is null) return Results.NotFound();
+        if (row.listing.SubmissionStatus == "pending")
+            return Results.Conflict(new { error = "A listing under moderation cannot be edited." });
+        var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.VendorSubjectId == subject, token);
+        if (profile is null) return Results.Forbid();
+        var now = DateTimeOffset.UtcNow;
+        var listing = row.listing;
+        row.product.Name = request.Name.Trim();
+        row.product.Description = request.Description.Trim();
+        row.product.UpdatedAtUtc = now;
+        listing.Category = request.Category.Trim();
+        listing.Summary = request.Summary.Trim();
+        listing.TagsJson = JsonSerializer.Serialize(NormalizeList(request.Tags), JsonOptions);
+        listing.ScreenshotsJson = JsonSerializer.Serialize(NormalizeList(request.Screenshots), JsonOptions);
+        listing.DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions);
+        listing.SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions);
+        listing.DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions);
+        listing.PricingModel = request.PricingModel.Trim().ToLowerInvariant();
+        listing.PriceAmount = request.PriceAmount;
+        listing.Currency = request.Currency.Trim().ToUpperInvariant();
+        listing.LicenseName = request.LicenseName.Trim();
+        listing.LicenseTermsUrl = NormalizeUrl(request.LicenseTermsUrl);
+        listing.ReleaseNotes = request.ReleaseNotes.Trim();
+        listing.SubmissionStatus = "draft";
+        listing.IsPublished = false;
+        listing.UpdatedAtUtc = now;
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-updated", productId.ToString(), now));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(ToResponse(listing, row.product, await LatestVersionAsync(db, productId, token)));
+    }
+
+    private static async Task<IResult> SubmitListingAsync(Guid productId, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var row = await db.CatalogueListings.Join(db.Products, listing => listing.ProductId, product => product.Id,
+            (listing, product) => new { listing, product })
+            .SingleOrDefaultAsync(x => x.product.Id == productId && x.product.OwnerSubjectId == subject &&
+                                       x.listing.ListingType == "third-party" && x.listing.VendorSubjectId == subject, token);
+        if (row is null) return Results.NotFound();
+        if (row.listing.SubmissionStatus is "pending" or "approved")
+            return Results.Conflict(new { error = "This listing is already public or awaiting moderation. Edit it first to create a new review submission." });
+        if (row.product.LifecycleStatus != "published" ||
+            !await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
+            return Results.Conflict(new { error = "Publish a validated product release through Product Factory before submitting the listing for review." });
+        var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == subject && x.IsPublic, token);
+        if (profile is null) return Results.Forbid();
+
+        var now = DateTimeOffset.UtcNow;
+        row.listing.SubmissionStatus = "pending";
+        row.listing.IsPublished = false;
+        row.listing.UpdatedAtUtc = now;
+        db.Approvals.Add(new PlatformApprovalRequest
+        {
+            Id = Guid.NewGuid(), TenantId = profile.TenantId, RequestedBySubjectId = subject,
+            RequiredRole = "product-moderator", Action = "catalogue.listing", Resource = productId.ToString(),
+            Reason = JsonSerializer.Serialize(new { productId, row.product.Slug, row.product.Name, row.listing.Category, row.listing.Summary }, JsonOptions),
+            Status = "pending", CreatedAtUtc = now
+        });
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-submitted", productId.ToString(), now));
+        await db.SaveChangesAsync(token);
+        return Results.Accepted($"/api/vendor/listings/{productId}", ToResponse(row.listing, row.product, await LatestVersionAsync(db, productId, token)));
+    }
+
+    private static async Task<IResult> GetPublicVendorAsync(string slug, PlatformDbContext db, CancellationToken token)
+    {
+        var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug && x.IsPublic, token);
+        if (profile is null) return Results.NotFound();
+        var rows = await db.CatalogueListings.AsNoTracking()
+            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == profile.VendorSubjectId && x.IsPublished && x.SubmissionStatus == "approved")
+            .Join(db.Products.AsNoTracking(), listing => listing.ProductId, product => product.Id, (listing, product) => new { listing, product })
+            .Where(x => x.product.LifecycleStatus == "published")
+            .ToListAsync(token);
+        var products = new List<VendorListingResponse>();
+        foreach (var row in rows)
+            products.Add(ToResponse(row.listing, row.product, await LatestVersionAsync(db, row.product.Id, token)));
+        return Results.Ok(new PublicVendorProfileResponse(profile.Slug, profile.BusinessName, profile.Website, profile.Description, products));
+    }
+
+    private static VendorListingResponse ToResponse(CatalogueListing listing, ProductRecord product, string? version) =>
+        new(product.Id, listing.Id, product.Slug, product.Name, product.Description, listing.Category, listing.Summary,
+            listing.ListingType, listing.SubmissionStatus, listing.IsPublished,
+            ReadList(listing.TagsJson), ReadList(listing.ScreenshotsJson), ReadList(listing.DocumentationUrlsJson),
+            ReadList(listing.SupportedPlatformsJson), ReadList(listing.DependenciesJson), listing.PricingModel,
+            listing.PriceAmount, listing.Currency, listing.LicenseName, listing.LicenseTermsUrl, listing.ReleaseNotes,
+            product.LifecycleStatus, version, listing.UpdatedAtUtc);
+
+    private static async Task<string?> LatestVersionAsync(PlatformDbContext db, Guid productId, CancellationToken token) =>
+        await db.ProductReleases.AsNoTracking().Where(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null)
+            .OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).FirstOrDefaultAsync(token);
+
+    private static Dictionary<string, string[]> ValidateProfile(VendorProfileWriteRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.BusinessName) || request.BusinessName.Trim().Length > 160)
+            errors["businessName"] = ["Business name is required and must not exceed 160 characters."];
+        if (request.Website is not null && !IsHttpsUrl(request.Website))
+            errors["website"] = ["Website must be a valid HTTPS URL."];
+        if (string.IsNullOrWhiteSpace(request.Description) || request.Description.Trim().Length > 2000)
+            errors["description"] = ["Description is required and must not exceed 2000 characters."];
+        return errors;
+    }
+
+    private static Dictionary<string, string[]> ValidateListing(VendorListingWriteRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        void Add(string key, string message) => errors[key] = [message];
+        if (string.IsNullOrWhiteSpace(request.Slug) || request.Slug.Length > 120 ||
+            request.Slug.Any(c => !char.IsAsciiLetterLower(c) && !char.IsAsciiDigit(c) && c != '-') ||
+            request.Slug.StartsWith('-') || request.Slug.EndsWith('-') || request.Slug.Contains("--", StringComparison.Ordinal))
+            Add("slug", "Slug must be a unique lowercase kebab-case identifier of at most 120 characters.");
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 160) Add("name", "Name is required and must not exceed 160 characters.");
+        if (string.IsNullOrWhiteSpace(request.Description) || request.Description.Trim().Length > 4000) Add("description", "Description is required and must not exceed 4000 characters.");
+        if (string.IsNullOrWhiteSpace(request.Category) || request.Category.Trim().Length > 120) Add("category", "Category is required and must not exceed 120 characters.");
+        if (string.IsNullOrWhiteSpace(request.Summary) || request.Summary.Trim().Length > 1000) Add("summary", "Summary is required and must not exceed 1000 characters.");
+        if (request.Tags is null || request.Tags.Length > 30 || request.Tags.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > 80)) Add("tags", "Provide at most 30 tags of 80 characters each.");
+        if (request.Screenshots is null || request.Screenshots.Length > 10 || request.Screenshots.Any(x => !IsHttpsUrl(x))) Add("screenshots", "Screenshots must contain at most 10 HTTPS URLs.");
+        if (request.DocumentationUrls is null || request.DocumentationUrls.Length > 20 || request.DocumentationUrls.Any(x => !IsHttpsUrl(x))) Add("documentationUrls", "Documentation must contain at most 20 HTTPS URLs.");
+        if (request.SupportedPlatforms is null || request.SupportedPlatforms.Length > 20 || request.SupportedPlatforms.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 80)) Add("supportedPlatforms", "Provide at most 20 supported platform values.");
+        if (request.Dependencies is null || request.Dependencies.Length > 30 || request.Dependencies.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 120)) Add("dependencies", "Provide at most 30 dependency values.");
+        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "Pricing model must be free, one-time, subscription or quote.");
+        if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
+        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
+        if (string.IsNullOrWhiteSpace(request.LicenseName) || request.LicenseName.Trim().Length > 120) Add("licenseName", "License name is required and must not exceed 120 characters.");
+        if (request.LicenseTermsUrl is not null && !IsHttpsUrl(request.LicenseTermsUrl)) Add("licenseTermsUrl", "License terms URL must be HTTPS.");
+        if (request.ReleaseNotes is null || request.ReleaseNotes.Length > 4000) Add("releaseNotes", "Release notes must not exceed 4000 characters.");
+        if (request.PricingModel?.Trim().Equals("free", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is > 0) Add("priceAmount", "Free listings cannot have a positive price.");
+        if (request.PricingModel?.Trim().Equals("quote", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is not null) Add("priceAmount", "Quote-based listings must not set a fixed amount.");
+        return errors;
+    }
+
+    private static List<string> NormalizeList(IEnumerable<string>? values) => (values ?? [])
+        .Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static string[] ReadList(string json)
+    {
+        try { return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    private static bool IsHttpsUrl(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo);
+
+    private static string? NormalizeUrl(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static PlatformAuditEvent Audit(Guid tenantId, string subject, string action, string target, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(), TenantId = tenantId == Guid.Empty ? null : tenantId,
+        ActorUserId = Guid.TryParse(subject, out var id) ? id : null, Action = action,
+        Target = target.Length > 160 ? target[..160] : target, Outcome = "succeeded", CreatedAtUtc = now
+    };
+}

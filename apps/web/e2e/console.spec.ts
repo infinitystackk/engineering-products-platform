@@ -65,6 +65,7 @@ test("console remains usable on a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
   await page.goto("/console/products/monitoring");
   await expect(page.getByRole("heading", { name: /Monitoring/ })).toBeVisible();
   await expect(page.getByText("Recent logs")).toBeVisible();
@@ -76,4 +77,93 @@ test("primary platform navigation opens its functional views", async ({ page }) 
     await page.locator(".ep-side-nav").getByRole("button", { name: section }).click();
     await expect(page.getByRole("heading", { name: new RegExp(section) })).toBeVisible();
   }
+});
+
+
+test("user portal registration, profile, vendor request and session lifecycle work", async ({ page }) => {
+  const email = `portal-${Date.now()}@example.test`;
+  const password = "StrongPassword123!";
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  const userId = "22222222-2222-4222-8222-222222222222";
+  let account = {
+    userId, tenantId, email, displayName: "Portal Customer", tenantRole: "tenant-admin",
+    createdAtUtc: new Date().toISOString()
+  };
+  let signedIn = false;
+  let vendorApplication: null | {
+    id: string; businessName: string; website: string | null; reason: string;
+    status: "pending"; createdAtUtc: string; decidedAtUtc: null;
+  } = null;
+
+  await page.route("**/api/identity/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path.endsWith("/me") && method === "GET") {
+      return signedIn ? route.fulfill({ json: account }) : route.fulfill({ status: 401, json: { error: "Unauthorized" } });
+    }
+    if ((path.endsWith("/register") || path.endsWith("/login")) && method === "POST") {
+      signedIn = true;
+      if (path.endsWith("/register")) account = { ...account, email: (await route.request().postDataJSON()).email };
+      return route.fulfill({ status: path.endsWith("/register") ? 201 : 200, json: { user: account, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } });
+    }
+    if (path.endsWith("/profile") && method === "PUT") {
+      account = { ...account, displayName: (await route.request().postDataJSON()).displayName };
+      return route.fulfill({ json: account });
+    }
+    if (path.endsWith("/vendor-onboarding") && method === "GET") {
+      return vendorApplication ? route.fulfill({ json: vendorApplication }) : route.fulfill({ status: 204 });
+    }
+    if (path.endsWith("/vendor-onboarding") && method === "POST") {
+      const body = await route.request().postDataJSON();
+      vendorApplication = {
+        id: "33333333-3333-4333-8333-333333333333", businessName: body.businessName,
+        website: body.website, reason: body.reason, status: "pending",
+        createdAtUtc: new Date().toISOString(), decidedAtUtc: null
+      };
+      return route.fulfill({ status: 201, json: vendorApplication });
+    }
+    if (path.endsWith("/logout") && method === "POST") {
+      signedIn = false;
+      return route.fulfill({ status: 204, body: "" });
+    }
+    return route.fulfill({ status: 404, json: { error: "Unexpected identity route" } });
+  });
+  await page.route("**/api/workspaces/projects", route => route.fulfill({ json: [] }));
+
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.getByRole("button", { name: "Create account" }).first().click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Your name").fill("Portal Customer");
+  await page.getByLabel("Workspace name").fill("Portal Workspace");
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".account-form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Welcome, Portal Customer" })).toBeVisible();
+
+  await page.getByLabel("Display name").fill("Updated Portal Customer");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
+
+  await page.getByLabel("Business or publisher name").fill("Portal Engineering");
+  await page.getByLabel("Website (optional)").fill("https://example.test");
+  await page.getByLabel("Why do you want to publish here?").fill("We publish reviewed engineering automation packages.");
+  await page.getByRole("button", { name: "Request vendor onboarding" }).click();
+  await expect(page.locator(".vendor-state")).toHaveText("pending");
+  await expect(page.getByRole("status").filter({ hasText: "Vendor onboarding request submitted" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".account-form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
+  await expect(page.locator(".vendor-state")).toHaveText("pending");
+});
+
+test("user account page exposes responsive theme controls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Toggle account theme" }).click();
+  await expect(page.locator(".account-page")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
 });

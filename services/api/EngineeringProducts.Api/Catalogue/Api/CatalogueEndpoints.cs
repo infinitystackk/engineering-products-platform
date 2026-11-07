@@ -10,10 +10,15 @@ public static class CatalogueEndpoints
 
         group.MapGet("/", async (
             string? category,
+            string? q,
+            string? tag,
+            string? platform,
+            string? license,
+            string? sort,
             CatalogueQueryService catalogue,
             CancellationToken cancellationToken) =>
         {
-            var products = await catalogue.GetPublishedProductsAsync(category, cancellationToken);
+            var products = await catalogue.GetPublishedProductsAsync(category, q, tag, platform, license, sort, cancellationToken);
             return Results.Ok(products);
         })
         .WithName("GetPublishedCatalogueProducts");
