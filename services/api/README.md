@@ -92,3 +92,4 @@ These APIs are integrated into develop. They are a verified local/CI POC, not a 
 - Apply `20261107180000_AddKubernetesManagement` using the reviewed migration workflow before starting the API.
 - The read-only service-account RBAC manifest and onboarding guide are in `deploy/kubernetes/engineering-platform-readonly-rbac.yaml` and `docs/products/kubernetes/README.md`.
 - The first slice does not yet provide provider-specific AKS/EKS/GKE provisioning, kubeconfig/client-certificate auth, private CA upload, manifest mutation, Helm operations or Argo CD integration. A Playwright mock journey is not evidence of a live cluster connection.
+- Cluster connections optionally carry a `ProjectId`; the API verifies the active project belongs to the caller tenant before persisting the connection.
