@@ -29,6 +29,7 @@ export default function KubernetesWorkspace() {
   const [name, setName] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [bearerToken, setBearerToken] = useState("");
+  const [rotationTokens, setRotationTokens] = useState<Record<string, string>>({});
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(true);
@@ -106,6 +107,26 @@ export default function KubernetesWorkspace() {
     }
   };
 
+  const rotateCredential = async (cluster: Cluster) => {
+    const token = rotationTokens[cluster.id] || "";
+    if (!token.trim()) { setError("Enter the replacement service-account token first."); return; }
+    setBusy(cluster.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/kubernetes/clusters/${cluster.id}/credentials`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bearerToken: token })
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      setRotationTokens(current => ({ ...current, [cluster.id]: "" }));
+      setNotice("Credential rotated and encrypted. Test the connection to verify the replacement token.");
+      await loadClusters();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Credential rotation failed.");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const disableCluster = async (cluster: Cluster) => {
     if (!window.confirm(`Disable the connection to ${cluster.name}? This does not modify the cluster.`)) return;
     setBusy(cluster.id); setError(""); setNotice("");
@@ -159,7 +180,9 @@ export default function KubernetesWorkspace() {
             <div className="kube-cluster-heading"><strong>{cluster.name}</strong><span className={`kube-status ${cluster.status}`}>{cluster.status}</span></div>
             <code>{cluster.endpoint}</code>
             <small>{cluster.kubernetesVersion || "Version not verified"}{cluster.lastConnectedAtUtc? ` · Last connected ${new Date(cluster.lastConnectedAtUtc).toLocaleString()}`:""}</small>
+            <label className="kube-rotate">Replace service-account token<input type="password" autoComplete="new-password" value={rotationTokens[cluster.id] || ""} onChange={e=>setRotationTokens(current=>({...current,[cluster.id]:e.target.value}))} placeholder="New token; encrypted before persistence"/></label>
             <div className="kube-actions">
+              <button onClick={()=>void rotateCredential(cluster)} disabled={busy===cluster.id||cluster.status==="disabled"}>Rotate credential</button>
               <button onClick={()=>void testConnection(cluster)} disabled={busy===cluster.id||cluster.status==="disabled"}>Test connection</button>
               <button onClick={()=>void loadInventory(cluster)} disabled={busy===cluster.id||cluster.status==="disabled"}>Read inventory</button>
               <button className="danger" onClick={()=>void disableCluster(cluster)} disabled={busy===cluster.id||cluster.status==="disabled"}>Disable</button>
