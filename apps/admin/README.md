@@ -50,3 +50,6 @@ The Operations workspace is a read-only operational inventory backed by the API:
 - Worker actions (retry/cancel/pause) are intentionally not exposed while the queue is a single-instance in-process channel without durable leases and concurrency-safe state transitions.
 
 This is not completion of the full Prompt 19 scope. Product/catalogue configuration beyond existing listing moderation, orders/refunds, payment reconciliation, payout approvals, integration lifecycle/connection tests, worker controls, backup verification and database/storage maintenance still require dedicated domain workflows and tests. Finance actions must remain non-executable until sandbox ledger, idempotency, authorization, reconciliation and audit controls exist.
+
+
+The catalogue moderation workspace also supports an audited emergency visibility control for approved third-party listings. Product moderators can disable a listing without deleting its product or release records. Restoring visibility requires the product to remain published, at least one published release to exist, and the vendor account/profile to be active and public. Both transitions require a reason and write an audit event. This does not revoke or delete an uploaded release artifact.
