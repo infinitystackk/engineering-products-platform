@@ -75,8 +75,8 @@ The current feature branch adds the following API-backed foundations. They are n
 - The current filesystem adapter is local/demo storage. Production private object storage, signed URLs, retention/lifecycle policy, malware scanning and cross-region durability are not implemented.
 
 Apply the additive EF migrations explicitly before using these APIs. The migrations are:
-- 20261107130000_AddPlatformIdentity
-- 20261107140000_AddTenantWorkspaces
+- 20261107100000_AddPlatformIdentity
+- 20261107120000_AddTenantWorkspaces
 - 20261107150000_AddIntegrationAndSecretVault
 - 20261107160000_AddWorkflowJobsApprovalsNotifications
 - 20261107170000_AddTenantArtifactRegistry
