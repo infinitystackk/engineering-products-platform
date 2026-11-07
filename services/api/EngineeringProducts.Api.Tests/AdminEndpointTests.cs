@@ -209,6 +209,45 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.Equal(HttpStatusCode.Unauthorized, blockedLogin.StatusCode);
     }
 
+    [Fact]
+    public async Task Operations_inventory_is_admin_protected_and_never_returns_secret_material()
+    {
+        using var anonymous = await _client.GetAsync("/api/admin/operations/");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        using var tenantAdmin = AdminRequest(HttpMethod.Get, "/api/admin/operations/", "tenant-admin");
+        using var denied = await _client.SendAsync(tenantAdmin);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using var summaryRequest = AdminRequest(HttpMethod.Get, "/api/admin/operations/", "platform-admin");
+        using var summaryResponse = await _client.SendAsync(summaryRequest);
+        Assert.Equal(HttpStatusCode.OK, summaryResponse.StatusCode);
+        var summary = await summaryResponse.Content.ReadFromJsonAsync<AdminOperationsSummary>();
+        Assert.NotNull(summary);
+        Assert.Equal("running", summary.ApiStatus);
+        Assert.Equal("unknown", summary.BackupStatus);
+
+        using var jobsRequest = AdminRequest(HttpMethod.Get, "/api/admin/operations/jobs?status=failed", "support-admin");
+        using var jobsResponse = await _client.SendAsync(jobsRequest);
+        Assert.Equal(HttpStatusCode.OK, jobsResponse.StatusCode);
+
+        using var integrationsRequest = AdminRequest(HttpMethod.Get, "/api/admin/operations/integrations", "platform-admin");
+        using var integrationsResponse = await _client.SendAsync(integrationsRequest);
+        Assert.Equal(HttpStatusCode.OK, integrationsResponse.StatusCode);
+        var payload = await integrationsResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("ciphertext", payload, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("configurationJson", payload, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("credentialSecretId", payload, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Operations_jobs_reject_unknown_status_filters()
+    {
+        using var request = AdminRequest(HttpMethod.Get, "/api/admin/operations/jobs?status=queued", "platform-admin");
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
     {
         var request = new HttpRequestMessage(method, path);
