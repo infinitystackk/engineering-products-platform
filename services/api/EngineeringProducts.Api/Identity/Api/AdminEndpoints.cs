@@ -38,9 +38,6 @@ public static class AdminEndpoints
             (claim.Type == "role" || claim.Type == JwtSessionIssuer.TenantRoleClaim) &&
             roles.Contains(claim.Value, StringComparer.Ordinal));
 
-    private static IResult ForbidUnless(ClaimsPrincipal principal, params string[] roles) =>
-        HasAnyRole(principal, roles) ? Results.Empty : Results.Forbid();
-
     private static async Task<IResult> DashboardAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
     {
         if (!HasAnyRole(principal, "support-admin", "product-moderator", "finance-admin", "platform-admin", "super-admin"))
