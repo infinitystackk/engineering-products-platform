@@ -202,6 +202,7 @@ app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
 app.MapIdentityEndpoints(builder.Environment);
 app.MapAdminEndpoints();
+app.MapAdminOperationsEndpoints();
 app.MapAuditEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapSecretEndpoints();
