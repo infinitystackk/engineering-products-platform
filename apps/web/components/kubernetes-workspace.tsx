@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Cluster = {
-  id: string; name: string; endpoint: string; status: string;
+  id: string; projectId: string | null; name: string; endpoint: string; status: string;
   kubernetesVersion: string | null; lastConnectedAtUtc: string | null;
 };
+type Project = { id: string; name: string; slug: string };
 type Inventory = {
   version: { gitVersion: string; platform: string };
   namespaces: { name: string; status: string }[];
@@ -26,6 +27,8 @@ async function responseError(response: Response) {
 
 export default function KubernetesWorkspace() {
   const [clusters, setClusters] = useState<Cluster[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState("");
   const [name, setName] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [bearerToken, setBearerToken] = useState("");
@@ -55,6 +58,14 @@ export default function KubernetesWorkspace() {
   }, [selected]);
 
   useEffect(() => { void loadClusters(); }, [loadClusters]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/workspaces/projects", { cache: "no-store" })
+      .then(async response => response.ok ? await response.json() as Project[] : [])
+      .then(rows => { if (active) setProjects(rows); })
+      .catch(() => { if (active) setProjects([]); });
+    return () => { active = false; };
+  }, []);
 
   const registerCluster = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,10 +74,10 @@ export default function KubernetesWorkspace() {
       const response = await fetch("/api/kubernetes/clusters", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, endpoint, bearerToken })
+        body: JSON.stringify({ name, endpoint, bearerToken, projectId: projectId || null })
       });
       if (!response.ok) throw new Error(await responseError(response));
-      setName(""); setEndpoint(""); setBearerToken("");
+      setName(""); setEndpoint(""); setBearerToken(""); setProjectId("");
       setNotice("Cluster connection registered. Test connectivity to verify the live API.");
       await loadClusters();
     } catch (e) {
@@ -166,6 +177,7 @@ export default function KubernetesWorkspace() {
         <div className="ep-panel-head"><div><span className="ep-eyebrow">NEW CONNECTION</span><h2>Register a cluster</h2></div></div>
         <form onSubmit={registerCluster} className="kube-form">
           <label>Cluster name<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. development-aks"/></label>
+          <label>Project (optional)<select value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Tenant-level connection</option>{projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
           <label>Kubernetes API endpoint<input required type="url" value={endpoint} onChange={e=>setEndpoint(e.target.value)} placeholder="https://api.cluster.example:6443"/></label>
           <label>Service-account bearer token<input required type="password" autoComplete="new-password" value={bearerToken} onChange={e=>setBearerToken(e.target.value)} placeholder="Token is encrypted before persistence"/></label>
           <p className="kube-help">Use a dedicated, least-privilege service account with read-only access to namespaces, nodes, pods, deployments and the version endpoint. The token is encrypted in the platform secret vault and never returned by the API.</p>
@@ -179,6 +191,7 @@ export default function KubernetesWorkspace() {
           <div className="kube-cluster-list">{clusters.map(cluster=><article className={selected===cluster.id?"kube-cluster selected":"kube-cluster"} key={cluster.id}>
             <div className="kube-cluster-heading"><strong>{cluster.name}</strong><span className={`kube-status ${cluster.status}`}>{cluster.status}</span></div>
             <code>{cluster.endpoint}</code>
+            {cluster.projectId && <small>Project-scoped connection</small>}
             <small>{cluster.kubernetesVersion || "Version not verified"}{cluster.lastConnectedAtUtc? ` · Last connected ${new Date(cluster.lastConnectedAtUtc).toLocaleString()}`:""}</small>
             <label className="kube-rotate">Replace service-account token<input type="password" autoComplete="new-password" value={rotationTokens[cluster.id] || ""} onChange={e=>setRotationTokens(current=>({...current,[cluster.id]:e.target.value}))} placeholder="New token; encrypted before persistence"/></label>
             <div className="kube-actions">
