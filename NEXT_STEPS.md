@@ -1,26 +1,26 @@
 # Next Steps — Exact Continuation Plan
 
-Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; PR #9 merged to develop at `09c66d414d0430f142f53d7e19083f7c1b788d87`. Last checked 2026-11-06 UTC. See `PROJECT_HANDOVER.md` and `BRANCH_INTEGRATION_REPORT.md`.
+Last updated: 2026-11-07. The current working tree is on `main`; see `IMPLEMENTATION_STATUS.md` for exact local changes and verification. The historical 2026-11-06 demo report below remains as evidence, not as current environment status.
 
 ## Active milestone
 
-**Frontend-first integrated demo — source-head CI gates pass and PR #9 is merged.** The API allowlist fix corrected the internal `api` hostname rejection. Current frontend/Playwright run `42244059484` and integrated API/PostgreSQL/Compose/worker run `42244059418` passed. A local integrated Compose run remains unverified because Docker is not installed on this host.
+**Authenticated Product Factory publishing slice implemented and running locally.** Vendors can create owned drafts and upload bounded ZIP versions into private quarantine; validation is non-executing; a separate publisher role can promote verified versions to the catalogue. The additive migration is applied to the local development database and the API/storefront smoke checks pass.
 
-## Next task: run the integrated stack on a Docker host when available
+## Next task: marketplace purchase and entitlement foundation
 
-1. On a Docker-capable machine, follow `DEMO_GUIDE.md` to run `make setup`, set a unique local-only PostgreSQL password, validate Compose and start the integrated stack.
-2. Confirm the seeded homepage and health endpoints, inspect all nine workspace routes and responsive views, and review browser console output.
-3. PR #4/#5 have been closed as superseded with their branches preserved; continue any follow-up work from `develop`.
-4. PR #6 is ready for review after all automated release gates passed. Obtain reviewer confirmation before merging it into `main`.
-5. Do not imply customer accounts, checkout, orders, payments or secure downloads exist.
+1. Configure the actual OIDC issuer/audience and provision `vendor` / `product-publisher` roles; add integration tests against the selected identity provider.
+2. Implement customer accounts, orders and purchase state without activating live payments.
+3. Add entitlements bound to successful orders and immutable product-version digests.
+4. Add authorized, audited downloads with short-lived/revocable links; replace the local filesystem adapter with private object storage and add quarantine retention/scanning.
+5. Add sandbox payment provider/webhooks and deployment orchestration only after the authorization and audit controls are tested.
 
 ## Subsequent work only after demo gate is green
 
-1. PR #4/#5 are closed as superseded; their branches remain available for audit. PR #8 remains merged into the ingestion feature branch.
-2. Implement OIDC token validation, scoped RBAC, tenant isolation, audit events and negative authorization tests.
-3. Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
-4. Product Factory publishing workflow: isolated builds, quarantine, approvals, SBOM/provenance and artifact storage.
-5. Real product-specific APIs/adapters, then approved multi-cloud deployment integrations.
+1. Complete runtime identity configuration and broader scoped RBAC/tenant isolation.
+2. Deliver purchases → entitlements → secure downloads → sandbox payments, with audit and idempotent order/webhook handling.
+3. Add malware/secret/license scans, SBOM/provenance, approval records and production-grade private object storage.
+4. Implement controlled deployment orchestration after policy, isolation and rollback controls are in place.
+5. Continue real product-specific APIs/adapters and only then approved multi-cloud execution.
 
 ## Branch and safety rules
 
@@ -34,3 +34,10 @@ Audit baseline: remote develop `423d2bd57577d485c8ab31b2d57eb04ce0545fa0`; PR #9
 PR #9 is merged into `develop` with merge commit `09c66d414d0430f142f53d7e19083f7c1b788d87` (source head `22bb405387e16d1d6fc1694334dd0fc82e80a34b`). The actual CI failure was host filtering: API `AllowedHosts` lacked the Compose DNS name `api`. It now allows that service host. Frontend/Playwright run [42244059484](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059484), integrated API/PostgreSQL/Compose/worker run [42244059418](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244059418), and duplicate run [42244051266](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42244051266) all passed. CI verified HTTP 200 from the web container, seeded-product SSR and all nine workspace routes.
 
 Local frontend typecheck/build and npm audit passed (0 advisories after the PostCSS 8.5.23 override). Browser inspection covered console, product index, IaC action and all nine routes. Local Docker is unavailable, so the local storefront has no API and displays its explicit disconnected state; .NET 10 and local Playwright Chromium are unavailable. PR #4/#5 are closed as superseded with branches preserved. PR #6 is ready for review after API/PostgreSQL, worker, Compose, Terraform, PowerShell, frontend typecheck/build, and Playwright passed on the release candidate. Reviewer approval remains before merge.
+
+## Current Product Factory verification — 2026-11-07
+
+- API integration suite: 63 passed, 0 failed. Both Compose variants validate.
+- The additive publishing migration was applied to the local PostgreSQL database; the existing sample product remained in the catalogue.
+- Rebuilt API is healthy; anonymous product draft creation returns HTTP 401; storefront returns HTTP 200.
+- No production OIDC provider is configured in this workspace. The local filesystem artifact adapter is development-only; downloads, malware scanning, customer orders, entitlements, sandbox payments, and deployment orchestration remain future work.

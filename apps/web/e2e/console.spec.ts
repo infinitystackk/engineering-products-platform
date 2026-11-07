@@ -65,6 +65,7 @@ test("console remains usable on a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
   await page.goto("/console/products/monitoring");
   await expect(page.getByRole("heading", { name: /Monitoring/ })).toBeVisible();
   await expect(page.getByText("Recent logs")).toBeVisible();

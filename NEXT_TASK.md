@@ -1,26 +1,21 @@
 # Next Task
 
-Active milestone: frontend-first integrated demo. Audited source ref: `develop` at `d95210a7ddd9c7818084f75416a4be447231dec8`; documentation-only commits may follow.
+Active milestone: authenticated vendor product publishing slice. The current uncommitted implementation is on `main`; see `IMPLEMENTATION_STATUS.md` for verified results and local modifications.
 
-## Immediate work
+## Next implementation sequence
 
-1. Add `apps/web/app/console/products/page.tsx` as a static route rendering the existing shared product catalogue mode. Do not duplicate catalogue UI.
-2. Ensure `/console/products` is distinct from `/console/products/{slug}` in route detection.
-3. Inspect the actual command palette DOM/accessibility labels. Fix IaC navigation label or test locator based on rendered UI.
-4. Diagnose the integrated Compose failure. CI logs report migrations and seed completed, but a subsequent operation reports missing `__EFMigrationsHistory`. Verify database name, connection string, schema/search_path, startup order and migration lifecycle. Do not change migrations without proving cause.
-5. Run frontend lint/typecheck, production build and Playwright; run full Compose smoke; update `DEMO_PROGRESS.md` with exact results.
+1. Configure a real OIDC authority/audience and provision vendor/publisher roles; add issuer/signature and role-mapping integration coverage.
+2. Implement customer identity and order creation with a sandbox-only payment provider.
+3. Add purchase entitlements and immutable order/version references.
+4. Add authorized artifact downloads using short-lived URLs, audit events, expiry and revocation; first replace local filesystem storage with a private production object-store adapter and define quarantine retention/scanning gates.
+5. Add deployment orchestration only after artifact authorization, approval, isolation, and audit controls are in place.
 
-Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
+## Current publishing slice
 
-## Acceptance criteria
-
-- `/console/products` displays searchable/filterable nine-product catalogue.
-- All nine `/console/products/{slug}` workspaces render.
-- Command palette works by Ctrl/Cmd+K and navigates to IaC with accessible labels.
-- All Playwright tests pass without disabling tests.
-- Compose smoke passes storefront, seeded catalogue, console overview, product index, IaC route and API health.
-- Local responsive walkthrough and browser console inspection recorded.
-- Demo operations remain visibly simulated.
+- Vendor drafts and uploads require authenticated `sub` and `role=vendor` claims.
+- Product releases are validated without extraction/execution, retained privately, and published only by `role=product-publisher`.
+- API tests cover anonymous/forbidden access, ownership isolation, ZIP size/malformed/checksum failures, duplicate versions, and controlled publication.
+- Production OIDC provider, malware/secret scanning, private object storage, purchases, entitlements, downloads, payments, and deployment orchestration are not complete.
 
 ## Safety
 

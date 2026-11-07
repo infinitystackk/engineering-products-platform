@@ -12,12 +12,106 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-engineering_products}"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-engineering_products}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
     restart: unless-stopped
 
+  migrate:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /workspace
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./:/workspace
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet tool restore
+        dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+        dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj
+    restart: "no"
+
+  api:
+    build:
+      context: services/api/EngineeringProducts.Api
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      Authentication__Authority: ${OIDC_AUTHORITY:-}
+      Authentication__Audience: ${OIDC_AUDIENCE:-}
+      ArtifactStorage__RootPath: /var/lib/engineering-products/artifacts
+      AllowedHosts: localhost;127.0.0.1;api;host.docker.internal
+    volumes:
+      - product_artifacts:/var/lib/engineering-products/artifacts
+    ports:
+      - "0.0.0.0:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  demo-seed:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /workspace
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./:/workspace
+      - ./artifacts/demo:/artifacts
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-demo products/cloud-engineering/sample-cloud-foundation services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json /artifacts/sample-cloud-foundation/1.0.0
+    restart: "no"
+
+  web:
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+      demo-seed:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      PLATFORM_API_URL: http://api:8080
+    ports:
+      - "0.0.0.0:3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:3000 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
+  product_artifacts:
