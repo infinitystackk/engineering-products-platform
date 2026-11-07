@@ -81,3 +81,4 @@ The product UI calls the same-origin `/api/kubernetes/*` BFF. The BFF forwards t
 
 No cluster is provisioned or modified by these tests. For an actual live demonstration, register a reachable cluster with the read-only RBAC identity and verify the connection status and inventory against that cluster.
 - Cluster connections can be tenant-level or associated with an active project belonging to the authenticated tenant; cross-tenant or archived project IDs are rejected.
+- Inventory snapshots are persisted with aggregate counts and capped at the latest 50 snapshots per cluster to bound storage growth.
