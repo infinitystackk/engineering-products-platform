@@ -78,3 +78,45 @@ test("primary platform navigation opens its functional views", async ({ page }) 
     await expect(page.getByRole("heading", { name: new RegExp(section) })).toBeVisible();
   }
 });
+
+
+test("user portal registration, profile, vendor request and session lifecycle work", async ({ page }) => {
+  const email = `portal-${Date.now()}@example.test`;
+  const password = "StrongPassword123!";
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.getByRole("button", { name: "Create account" }).first().click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Your name").fill("Portal Customer");
+  await page.getByLabel("Workspace name").fill("Portal Workspace");
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".account-form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Welcome, Portal Customer" })).toBeVisible({ timeout: 10000 });
+
+  await page.getByLabel("Display name").fill("Updated Portal Customer");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
+
+  await page.getByLabel("Business or publisher name").fill("Portal Engineering");
+  await page.getByLabel("Website (optional)").fill("https://example.test");
+  await page.getByLabel("Why do you want to publish here?").fill("We publish reviewed engineering automation packages.");
+  await page.getByRole("button", { name: "Request vendor onboarding" }).click();
+  await expect(page.locator(".vendor-state")).toHaveText("pending");
+  await expect(page.getByText("Request vendor onboarding", { exact: false })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".account-form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
+  await expect(page.locator(".vendor-state")).toHaveText("pending");
+});
+
+test("user account page exposes responsive theme controls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Toggle account theme" }).click();
+  await expect(page.locator(".account-page")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+});
