@@ -144,7 +144,7 @@ PR #11, which adds the Product Factory authenticated publishing path, was merged
 
 ### Latest verified hosted evidence inspected
 - PR #10 head `14dde9383957d51c4d47b412bc27abf197a6c1b1`: the PR description records successful frontend typecheck/build/10 Playwright tests (run [42291527916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527916)), API/PostgreSQL/74 API tests/worker/Compose smoke (run [42291521011](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291521011)), and checked-in Terraform validation (run [42291527922](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527922)). These runs validate the PR #10 source head, not the current `develop` merge state.
-- PR #11 source commit `8e1d2c2fddcf2919c2972005eb436b2330efcd7d`: frontend validation run [42358818036](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42358818036) passed. API/PostgreSQL and worker jobs passed in run [42358818039](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42358818039), but the integrated demo job failed at **Start demo stack**; the subsequent smoke step was skipped. The root cause has not been established in this audit and must be investigated before calling the integrated demo green on the merged develop head.
+- PR #11 source commit `8e1d2c2fddcf2919c2972005eb436b2330efcd7d`: frontend validation run [42358818036](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42358818036) passed. API/PostgreSQL and worker jobs passed in run [42358818039](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42358818039), but the integrated demo job failed at **Start demo stack**; the subsequent smoke step was skipped. The failed step was a host-port bind collision: Docker could not bind `127.0.0.1:8080` because the address was already in use. PR #13 addresses this by making host bindings configurable and assigning CI ports `18080` (API) and `13000` (web).
 - PR #11 was merged into `develop` at `6a185d20b944d3a291c6f9d478632be55857dc08` despite that Compose job failure. Re-run/fix the integrated stack workflow on the current develop head.
 - Hosted CI evidence is not equivalent to a local runtime/browser walkthrough. No local Docker/.NET/Node execution was performed in this audit.
 
@@ -193,5 +193,39 @@ After Prompt 02 is integrated, proceed to Prompt 03 multi-tenant RBAC and then P
 ## 10. Audit limitations
 
 - This is a remote source/metadata audit. It does not inspect local uncommitted changes, run local builds/tests, start Docker Compose, execute Terraform, or inspect live deployed infrastructure.
-- The failed PR #11 Compose startup root cause is not determined here.
+- PR #11's Compose startup failure was subsequently traced to the host-port 8080 collision described above.
 - Production cloud accounts, OIDC issuer/client, secret store, object storage, payment provider, cluster endpoints, hosting target and DNS/TLS configuration are not verified as available.
+
+
+## 11. Repository integration recovery — 2026-11-07
+
+This section records the follow-up recovery work. It does not change the audited `develop` baseline or mark open-PR work as integrated.
+
+### PR #13 — Compose host-port collision
+
+- PR: [#13](https://github.com/Ravi-kumar532/engineering-products-platform/pull/13), base `develop`, head branch `fix/compose-demo-host-port-collision`.
+- Current PR head: `8f3714384f6b099f37123011f984f45040b11382`; base: `6a185d20b944d3a291c6f9d478632be55857dc08`.
+- The PR contains three commits with the same message (the branch history is retained; no history rewrite was performed). Its three-file diff is limited to `.github/workflows/compose-validation.yml`, `docker-compose.demo.yml` and `docker-compose.yml`.
+- Root cause from PR #11 job logs: Compose failed to bind `127.0.0.1:8080` because the host address was already in use.
+- Fix: configurable API/web host bind and port variables; CI smoke checks use API `127.0.0.1:18080` and web `127.0.0.1:13000`. Internal service-to-service traffic remains on `api:8080`. Default local ports remain 8080/3000.
+- Hosted run [42360604540](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42360604540): all three jobs passed, including Compose config validation, PostgreSQL readiness, API/PostgreSQL migration and test job, worker build, integrated demo startup and storefront/catalogue/workspace smoke test.
+- Duplicate run [42360615735](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42360615735): demo smoke and worker jobs passed; API/PostgreSQL job was still in progress at the time of this ledger update. Therefore one complete PR #13 run is green, but the duplicate run is not yet terminal. PR #13 remains open and unmerged.
+
+### PR #10 — reconciliation analysis
+
+- PR: [#10](https://github.com/Ravi-kumar532/engineering-products-platform/pull/10), base `develop`, head `codex/multicloud-infra-factory`.
+- Head commit: `14dde9383957d51c4d47b412bc27abf197a6c1b1`; current `develop`: `6a185d20b944d3a291c6f9d478632be55857dc08`.
+- GitHub compare reports `diverged`, 17 commits ahead / 2 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. The two newer develop-side commits are the Product Factory publishing integration from PR #11 (source commit `8e1d2c2fddcf2919c2972005eb436b2330efcd7d`) and its merge into develop.
+- PR #10's original hosted checks on its own head passed: API/PostgreSQL [42291521011](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291521011) and [42291527985](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527985), frontend [42291527916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527916), and Terraform validation [42291527922](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527922). These are pre-reconciliation checks, not evidence for a merged tree.
+- PR #10 adds first-party Development-only identity/session endpoints, JWT session issuer, tenant/workspace entities/APIs, two EF migrations, account UI/BFF, persisted workspace UI, and offline Azure/AWS/GCP network package generation.
+- The current develop tree includes the Product Factory changes that are not present in the PR #10 merge base. Shared files requiring deliberate integration include `Program.cs`, `PlatformDbContext.cs`, `PlatformDbContextModelSnapshot.cs`, `EngineeringProducts.Api.csproj`, `ApiEndpointTests.cs`, `apps/web/app/page.tsx`, `apps/web/app/globals.css`, `apps/web/e2e/console.spec.ts`, `docker-compose.demo.yml`, `.github/workflows/compose-validation.yml`, `services/api/README.md`, and the status/continuation docs.
+- Critical integration concerns: preserve PR #11's product-release constraints and package-inspection/storage DI when adding PR #10's identity/session DI; merge EF model/snapshot state rather than replacing it; retain product publishing migration and verify ordering of PR #10's identity/workspace migrations (the identity migration currently shares a timestamp prefix with the Product Factory migration); combine API endpoint tests; and retain the latest PR #13 host-port smoke-test behavior when reconciling Compose/workflow changes.
+- PR #10's existing CI runs validate only the old feature head. No reconciled combined tree has been built or tested.
+- No local Git checkout is mounted in this session. A safe three-way merge/rebase with code-level conflict resolution and local .NET/Node/Docker verification cannot be performed here. No commits, refs, or PR #10 files were changed; no force-push, reset, clean or merge was attempted.
+
+### Recovery decision
+
+- PR #13: one full CI run passed; a duplicate run remained in progress at the time recorded. Keep PR open until all runs/checks for the current head are terminal and successful.
+- PR #10: reconciliation remains blocked. Preserve the existing branch and PR; do not merge it into develop or treat its feature work as integrated.
+- PR #11 and PR #12 remain preserved. No changes were made to `main`.
+- Prompt 00 is not complete. Prompt 01 and unrelated product development remain out of scope until PR #13 checks are fully resolved and PR #10 is safely reconciled and verified.
