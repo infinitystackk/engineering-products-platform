@@ -1,5 +1,7 @@
 "use client";
 
+import InfrastructureFactory from "@/components/infrastructure-factory";
+
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { chartSeries, environments, initialActivity, products, projects, type ProductId } from "@/lib/demo-data";
@@ -75,6 +77,7 @@ export default function EngineeringConsole() {
 
   const renderProduct=()=> {
     if(!current)return <div className="ep-content"><div className="ep-welcome"><div><div className="ep-eyebrow"><i/> WORKSPACE NOT FOUND</div><h1>Unknown module<span className="ep-green">.</span></h1><p>Choose one of the nine available product workspaces.</p></div><button className="ep-primary" onClick={()=>go("Products")}>Browse products</button></div></div>;
+    if(current.id==="iac")return <InfrastructureFactory/>;
     const demoRows:Record<ProductId,string[][]>={
       mlops:[["fraud-detection-v3","Production","98.2%","2h ago"],["demand-forecast-v2","Staging","94.8%","Yesterday"],["churn-classifier-v1","Archived","91.4%","Oct 29"]],
       aiops:[["INC-2048 · API latency spike","High","Investigating","2 min"],["INC-2046 · Queue saturation","Medium","Acknowledged","18 min"],["INC-2041 · Node pressure","Low","Resolved","1 hr"]],
