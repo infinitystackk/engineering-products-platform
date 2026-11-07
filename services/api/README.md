@@ -81,4 +81,4 @@ Apply the additive EF migrations explicitly before using these APIs. The migrati
 - 20261107160000_AddWorkflowJobsApprovalsNotifications
 - 20261107170000_AddTenantArtifactRegistry
 
-Do not describe the above feature-branch work as deployed or integrated until CI passes and its PR is merged.
+These APIs are integrated into develop. They are a verified local/CI POC, not a production deployment; the limitations above remain applicable.

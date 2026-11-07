@@ -138,7 +138,6 @@ Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa9
 - Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
 
 ### Next
-1. Complete hosted CI on the reconciled PR #16 head.
-2. Fix any compile, migration, test or integrated-demo failures.
-3. Merge PR #16 into develop only after required checks pass.
-4. Continue production identity lifecycle, distributed job execution, provider adapters, configurable policy enforcement, notifications delivery and production artifact storage.
+1. Complete the remaining production identity lifecycle and shared-service hardening.
+2. Implement marketplace commerce and the two separately deployable portals in dependency order.
+3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.

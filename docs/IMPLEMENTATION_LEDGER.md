@@ -31,12 +31,12 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 | 00 | Repository recovery and integration | Partial | PR #13 resolved; PR #10 closed unmerged. Preserve branch and remaining IaC generator work. |
 | 01 | Local integrated environment | Complete | PR #15 merged after all CI checks passed; Compose config, database startup and integrated demo workflow verified. |
 | 02 | Identity and access foundation | Implemented; CI passed; integrated | Development/Testing local password sessions, HttpOnly cookie, external bearer compatibility, rate limiting. Production OIDC onboarding, email verification, recovery, MFA, refresh/revocation remain. |
-| 03 | Tenant/project/environment foundation | Candidate implemented | Tenant-scoped project/environment APIs and cross-tenant negative tests. Current user model supports one tenant; multi-organization membership and full scoped RBAC remain. |
-| 04 | Integration Hub | Candidate implemented | Tenant-scoped provider configuration references secret IDs. Live provider adapters, OAuth and connection verification remain. |
-| 05 | Secrets and configuration | Candidate implemented | AES-256-GCM vault, metadata-only API and tenant isolation. External secret stores, rotation and key lifecycle remain. |
-| 06 | Workflow orchestration and job engine | Candidate implemented | Versioned workflow definitions, persisted jobs, bounded in-process queue, hosted worker, pending-job startup recovery. Current workflow action is notification creation; distributed durable queue and atomic leases remain. |
-| 07 | Approval, policy, audit, notification | Candidate implemented | Tenant-admin approval requests, no self-approval, audit events, in-app notifications and deterministic baseline policy. Configurable policy-as-code and email/webhook delivery remain. |
-| 08 | Artifact and package registry | Candidate implemented | Tenant-scoped private filesystem uploads, immutable tenant/name/version metadata, SHA-256 verification and authorized downloads. Production object storage, signed URLs, retention and scanning remain. |
+| 03 | Tenant/project/environment foundation | Implemented; CI passed; integrated | Tenant-scoped project/environment APIs and cross-tenant negative tests. Current user model supports one tenant; multi-organization membership and full scoped RBAC remain. |
+| 04 | Integration Hub | Implemented; CI passed; integrated | Tenant-scoped provider configuration references secret IDs. Live provider adapters, OAuth and connection verification remain. |
+| 05 | Secrets and configuration | Implemented; CI passed; integrated | AES-256-GCM vault, metadata-only API and tenant isolation. External secret stores, rotation and key lifecycle remain. |
+| 06 | Workflow orchestration and job engine | Implemented; CI passed; integrated | Versioned workflow definitions, persisted jobs, bounded in-process queue, hosted worker, pending-job startup recovery. Current workflow action is notification creation; distributed durable queue and atomic leases remain. |
+| 07 | Approval, policy, audit, notification | Implemented; CI passed; integrated | Tenant-admin approval requests, no self-approval, audit events, in-app notifications and deterministic baseline policy. Configurable policy-as-code and email/webhook delivery remain. |
+| 08 | Artifact and package registry | Implemented; CI passed; integrated | Tenant-scoped private filesystem uploads, immutable tenant/name/version metadata, SHA-256 verification and authorized downloads. Production object storage, signed URLs, retention and scanning remain. |
 
 ## Feature branch implementation details
 
