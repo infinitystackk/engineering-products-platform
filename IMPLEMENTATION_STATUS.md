@@ -5,7 +5,8 @@ Integration branch: `develop`
 Stable branch: `main`
 
 ## Current milestone
-Prompt 09 — User Portal Foundation is implemented on draft PR #18 (`feat/user-portal-foundation`) and hosted CI passed on exact head `384fd1411192cfb0beaefdb44539626af886c4ec`. It is not yet merged into `develop`. Current `develop` is `874d2e551d635a83cc7a9c84a5631e6055998b42`. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
+
+Multi-cloud Infrastructure Factory integration merged through [PR #20](https://github.com/Ravi-kumar532/engineering-products-platform/pull/20) into `develop` at `1742c4da3480a9ca4d95e9cea317e622ba9505f1`. The exact tested PR head was `13ece18917e812368b92cc61a13858f7dec36e48`. Prompts 09 User Portal ([PR #18](https://github.com/Ravi-kumar532/engineering-products-platform/pull/18)) and 10 Admin Portal ([PR #19](https://github.com/Ravi-kumar532/engineering-products-platform/pull/19)) are also merged. The governing specification remains `docs/PROJECT_SPECIFICATION.md`.
 
 ## Implemented foundations (repository evidence)
 - [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
@@ -151,4 +152,16 @@ Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa9
 - Profile updates and vendor onboarding are tenant/user-scoped and audit logged. Vendor onboarding creates a pending approval request only; it does not grant a vendor role.
 - `apps/web` is independently containerized with its own multi-stage Dockerfile and Compose service. The public storefront, account portal and tenant workspace console share this User Portal application.
 - Outstanding production identity requirements (OIDC provider/account provisioning, email verification/recovery, refresh/revocation, multi-organization membership and complete RBAC) remain explicitly tracked for Prompt 17. Admin Portal is Prompt 10.
-- The pull request remains draft and not merged. Do not describe Prompt 09 as integrated until reviewed and merged into `develop`.
+- PR #18 was merged into `develop`; Prompt 09 is integrated. Production OIDC and the remaining identity lifecycle requirements are still outstanding.
+
+
+## Infrastructure Factory integration — verified 2026-11-07
+
+- [x] Azure, AWS and GCP provider catalogue with supported regions and explicit module maturity.
+- [x] Offline, deterministic Terraform ZIP generation for network-baseline with provider-native module files, file preview and SHA-256 package evidence.
+- [x] Strict schema/provider/environment/region/project-slug/private-CIDR validation; unknown fields and credential fields rejected; production requires an approval flag.
+- [x] Same-origin BFF endpoints and responsive Infrastructure Factory UI.
+- [x] Generator tests cover provider-specific output, deterministic packages, remote backend examples, production approval and invalid input.
+- [x] PR #20 merged into develop at `1742c4da3480a9ca4d95e9cea317e622ba9505f1`.
+- [x] Hosted API/PostgreSQL/migration/Compose, Terraform Azure/AWS/GCP, frontend and Admin Portal checks passed on exact PR head `13ece18917e812368b92cc61a13858f7dec36e48` (runs 42369339999, 42369339916, 42369339955).
+- Remaining: Terraform CLI validation, protected plan/apply and approval orchestration, remote-state bootstrap, cost, inventory and drift. No real cloud execution is enabled.
