@@ -25,6 +25,8 @@ using EngineeringProducts.Api.Notifications.Api;
 using EngineeringProducts.Api.Approvals.Api;
 using EngineeringProducts.Api.Artifacts.Api;
 using EngineeringProducts.Api.Artifacts.Storage;
+using EngineeringProducts.Api.Kubernetes.Api;
+using EngineeringProducts.Api.Kubernetes.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -38,6 +40,9 @@ builder.Services.AddScoped<ProductPublishingService>();
 builder.Services.AddSingleton<SecretVault>();
 builder.Services.AddSingleton<IPlatformJobQueue, PlatformJobQueue>();
 builder.Services.AddScoped<PlatformJobProcessor>();
+builder.Services.AddHttpClient<IKubernetesApiClient, KubernetesApiClient>(client =>
+    client.Timeout = TimeSpan.FromSeconds(12))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<PlatformJobWorker>();
 
 var packageConfiguration = builder.Configuration.GetSection("ProductPackages");
@@ -210,6 +215,7 @@ app.MapWorkflowEndpoints();
 app.MapNotificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapArtifactEndpoints();
+app.MapKubernetesEndpoints();
 
 app.Run();
 
