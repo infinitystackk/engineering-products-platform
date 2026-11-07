@@ -320,6 +320,10 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.ToTable("inventory_snapshots", "platform_kubernetes");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.InventoryJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.NamespaceCount).IsRequired();
+            entity.Property(x => x.NodeCount).IsRequired();
+            entity.Property(x => x.PodCount).IsRequired();
+            entity.Property(x => x.DeploymentCount).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.ClusterId, x.CapturedAtUtc });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
                 .OnDelete(DeleteBehavior.Restrict);
