@@ -195,6 +195,7 @@ app.MapHealthChecks("/health/ready", new()
 }).WithName("Readiness");
 
 app.MapCatalogueEndpoints();
+app.MapVendorCatalogueEndpoints();
 app.MapProductFactoryEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
