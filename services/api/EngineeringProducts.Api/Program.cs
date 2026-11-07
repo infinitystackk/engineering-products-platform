@@ -132,7 +132,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ProductAuthorizationPolicies.Vendor, policy =>
         policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("vendor"))
     .AddPolicy(ProductAuthorizationPolicies.Publisher, policy =>
-        policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("product-publisher"))
+        policy.RequireAuthenticatedUser().RequireClaim("sub").RequireAssertion(context =>
+            context.User.IsInRole("product-publisher") || context.User.IsInRole("vendor")))
     .AddPolicy("TenantAdmin", policy =>
         policy.RequireAuthenticatedUser().RequireRole("tenant-admin"))
     .AddPolicy("PlatformAdmin", policy =>
