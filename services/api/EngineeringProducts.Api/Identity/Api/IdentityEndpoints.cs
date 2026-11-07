@@ -172,6 +172,13 @@ public static partial class IdentityEndpoints
             return Results.Json(new { error = "Email or password is incorrect." }, statusCode: StatusCodes.Status401Unauthorized);
         }
 
+        if (user.IsSuspended)
+        {
+            db.AuditEvents.Add(Audit("account.login-failed", user.TenantId, user.Id, user.Id.ToString(), DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.Json(new { error = "Email or password is incorrect." }, statusCode: StatusCodes.Status401Unauthorized);
+        }
+
         user.UpdatedAtUtc = DateTimeOffset.UtcNow;
         db.AuditEvents.Add(Audit("account.login-succeeded", user.TenantId, user.Id, user.Id.ToString(), user.UpdatedAtUtc));
         await db.SaveChangesAsync(cancellationToken);
