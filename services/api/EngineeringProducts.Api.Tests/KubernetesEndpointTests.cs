@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using EngineeringProducts.Api.Kubernetes.Api;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace EngineeringProducts.Api.Tests;
@@ -62,6 +63,37 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
         var otherResponse = await _client.SendAsync(listOther);
         otherResponse.EnsureSuccessStatusCode();
         Assert.Empty(await otherResponse.Content.ReadFromJsonAsync<List<KubernetesClusterResponse>>() ?? []);
+    }
+
+    [Fact]
+    public async Task Disabled_cluster_cannot_be_reactivated_by_credential_rotation()
+    {
+        var tenantId = Guid.NewGuid();
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant
+            {
+                Id = tenantId, Name = "Disabled Kubernetes Tenant", Slug = $"disabled-kube-{tenantId:N}",
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var create = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", tenantId);
+        create.Content = JsonContent.Create(new CreateKubernetesClusterRequest(
+            "disabled-cluster", "https://cluster.example.test:6443", "initial-token-value"));
+        var created = await _client.SendAsync(create);
+        created.EnsureSuccessStatusCode();
+        var clusterId = (await created.Content.ReadFromJsonAsync<KubernetesClusterResponse>())!.Id;
+
+        using var disable = Authenticated(HttpMethod.Post, $"/api/kubernetes/clusters/{clusterId}/disable", tenantId);
+        (await _client.SendAsync(disable)).EnsureSuccessStatusCode();
+
+        using var rotate = Authenticated(HttpMethod.Post, $"/api/kubernetes/clusters/{clusterId}/credentials", tenantId);
+        rotate.Content = JsonContent.Create(new RotateKubernetesCredentialRequest("replacement-token-value"));
+        var response = await _client.SendAsync(rotate);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
