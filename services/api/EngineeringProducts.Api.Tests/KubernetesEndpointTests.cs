@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using EngineeringProducts.Api.Kubernetes.Api;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Workspaces.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -23,6 +24,7 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
     public async Task Cluster_registration_encrypts_credentials_and_is_tenant_scoped()
     {
         var tenantA = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
@@ -31,13 +33,18 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
                 Id = tenantA, Name = "Kubernetes Test Tenant", Slug = $"kube-{tenantA:N}",
                 CreatedAtUtc = DateTimeOffset.UtcNow
             });
+            db.Projects.Add(new PlatformProject
+            {
+                Id = projectId, TenantId = tenantA, Name = "Kubernetes Project", Slug = $"kube-project-{tenantA:N}",
+                CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
             await db.SaveChangesAsync();
         }
 
         const string token = "do-not-return-this-service-account-token";
         using var create = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", tenantA);
         create.Content = JsonContent.Create(new CreateKubernetesClusterRequest(
-            "dev-cluster", "https://cluster.example.test:6443", token));
+            "dev-cluster", "https://cluster.example.test:6443", token, projectId));
 
         var response = await _client.SendAsync(create);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -58,6 +65,7 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
         var clusters = await ownResponse.Content.ReadFromJsonAsync<List<KubernetesClusterResponse>>();
         Assert.Single(clusters!);
         Assert.Equal("configured", clusters[0].Status);
+        Assert.Equal(projectId, clusters[0].ProjectId);
 
         using var listOther = Authenticated(HttpMethod.Get, "/api/kubernetes/clusters", Guid.NewGuid());
         var otherResponse = await _client.SendAsync(listOther);
