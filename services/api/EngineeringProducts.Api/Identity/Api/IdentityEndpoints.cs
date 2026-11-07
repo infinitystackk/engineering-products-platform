@@ -229,9 +229,12 @@ public static partial class IdentityEndpoints
         return new VendorOnboardingResponse(request.Id, details.BusinessName, details.Website, details.Reason, request.Status, request.CreatedAtUtc, request.DecidedAtUtc);
     }
 
-    private static bool TryAccountContext(ClaimsPrincipal principal, out Guid userId, out Guid tenantId) =>
-        Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out userId) &&
-        Guid.TryParse(principal.FindFirstValue(JwtSessionIssuer.TenantIdClaim), out tenantId);
+    private static bool TryAccountContext(ClaimsPrincipal principal, out Guid userId, out Guid tenantId)
+    {
+        var hasUser = Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out userId);
+        var hasTenant = Guid.TryParse(principal.FindFirstValue(JwtSessionIssuer.TenantIdClaim), out tenantId);
+        return hasUser && hasTenant;
+    }
     private static IResult GetCurrentUser(ClaimsPrincipal principal, PlatformDbContext db)
     {
         var userId = principal.FindFirstValue(JwtRegisteredClaimNames.Sub);
