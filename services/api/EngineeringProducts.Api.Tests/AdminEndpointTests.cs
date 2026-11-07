@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using EngineeringProducts.Api.Approvals.Domain;
+using EngineeringProducts.Api.Catalogue.Domain;
+using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Identity.Api;
@@ -207,6 +209,128 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         using var blockedLogin = await client.PostAsJsonAsync("/api/identity/login", new { email, password = "StrongPassword123!" });
         Assert.Equal(HttpStatusCode.Unauthorized, blockedLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Product_moderator_can_disable_and_safely_restore_an_approved_listing()
+    {
+        var tenantId = Guid.NewGuid();
+        var vendorId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var listingId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Catalogue Tenant", Slug = $"catalogue-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.Add(new PlatformUser
+            {
+                Id = vendorId, TenantId = tenantId, Email = $"catalogue-{vendorId:N}@example.test",
+                NormalizedEmail = $"CATALOGUE-{vendorId:N}@EXAMPLE.TEST", DisplayName = "Catalogue Vendor",
+                PasswordHash = "not-used", TenantRole = "tenant-admin", IsVendor = true,
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.VendorProfiles.Add(new VendorProfile
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, VendorSubjectId = vendorId.ToString(),
+                Slug = $"vendor-{vendorId:N}", BusinessName = "Catalogue Vendor",
+                Description = "Approved vendor.", IsPublic = true, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = $"catalogue-product-{productId:N}", Name = "Catalogue Product",
+                Description = "Test product.", OwnerSubjectId = vendorId.ToString(),
+                LifecycleStatus = "published", CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.ProductReleases.Add(new ProductRelease
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Version = "1.0.0", ManifestJson = "{}",
+                ArtifactSha256 = new string('a', 64), Status = "published",
+                ArtifactBytes = 10, PublishedBySubjectId = vendorId.ToString(),
+                CreatedAtUtc = now, PublishedAtUtc = now
+            });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = listingId, ProductId = productId, Category = "DevOps", Summary = "Test listing.",
+                ListingType = "third-party", SubmissionStatus = "approved", VendorSubjectId = vendorId.ToString(),
+                IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var disable = AdminRequest(HttpMethod.Post, $"/api/admin/listings/{productId}/visibility", "product-moderator");
+        disable.Content = JsonContent.Create(new { isPublished = false, reason = "Temporarily disabled for a security review." });
+        using var disabled = await _client.SendAsync(disable);
+        Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            Assert.False((await db.CatalogueListings.FindAsync(listingId))!.IsPublished);
+            Assert.Contains(db.AuditEvents, x => x.Action == "admin.listing-disabled" && x.TenantId == tenantId);
+        }
+
+        using var restore = AdminRequest(HttpMethod.Post, $"/api/admin/listings/{productId}/visibility", "product-moderator");
+        restore.Content = JsonContent.Create(new { isPublished = true, reason = "Security review complete; restore approved listing." });
+        using var restored = await _client.SendAsync(restore);
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            Assert.True((await db.CatalogueListings.FindAsync(listingId))!.IsPublished);
+            Assert.Contains(db.AuditEvents, x => x.Action == "admin.listing-restored" && x.TenantId == tenantId);
+        }
+    }
+
+    [Fact]
+    public async Task Catalogue_visibility_restore_rejects_suspended_vendor()
+    {
+        var tenantId = Guid.NewGuid();
+        var vendorId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Suspended Catalogue Tenant", Slug = $"suspended-catalogue-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.Add(new PlatformUser
+            {
+                Id = vendorId, TenantId = tenantId, Email = $"suspended-{vendorId:N}@example.test",
+                NormalizedEmail = $"SUSPENDED-{vendorId:N}@EXAMPLE.TEST", DisplayName = "Suspended Vendor",
+                PasswordHash = "not-used", TenantRole = "tenant-admin", IsVendor = true, IsVendorSuspended = true,
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.VendorProfiles.Add(new VendorProfile
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, VendorSubjectId = vendorId.ToString(),
+                Slug = $"suspended-{vendorId:N}", BusinessName = "Suspended Vendor",
+                Description = "Suspended vendor.", IsPublic = false, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = $"suspended-product-{productId:N}", Name = "Suspended Product",
+                Description = "Test product.", LifecycleStatus = "published", CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.ProductReleases.Add(new ProductRelease
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Version = "1.0.0", ManifestJson = "{}",
+                ArtifactSha256 = new string('b', 64), Status = "published", ArtifactBytes = 1,
+                CreatedAtUtc = now, PublishedAtUtc = now
+            });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Category = "DevOps", Summary = "Test listing.",
+                ListingType = "third-party", SubmissionStatus = "approved", VendorSubjectId = vendorId.ToString(),
+                IsPublished = false, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var restore = AdminRequest(HttpMethod.Post, $"/api/admin/listings/{productId}/visibility", "product-moderator");
+        restore.Content = JsonContent.Create(new { isPublished = true, reason = "Attempted restore." });
+        using var response = await _client.SendAsync(restore);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
