@@ -61,3 +61,4 @@ Open/update the PR, inspect all CI jobs and fix every failure. Do not merge whil
 - Approval/policy-controlled write operations only after a separate security review; no cluster mutation in this milestone.
 
 Do not start Helm/GitOps execution until the Kubernetes API contract, CI and a live read-only cluster demonstration are verified. Preserve `main` and `develop`; no production or paid cluster actions.
+- Cluster registrations now optionally associate with an active tenant-owned project; cross-tenant/archived project references are rejected. Snapshot retention is capped at 50 per cluster.
