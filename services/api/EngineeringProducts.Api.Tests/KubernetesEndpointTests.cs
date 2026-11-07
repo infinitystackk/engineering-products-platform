@@ -19,6 +19,9 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
         _factory = factory;
         _client = factory.CreateClient();
     }
+    private readonly HttpClient _client;
+
+    public KubernetesEndpointTests(TestingWebApplicationFactory factory) => _client = factory.CreateClient();
 
     [Fact]
     public async Task Cluster_registration_encrypts_credentials_and_is_tenant_scoped()
@@ -45,6 +48,10 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
         using var create = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", tenantA);
         create.Content = JsonContent.Create(new CreateKubernetesClusterRequest(
             "dev-cluster", "https://cluster.example.test:6443", token, projectId));
+        var token = "do-not-return-this-service-account-token";
+        using var create = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", tenantA);
+        create.Content = JsonContent.Create(new CreateKubernetesClusterRequest(
+            "dev-cluster", "https://cluster.example.test:6443", token));
 
         var response = await _client.SendAsync(create);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
