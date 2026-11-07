@@ -4,6 +4,7 @@ public sealed class PlatformKubernetesCluster
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
     public Guid CredentialSecretId { get; set; }
     public required string Name { get; set; }
     public required string Endpoint { get; set; }
