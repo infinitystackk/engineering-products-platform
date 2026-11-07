@@ -160,15 +160,15 @@ public static class AdminEndpoints
             return Results.Unauthorized();
         var decision = request.Decision?.Trim().ToLowerInvariant();
         var reason = request.Reason?.Trim();
-        if (decision is not ("approved" or "rejected" or "changes-requested" or "suspended") ||
+        if (decision is not ("approved" or "rejected" or "changes-requested" or "suspended" or "reactivated") ||
             string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose approved, rejected, changes-requested or suspended and provide a reason of at most 1000 characters."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose approved, rejected, changes-requested, suspended or reactivated and provide a reason of at most 1000 characters."] });
 
         var approval = await db.Approvals.SingleOrDefaultAsync(x => x.Id == requestId && x.Action == "vendor.onboarding", token);
         if (approval is null) return Results.NotFound();
-        if (decision == "suspended")
+        if (decision is "suspended" or "reactivated")
         {
-            if (approval.Status != "approved") return Results.Conflict(new { error = "Only an approved vendor can be suspended." });
+            if (approval.Status != "approved") return Results.Conflict(new { error = "Only an approved vendor can be suspended or reactivated." });
         }
         else if (approval.Status is not ("pending" or "changes-requested"))
         {
@@ -182,14 +182,23 @@ public static class AdminEndpoints
         var now = DateTimeOffset.UtcNow;
         if (decision == "approved")
         {
-            user.TenantRole = "vendor";
-            user.IsSuspended = false;
+            if (user.IsSuspended) return Results.Conflict(new { error = "A suspended account cannot receive vendor access." });
+            user.IsVendor = true;
+            user.IsVendorSuspended = false;
             user.UpdatedAtUtc = now;
             approval.Status = "approved";
         }
         else if (decision == "suspended")
         {
-            user.IsSuspended = true;
+            if (!user.IsVendor || user.IsVendorSuspended) return Results.Conflict(new { error = "Vendor access is not currently active." });
+            user.IsVendorSuspended = true;
+            user.UpdatedAtUtc = now;
+        }
+        else if (decision == "reactivated")
+        {
+            if (!user.IsVendor || !user.IsVendorSuspended) return Results.Conflict(new { error = "Vendor access is not currently suspended." });
+            if (user.IsSuspended) return Results.Conflict(new { error = "The account itself is suspended." });
+            user.IsVendorSuspended = false;
             user.UpdatedAtUtc = now;
         }
         else
@@ -202,12 +211,12 @@ public static class AdminEndpoints
         db.Notifications.Add(new PlatformNotification
         {
             Id = Guid.NewGuid(), TenantId = approval.TenantId, RecipientSubjectId = approval.RequestedBySubjectId,
-            Title = decision == "changes-requested" ? "Vendor application needs changes" : $"Vendor application {decision}",
+            Title = decision == "changes-requested" ? "Vendor application needs changes" : decision == "reactivated" ? "Vendor access reactivated" : $"Vendor application {decision}",
             Message = reason, CreatedAtUtc = now
         });
         db.AuditEvents.Add(Audit(approval.TenantId, actorId, $"admin.vendor-{decision}", approval.Id.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
-        return Results.Ok(new { approval.Id, approval.Status, approval.DecisionReason, approval.DecidedAtUtc, user.IsSuspended, user.TenantRole });
+        return Results.Ok(new { approval.Id, approval.Status, approval.DecisionReason, approval.DecidedAtUtc, user.IsVendor, user.IsVendorSuspended, user.IsSuspended, user.TenantRole });
     }
 
     private static async Task<IResult> ListAuditAsync(ClaimsPrincipal principal, PlatformDbContext db, int? limit, CancellationToken token)
