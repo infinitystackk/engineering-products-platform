@@ -62,7 +62,7 @@ The current feature branch adds the following API-backed foundations. They are n
 ### Workflows, jobs, approvals, policy and notifications
 
 - /api/workflows stores immutable versioned definitions. The initial v1.0 workflow contract supports a bounded list of notification.create steps.
-- POST /api/workflows/{id}/runs persists and queues a job. The API-hosted worker executes notification steps, persists job status/result, and recovers pending jobs on process startup.
+- POST /api/workflows/{id}/runs persists and queues a job. The API-hosted worker executes notification steps, persists job status/result, and recovers pending and stale-running jobs on process startup.
 - /api/jobs/{id} returns tenant-scoped execution state. The current queue is in-process and intended for the local single-instance POC; multi-replica execution requires a shared durable broker and atomic job leasing.
 - /api/approvals supports tenant-admin approval requests and decisions. The requester cannot approve their own request; decisions create in-app notifications and audit events.
 - POST /api/policies/evaluate exposes a deterministic baseline policy: unsupported actions are denied and production/destructive operations require approval. This is not yet a configurable policy-as-code engine and does not execute operations.
