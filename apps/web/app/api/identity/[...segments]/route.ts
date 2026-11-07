@@ -39,6 +39,7 @@ async function proxy(request: Request, context: RouteContext) {
     });
     const setCookie = upstream.headers.get("set-cookie");
     if (setCookie) responseHeaders.set("set-cookie", setCookie);
+    if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
     return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: "Identity API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
