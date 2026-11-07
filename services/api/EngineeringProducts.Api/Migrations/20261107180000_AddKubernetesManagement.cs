@@ -51,6 +51,10 @@ public sealed class AddKubernetesManagement : Migration
                 TenantId = table.Column<Guid>(type: "uuid", nullable: false),
                 ClusterId = table.Column<Guid>(type: "uuid", nullable: false),
                 InventoryJson = table.Column<string>(type: "jsonb", nullable: false),
+                NamespaceCount = table.Column<int>(type: "integer", nullable: false),
+                NodeCount = table.Column<int>(type: "integer", nullable: false),
+                PodCount = table.Column<int>(type: "integer", nullable: false),
+                DeploymentCount = table.Column<int>(type: "integer", nullable: false),
                 CapturedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
