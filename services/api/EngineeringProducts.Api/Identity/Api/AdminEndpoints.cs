@@ -16,7 +16,7 @@ public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended)
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
-public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, bool IsPublished, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
 
@@ -293,7 +293,7 @@ public static class AdminEndpoints
             x.listing.Category, x.listing.Summary, x.listing.SubmissionStatus,
             ReadJsonList(x.listing.TagsJson), ReadJsonList(x.listing.SupportedPlatformsJson),
             x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
-            latest.GetValueOrDefault(x.product.Id), x.listing.UpdatedAtUtc)).ToArray();
+            latest.GetValueOrDefault(x.product.Id), x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
         return Results.Ok(result);
     }
 
