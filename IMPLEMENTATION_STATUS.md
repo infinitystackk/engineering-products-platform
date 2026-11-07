@@ -153,3 +153,4 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 - Status: implementation submitted for CI verification; no hosted CI result or live-cluster demonstration is claimed yet. Provider-specific AKS/EKS/GKE setup, kubeconfig/client certificates, private CA support and all write operations remain outstanding.
 - Added optional project association for cluster connections, with server-side active-project ownership validation and a project selector in the workspace. Tenant-level connections remain supported.
 - Cluster connections support optional active-project association, server-side project tenant validation and a 50-snapshot-per-cluster retention cap.
+- Added local Kind demo configuration/bootstrap and CA trust instructions. This is a reproducible recipe only; no live cluster was created or connected during this session.
