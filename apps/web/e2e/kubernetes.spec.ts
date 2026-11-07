@@ -10,11 +10,16 @@ test("Kubernetes workspace registers, rotates and inspects a cluster through the
     lastConnectedAtUtc: null
   };
   let registered = false;
+  const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  await page.route("**/api/workspaces/projects", route => route.fulfill({
+    json: [{ id: projectId, name: "Platform Project", slug: "platform-project" }]
+  }));
 
   await page.route("**/api/kubernetes/clusters", async route => {
     if (route.request().method() === "POST") {
       const body = await route.request().postDataJSON();
       expect(body.bearerToken).toBe("initial-test-token");
+      expect(body.projectId).toBe(projectId);
       registered = true;
       return route.fulfill({ status: 201, json: cluster });
     }
@@ -41,6 +46,7 @@ test("Kubernetes workspace registers, rotates and inspects a cluster through the
   await page.goto("/console/products/kubernetes");
   await expect(page.getByText("READ-ONLY OPERATIONS")).toBeVisible();
   await page.getByLabel("Cluster name").fill("test-cluster");
+  await page.getByLabel("Project (optional)").selectOption(projectId);
   await page.getByLabel("Kubernetes API endpoint").fill("https://cluster.example.test:6443");
   await page.getByLabel("Service-account bearer token").fill("initial-test-token");
   await page.getByRole("button", { name: /Register cluster/ }).click();
