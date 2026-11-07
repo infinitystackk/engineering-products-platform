@@ -85,6 +85,8 @@ jobs:
       API_HOST_PORT: 18080
       WEB_HOST_BIND: 127.0.0.1
       WEB_HOST_PORT: 13000
+      ADMIN_HOST_BIND: 127.0.0.1
+      ADMIN_HOST_PORT: 13001
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -123,6 +125,20 @@ jobs:
             diagnose "API readiness did not become healthy within 60 seconds"
           fi
           cat /tmp/api-ready.json
+
+          echo "Checkpoint 1b/6: wait for the Admin Portal frontend"
+          admin_ready=false
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:13001/ > /tmp/admin.html; then
+              admin_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$admin_ready" != true ]; then
+            diagnose "Admin Portal did not become healthy within 60 seconds"
+          fi
+          grep -q "Engineering Platform" /tmp/admin.html
 
           echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
