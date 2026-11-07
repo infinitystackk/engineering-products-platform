@@ -20,6 +20,22 @@ public sealed class AddAdminPortalFoundation : Migration
             nullable: false,
             defaultValue: false);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "IsVendor",
+            schema: "platform_identity",
+            table: "users",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
+        migrationBuilder.AddColumn<bool>(
+            name: "IsVendorSuspended",
+            schema: "platform_identity",
+            table: "users",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.DropCheckConstraint(
             name: "CK_approval_requests_Status",
             schema: "platform_approvals",
@@ -45,6 +61,8 @@ public sealed class AddAdminPortalFoundation : Migration
             table: "approval_requests",
             sql: "\"Status\" IN ('pending', 'approved', 'rejected')");
 
+        migrationBuilder.DropColumn(name: "IsVendorSuspended", schema: "platform_identity", table: "users");
+        migrationBuilder.DropColumn(name: "IsVendor", schema: "platform_identity", table: "users");
         migrationBuilder.DropColumn(name: "IsSuspended", schema: "platform_identity", table: "users");
     }
 }
