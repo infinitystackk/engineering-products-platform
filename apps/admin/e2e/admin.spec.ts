@@ -61,3 +61,29 @@ test("platform administrator can inspect read-only operational inventory", async
   await expect(page.getByText("Build repository")).toBeVisible();
   await expect(page.getByText("Backup verification is not integrated", { exact: false })).toBeVisible();
 });
+
+
+test("product moderator can disable and restore an approved catalogue listing", async ({ page }) => {
+  let authenticated = false;
+  let published = true;
+  await page.route("**/api/identity/login", route => { authenticated = true; return route.fulfill({ status: 200, json: { user: { userId: "22222222-2222-4222-8222-222222222222" } } }); });
+  await page.route("**/api/identity/me", route => authenticated
+    ? route.fulfill({ status: 200, json: { userId: "22222222-2222-4222-8222-222222222222", email: "moderator@example.test", displayName: "Product Moderator", tenantRole: "tenant-admin" } })
+    : route.fulfill({ status: 401, json: { title: "Unauthorized" } }));
+  await page.route("**/api/admin/me", route => route.fulfill({ status: 200, json: { subjectId: "22222222-2222-4222-8222-222222222222", roles: ["product-moderator"] } }));
+  await page.route("**/api/admin/dashboard", route => route.fulfill({ status: 200, json: { users: 1, tenants: 1, pendingVendorApplications: 0, pendingProductListings: 0, publishedProducts: 1, suspendedUsers: 0, generatedAtUtc: new Date().toISOString() } }));
+  await page.route("**/api/admin/listings**", route => route.fulfill({ status: 200, json: [{ productId: "product-1", listingId: "listing-1", slug: "sample", name: "Sample Product", vendorName: "Sample Vendor", vendorSlug: "sample-vendor", category: "DevOps", summary: "Sample summary", status: "approved", tags: [], supportedPlatforms: ["Kubernetes"], pricingModel: "free", priceAmount: null, currency: "USD", licenseName: "Apache-2.0", latestVersion: "1.0.0", isPublished: published, updatedAtUtc: new Date().toISOString() }] }));
+  await page.route("**/api/admin/listings/product-1/visibility", async route => { published = (await route.request().postDataJSON()).isPublished; return route.fulfill({ status: 200, json: { productId: "product-1", isPublished: published, changed: true } }); });
+
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("moderator@example.test");
+  await page.getByLabel("Password").fill("not-a-real-password");
+  await page.getByRole("button", { name: "Sign in to Admin Portal" }).click();
+  await page.getByRole("button", { name: "Product review" }).click();
+  await page.getByLabel("Product listing status").selectOption("approved");
+  await expect(page.getByText("Sample Product")).toBeVisible();
+  await page.getByRole("button", { name: "Disable listing" }).click();
+  await expect(page.getByText("hidden", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Restore visibility" }).click();
+  await expect(page.getByText("public", { exact: true })).toBeVisible();
+});
