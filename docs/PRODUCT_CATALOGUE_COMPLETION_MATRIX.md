@@ -53,3 +53,10 @@ Authority: `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md` and `docs/PROJECT_SPECIFICAT
 No product may reach **Production readiness assessed** until its required capabilities have evidence for backend, frontend, data, integrations, security, automated tests, reproducible demo, deployment, documentation and marketplace publishing, plus at least one successful end-to-end workflow. Record actual commands/CI run IDs, environment, commit SHA and known limitations.
 
 | 2026-11-07 | PR #23 `feat/kubernetes-cluster-management`; API/UI implementation, migration, tests and product docs | Kubernetes Management moved from Not started to In progress. Project association, token rotation, snapshot retention and Kind bootstrap were added. Product code is not marked tested/integrated/demo verified because GitHub Actions jobs ended without steps/runner evidence and no live cluster was connected. |
+
+
+## CI verification update — 2026-11-08
+
+The Kubernetes implementation remains **In progress**, not tested/integrated/demo verified. PR #24 head `d6fd7177e90b18aee626c8326dc52286005461ce` adds the first functional read-only cluster registration, encrypted credential rotation, connection test, inventory, persistence, tenant/project scoping and API/UI tests, but hosted CI cannot currently execute recorded steps and the Kind/live-cluster demonstration has not been run. The two Kubernetes test paths also exist on PR #26's `main` source; PR #24 contains expanded versions, so preserve both sets of meaningful assertions during reconciliation.
+
+CI incident evidence: diagnostic PR #27 run [42411922653](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922653), retry job `128521850678`, zero recorded steps and HTTP 404 `BlobNotFound` logs. Do not promote any product status based on this failed infrastructure check.
