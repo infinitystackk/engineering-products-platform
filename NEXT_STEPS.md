@@ -59,3 +59,12 @@ The shared-platform implementation candidate includes the initial Prompts 02–0
 - `apps/web` has its own Dockerfile and Compose `web` service; it is the User Portal deployment boundary. Admin Portal remains a separate Prompt 10 application.
 - PR #18 is still draft and not merged. Do not start Prompt 10 until PR #18 is reviewed and integrated.
 - Production OIDC, email verification/recovery, session revocation/refresh and full multi-organization RBAC remain Prompt 17 work.
+
+
+## GitHub Actions initialization re-audit — 2026-11-08
+
+The live audit confirms main `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd` and develop `28c74fa1c5b9c927b08e07d13acda7521d7bc309`; main contains two commits not yet in develop, limited by the compare result to the two Kubernetes test files. The affected PRs #22, #24, #25 and #26 remain open drafts.
+
+Diagnostic PR #27 adds a minimal runner smoke workflow with `contents: read`, `ubuntu-latest`, checkout and shell assertions. Run 42411922653 and its retry both failed before recording any steps; job logs return HTTP 404 `BlobNotFound`. Run 42411922662 on the same PR also has no steps/logs. The failure therefore reproduces outside application-specific workflows. It is not yet possible to prove whether the runner was unassigned, initialization failed, or logs were not retained.
+
+Earlier API run 42365565269 and frontend run 42365565259 expose normal steps and readable logs. No workflow change is justified by current evidence. The GitHub connector does not expose account billing, repository/organization Actions settings, runner groups, environment protection or hosted-runner service telemetry. Keep all feature PRs unmerged; request administrator investigation and GitHub Support telemetry if necessary.

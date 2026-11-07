@@ -144,6 +144,22 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 2. Implement marketplace commerce and the two separately deployable portals in dependency order.
 3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.
 
+## Mandatory 14-product catalogue acceptance — 2026-11-07
+
+- Added `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md` as the detailed mandatory acceptance specification for all 14 engineering product areas.
+- Added `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md` as the conservative baseline audit. Current product workspace routes and sample data are not counted as functional products.
+- The matrix records backend, frontend, data/migrations, integrations, security, tests, demo, deployment, documentation, marketplace publishing and blockers separately for each product.
+- The matrix is an initial remote-source audit from the current repository status/ledger/handover evidence; it does not claim local execution or runtime verification.
+- Next product increment: Kubernetes Management vertical slice, reusing existing tenant, secrets, audit, workflow and approval services. See `NEXT_TASK.md`.
+
+
+## GitHub Actions initialization — current verification blocker (2026-11-08)
+
+- Current refs: `main` `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd`; `develop` `28c74fa1c5b9c927b08e07d13acda7521d7bc309` (two commits behind main).
+- A separate least-privilege runner smoke workflow was submitted in draft PR #27, head `195454ff057ad5433fbcfe7a7d7239b1dd9fa3bb`. Run [42411922653](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922653), including its retry, created jobs but recorded no steps; log downloads returned HTTP 404 `BlobNotFound`. The API validation run [42411922662](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922662) triggered by the same PR showed the same symptom.
+- Older hosted API/frontend runs #42365565269 and #42365565259 had normal step records and retrievable logs. Current evidence does not prove whether the failure is runner assignment, runner initialization or GitHub log/provisioning service behavior.
+- Repository workflow syntax and least-privilege permissions were inspected; no repository-side defect was established. Billing, organization/repository Actions settings, runner groups/capacity, environment protection and service telemetry are inaccessible through the available integration.
+- No CI fix is claimed. All PRs #22, #24, #25, #26 and diagnostic PR #27 remain unmerged; do not merge until required checks execute and pass.
 ## Kubernetes Management — first functional vertical slice (2026-11-07)
 
 - Added tenant-scoped cluster registration/list/disable, service-account credential encryption and rotation, connection test, live read-only inventory and snapshot metadata APIs.

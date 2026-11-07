@@ -356,6 +356,30 @@ Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: Postgre
 - Hosted verification on the exact PR head: API/PostgreSQL/migrations/tests and integrated Compose smoke [run 42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999); Azure/AWS/GCP Terraform module validation [run 42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916); frontend typecheck/build/Playwright and Admin Portal checks [run 42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955). All passed.
 - Scope remains configuration-only. Terraform CLI validation, plan/apply orchestration, executable approval gates, remote-state bootstrap, cost estimation, deployment inventory and drift detection are not implemented. Only network-baseline is implemented; other catalogue entries are planned. No cloud API calls, resource provisioning or production deployment occurred.
 
+## Mandatory 14-product catalogue audit — 2026-11-07
+
+- Added `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md` as the detailed mandatory acceptance specification and `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md` as the evidence-based product-by-product baseline.
+- Audited the existing implementation/status/continuation records and searched the repository for product-specific API implementations. The integrated code has real slices for Product Factory, shared platform foundations, DevOps plan validation and multi-cloud IaC package generation; the remaining engineering workspaces are largely demo/sample surfaces without domain APIs.
+- The matrix deliberately separates a frontend route from functional backend/domain behavior and records each acceptance dimension independently. It does not claim all products are implemented or production-ready.
+- Current high-value product dependency: Kubernetes Management, which is a prerequisite for meaningful Helm, GitOps and cluster-based DevOps workflows. The next increment is defined in `NEXT_TASK.md`.
+- Audit limitation: this session used GitHub remote source/metadata. No local checkout, local uncommitted state, local Docker/.NET runtime, or live provider/cluster credentials were available for inspection or execution.
+
+
+## GitHub Actions initialization investigation — 2026-11-08
+
+Repository refs re-audited remotely: `main` = `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd`; `develop` = `28c74fa1c5b9c927b08e07d13acda7521d7bc309`. `develop` is two commits behind `main`; the two main-only commits add `KubernetesApiClientTests.cs` and `KubernetesEndpointTests.cs`.
+
+Open draft PR heads: #22 `6b8919ddac367d1e3dc930ef37dcdb0055883811`; #24 `d6fd7177e90b18aee626c8326dc52286005461ce`; #25 `7420f298b7a027068d1b99242aa5122a1f1df387`; #26 targets `develop` from `main` at `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd`.
+
+The latest discoverable affected runs remain failures: #22 API run [42393944002](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42393944002); #24 API [42394042122](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42394042122) and frontend [42394042108](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42394042108); #25 API [42395176745](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42395176745) and frontend [42395176687](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42395176687); #26 API [42410844848](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42410844848).
+
+An isolated diagnostic workflow was added on branch `diagnostics/actions-runner-smoke-20261108` in draft PR [#27](https://github.com/Ravi-kumar532/engineering-products-platform/pull/27), commit `195454ff057ad5433fbcfe7a7d7239b1dd9fa3bb`. Run [42411922653](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922653) created job `128521705061`; a retry created job `128521850678`. Both attempts concluded failure with zero recorded steps. Job-log retrieval returned HTTP 404 `BlobNotFound`. The same PR event also triggered API run [42411922662](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922662), whose jobs likewise have zero recorded steps and `BlobNotFound` logs.
+
+This is evidence of job creation followed by failure before any recorded step, but does not distinguish runner assignment failure, runner initialization failure, or GitHub log retention/provisioning failure. Repository workflow files inspected use standard `ubuntu-latest` / `ubuntu-24.04` runners, least-privilege `contents: read`, pinned checkout action references and local reusable workflow references. No repository workflow defect is established. Repository/organization Actions settings, billing/quota, environment protection, runner groups/capacity and GitHub service-side telemetry are not exposed by the available GitHub integration; these were not verified.
+
+Control evidence: older API run [42365565269](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365565269) and frontend run [42365565259](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365565259) have recorded setup/checkout/test steps and retrievable logs. This confirms hosted execution and log retrieval worked for those earlier runs, not that current runner service/account state is healthy.
+
+No production workflow, branch protection, security scan, application code, existing PR branch or shared branch was modified. No PR was merged. Reviews queried for PRs #22–#27 returned no submitted reviews. CI recovery remains blocked pending administrator-side Actions/runner/billing investigation or GitHub Support telemetry.
 ## Kubernetes Management — first functional vertical slice — 2026-11-07
 
 - Added tenant-owned Kubernetes cluster connections and inventory snapshots with additive migration `20261107180000_AddKubernetesManagement`; updated `PlatformDbContext` and model snapshot.
