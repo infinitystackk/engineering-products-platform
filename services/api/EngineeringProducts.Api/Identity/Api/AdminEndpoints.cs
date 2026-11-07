@@ -121,6 +121,15 @@ public static class AdminEndpoints
         user.TenantRole = role;
         user.IsSuspended = request.IsSuspended;
         user.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        var vendorProfile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == user.Id.ToString(), token);
+        if (vendorProfile is not null)
+        {
+            vendorProfile.IsPublic = !user.IsSuspended && user.IsVendor && !user.IsVendorSuspended;
+            vendorProfile.UpdatedAtUtc = user.UpdatedAtUtc;
+            var vendorListings = await db.CatalogueListings.Where(x => x.VendorSubjectId == user.Id.ToString() && x.ListingType == "third-party" && x.SubmissionStatus == "approved").ToListAsync(token);
+            foreach (var listing in vendorListings)
+                listing.IsPublished = vendorProfile.IsPublic;
+        }
         db.AuditEvents.Add(Audit(user.TenantId, actorId, "admin.user-updated", user.Id.ToString(), user.IsSuspended ? "suspended" : "succeeded", user.UpdatedAtUtc));
         await db.SaveChangesAsync(token);
         return await GetUserAsync(userId, principal, db, token);
@@ -218,6 +227,10 @@ public static class AdminEndpoints
             if (!user.IsVendor || user.IsVendorSuspended) return Results.Conflict(new { error = "Vendor access is not currently active." });
             user.IsVendorSuspended = true;
             user.UpdatedAtUtc = now;
+            var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == user.Id.ToString(), token);
+            if (profile is not null) { profile.IsPublic = false; profile.UpdatedAtUtc = now; }
+            var listings = await db.CatalogueListings.Where(x => x.VendorSubjectId == user.Id.ToString() && x.ListingType == "third-party").ToListAsync(token);
+            foreach (var listing in listings) listing.IsPublished = false;
         }
         else if (decision == "reactivated")
         {
@@ -225,6 +238,11 @@ public static class AdminEndpoints
             if (user.IsSuspended) return Results.Conflict(new { error = "The account itself is suspended." });
             user.IsVendorSuspended = false;
             user.UpdatedAtUtc = now;
+            var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == user.Id.ToString(), token);
+            if (profile is not null) { profile.IsPublic = true; profile.UpdatedAtUtc = now; }
+            var listings = await db.CatalogueListings.Where(x => x.VendorSubjectId == user.Id.ToString() && x.ListingType == "third-party" && x.SubmissionStatus == "approved").ToListAsync(token);
+            foreach (var listing in listings)
+                listing.IsPublished = profile is not null && await db.ProductReleases.AnyAsync(x => x.ProductId == listing.ProductId && x.Status == "published" && x.PublishedAtUtc != null, token);
         }
         else
         {
