@@ -15,7 +15,7 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 | Item | State | Notes |
 |---|---|---|
-| develop | Integration branch | Current head `1742c4da3480a9ca4d95e9cea317e622ba9505f1`; do not merge to main automatically |
+| develop | Integration branch | IaC integration merge commit `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation); do not merge to main automatically |
 | main | Stable branch | No changes authorized |
 | PR #10 | Closed without merge | Original branch preserved; identity/workspace work was superseded by merged foundations. Its unique IaC factory slice was reconciled selectively and integrated through PR #20. |
 | PR #11 | Merged | Product Factory publishing foundation |
