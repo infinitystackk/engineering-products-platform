@@ -39,3 +39,11 @@ Open http://localhost:3000. Stop with `make demo-down`; this preserves the Postg
 - Profile and vendor-onboarding APIs derive user and tenant IDs from authenticated claims. The client cannot assign roles.
 - Vendor onboarding is persisted as a shared approval request with status `pending`; it does not grant vendor access. Admin review is part of Prompt 10.
 - This is a local/demo-ready portal foundation, not a claim of production identity readiness. Production OIDC, verification/recovery, session revocation and broader membership/RBAC are tracked under Prompt 17.
+
+## Verification
+
+Prompt 09 PR #18 CI on its implementation head passed:
+- Frontend: TypeScript typecheck, production build and 8 Playwright tests — [run 42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804).
+- API and integration: clean PostgreSQL migrations, 75 API tests, API container smoke, integrated Compose smoke and worker validation — [run 42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817).
+
+These runs verify the implementation commit before the final documentation-only ledger updates; rerun CI on the final PR head before merge.
