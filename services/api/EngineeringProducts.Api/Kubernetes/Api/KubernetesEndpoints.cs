@@ -105,6 +105,7 @@ public static class KubernetesEndpoints
         var cluster = await db.KubernetesClusters.SingleOrDefaultAsync(
             x => x.Id == clusterId && x.TenantId == tenantId, token);
         if (cluster is null) return Results.NotFound();
+        if (cluster.Status == "disabled") return Results.Conflict(new { error = "The cluster connection is disabled." });
         var secret = await db.Secrets.SingleOrDefaultAsync(
             x => x.Id == cluster.CredentialSecretId && x.TenantId == tenantId, token);
         if (secret is null) return Results.Problem(statusCode: 503, title: "The cluster credential is unavailable.");
@@ -135,6 +136,7 @@ public static class KubernetesEndpoints
         var secret = await db.Secrets.SingleOrDefaultAsync(
             x => x.Id == cluster.CredentialSecretId && x.TenantId == tenantId, token);
         if (secret is null) return Results.Problem(statusCode: 503, title: "The cluster credential is unavailable.");
+        if (!vault.IsConfigured) return Results.Problem(statusCode: 503, title: "Secret encryption is not configured.");
         try
         {
             var bearer = vault.Unprotect(tenantId, secret.Id,
@@ -205,6 +207,7 @@ public static class KubernetesEndpoints
         var secret = await db.Secrets.SingleOrDefaultAsync(
             x => x.Id == cluster.CredentialSecretId && x.TenantId == tenantId, token);
         if (secret is null) return Results.Problem(statusCode: 503, title: "The cluster credential is unavailable.");
+        if (!vault.IsConfigured) return Results.Problem(statusCode: 503, title: "Secret encryption is not configured.");
         if (!client.IsEndpointAllowed(new Uri(cluster.Endpoint)))
             return Results.Problem(statusCode: 503, title: "The cluster endpoint is not allowlisted.");
 
