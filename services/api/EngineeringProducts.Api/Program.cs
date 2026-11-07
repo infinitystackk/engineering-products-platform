@@ -104,6 +104,10 @@ builder.Services.AddAuthentication(options =>
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = SuspendedAccountTokenGuard.ValidateAsync
+        };
     });
 if (localSessions is not null)
 {
@@ -119,7 +123,8 @@ if (localSessions is not null)
                     if (context.Request.Cookies.TryGetValue(JwtSessionIssuer.CookieName, out var token))
                         context.Token = token;
                     return Task.CompletedTask;
-                }
+                },
+                OnTokenValidated = SuspendedAccountTokenGuard.ValidateAsync
             };
         });
 }
@@ -129,7 +134,10 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ProductAuthorizationPolicies.Publisher, policy =>
         policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("product-publisher"))
     .AddPolicy("TenantAdmin", policy =>
-        policy.RequireAuthenticatedUser().RequireRole("tenant-admin"));
+        policy.RequireAuthenticatedUser().RequireRole("tenant-admin"))
+    .AddPolicy("PlatformAdmin", policy =>
+        policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            AdminEndpoints.HasAnyRole(context.User, "support-admin", "product-moderator", "finance-admin", "platform-admin", "super-admin")));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -191,6 +199,7 @@ app.MapProductFactoryEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
 app.MapIdentityEndpoints(builder.Environment);
+app.MapAdminEndpoints();
 app.MapAuditEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapSecretEndpoints();

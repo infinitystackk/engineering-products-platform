@@ -100,6 +100,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
             entity.Property(x => x.PasswordHash).HasMaxLength(512).IsRequired();
             entity.Property(x => x.TenantRole).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.IsSuspended).HasDefaultValue(false).IsRequired();
+            entity.Property(x => x.IsVendor).HasDefaultValue(false).IsRequired();
+            entity.Property(x => x.IsVendorSuspended).HasDefaultValue(false).IsRequired();
             entity.HasIndex(x => x.NormalizedEmail).IsUnique();
             entity.HasIndex(x => x.TenantId);
             entity.HasOne(x => x.Tenant).WithMany(x => x.Users)
@@ -210,7 +213,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         modelBuilder.Entity<PlatformApprovalRequest>(entity =>
         {
             entity.ToTable("approval_requests", "platform_approvals", table =>
-                table.HasCheckConstraint("CK_approval_requests_Status", "\"Status\" IN ('pending', 'approved', 'rejected')"));
+                table.HasCheckConstraint("CK_approval_requests_Status", "\"Status\" IN ('pending', 'approved', 'rejected', 'changes-requested')"));
             entity.HasKey(x => x.Id);
             entity.Property(x => x.RequestedBySubjectId).HasMaxLength(200).IsRequired();
             entity.Property(x => x.RequiredRole).HasMaxLength(80).IsRequired();

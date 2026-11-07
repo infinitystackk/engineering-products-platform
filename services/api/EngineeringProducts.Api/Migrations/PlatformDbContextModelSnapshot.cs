@@ -109,6 +109,9 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.DisplayName).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
             entity.Property(x => x.PasswordHash).IsRequired().HasMaxLength(512).HasColumnType("character varying(512)");
             entity.Property(x => x.TenantRole).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property(x => x.IsSuspended).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
+            entity.Property(x => x.IsVendor).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
+            entity.Property(x => x.IsVendorSuspended).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
             entity.HasKey(x => x.Id);
@@ -246,7 +249,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity<PlatformApprovalRequest>(entity =>
         {
             entity.ToTable("approval_requests", "platform_approvals", table =>
-                table.HasCheckConstraint("CK_approval_requests_Status", "\"Status\" IN ('pending', 'approved', 'rejected')"));
+                table.HasCheckConstraint("CK_approval_requests_Status", "\"Status\" IN ('pending', 'approved', 'rejected', 'changes-requested')"));
             entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
             entity.Property(x => x.TenantId).HasColumnType("uuid");
             entity.Property(x => x.RequestedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");

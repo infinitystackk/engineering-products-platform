@@ -76,5 +76,20 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+
+  admin:
+    profiles: ["demo"]
+    build:
+      context: apps/admin
+      dockerfile: Dockerfile
+    environment:
+      PLATFORM_API_URL: http://api:8080
+    ports:
+      - "${ADMIN_HOST_BIND:-127.0.0.1}:${ADMIN_HOST_PORT:-3001}:3000"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   product_artifacts:
