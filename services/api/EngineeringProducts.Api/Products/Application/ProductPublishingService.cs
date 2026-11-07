@@ -159,9 +159,12 @@ public sealed class ProductPublishingService(
         Guid productId,
         string version,
         string publisherSubjectId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? vendorOwnerSubjectId = null)
     {
-        var product = await dbContext.Products.SingleOrDefaultAsync(item => item.Id == productId, cancellationToken);
+        var product = await dbContext.Products.SingleOrDefaultAsync(
+            item => item.Id == productId && (vendorOwnerSubjectId == null || item.OwnerSubjectId == vendorOwnerSubjectId),
+            cancellationToken);
         if (product is null)
             return new(null, [], NotFound: true);
 
