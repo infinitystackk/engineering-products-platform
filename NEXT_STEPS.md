@@ -44,7 +44,7 @@ Local frontend typecheck/build and npm audit passed (0 advisories after the Post
 
 ## Integration update — 2026-11-07
 
-PR #15 passed its required GitHub Actions checks and was squash-merged into develop (merge commit 51aa914f20f64a1c42ff320a8d500ee698db88e2). PR #16 is being reconciled with that updated develop baseline before its final CI run.
+PR #15 local development environment hardening and PR #16 shared-platform foundation are both merged into develop. PR #16 CI run 42363351241 passed: PostgreSQL migrations applied, 73 API tests passed, worker build passed, API image startup/smoke passed, and integrated Compose demo/storefront/catalogue/workspace smoke passed.
 
 The shared-platform implementation candidate includes the initial Prompts 02–08 slices. Its documented limitations remain: no production OIDC account provisioning, no distributed durable job broker, no live provider adapters, no configurable policy-as-code, no external email/webhook delivery, and no production object storage. Do not mark the phase complete until the exact reconciled PR head passes API, PostgreSQL migration, worker and integrated demo checks.
 

@@ -45,8 +45,7 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 ## Feature branch implementation details
 
-Branch: feat/shared-platform-foundation-review  
-Base commit after PR #15 reconciliation: 51aa914f20f64a1c42ff320a8d500ee698db88e2
+Integrated by PR #16 squash commit: 874d2e551d635a83cc7a9c84a5631e6055998b42
 
 Additive migrations introduced on this branch:
 - 20261107100000_AddPlatformIdentity
@@ -64,7 +63,7 @@ Tests added:
 - Baseline production policy decision.
 - Artifact checksum and cross-tenant download denial.
 
-Verification is pending. Do not mark these milestones Complete until hosted CI verifies compilation, migration application, API tests, worker execution and integrated Compose smoke on the exact reconciled PR head.
+Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: PostgreSQL migrations applied, API tests 73/73 passed, worker build passed, API container and smoke endpoints passed, and integrated Compose demo/storefront/catalogue/workspace smoke passed.
 
 ## Global implementation rules
 
