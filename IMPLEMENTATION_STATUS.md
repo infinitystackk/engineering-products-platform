@@ -157,3 +157,11 @@ Feature branch: `feat/admin-operations`.
 - Added focused API tests for role enforcement, status-filter validation and secret/configuration non-disclosure. These tests have not yet been run in this environment.
 - Remaining Prompt 19 scope includes product/catalogue lifecycle configuration, orders/refunds, payment reconciliation, payout approvals, integration connection/rotation lifecycle, durable worker controls and backup/database/storage operations.
 - No financial transaction, refund, payout, destructive database operation or backup mutation is enabled.
+
+
+### Admin catalogue controls (Prompt 19 increment)
+
+- Added audited disable/restore controls for approved third-party catalogue listings. Restore is blocked unless the product lifecycle, published release and vendor account/profile are all eligible.
+- Admin listing inventory now supports pending/approved/rejected/changes-requested/all filters and reports public visibility separately from moderation status.
+- Added API tests for disable/restore, audit evidence and suspended-vendor restore rejection, plus Playwright coverage for the UI flow. These tests are not yet executed/verified on hosted CI.
+- This does not revoke package artifacts or provide release lifecycle governance; those remain separate work.
