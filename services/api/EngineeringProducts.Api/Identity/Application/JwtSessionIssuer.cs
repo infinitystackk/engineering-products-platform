@@ -52,6 +52,8 @@ public sealed class JwtSessionIssuer(IConfiguration configuration, IHostEnvironm
             .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (bootstrapIds.Contains(user.Id.ToString(), StringComparer.OrdinalIgnoreCase))
             claims.Add(new Claim(TenantRoleClaim, "super-admin"));
+        if (user.IsVendor && !user.IsVendorSuspended)
+            claims.Add(new Claim(TenantRoleClaim, "vendor"));
         var credentials = new SigningCredentials(new SymmetricSecurityKey(_signingKey), SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(_issuer, _audience, claims, now.UtcDateTime, expiry.UtcDateTime, credentials);
         return (new JwtSecurityTokenHandler().WriteToken(token), expiry);
