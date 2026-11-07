@@ -380,3 +380,33 @@ This is evidence of job creation followed by failure before any recorded step, b
 Control evidence: older API run [42365565269](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365565269) and frontend run [42365565259](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365565259) have recorded setup/checkout/test steps and retrievable logs. This confirms hosted execution and log retrieval worked for those earlier runs, not that current runner service/account state is healthy.
 
 No production workflow, branch protection, security scan, application code, existing PR branch or shared branch was modified. No PR was merged. Reviews queried for PRs #22–#27 returned no submitted reviews. CI recovery remains blocked pending administrator-side Actions/runner/billing investigation or GitHub Support telemetry.
+## Kubernetes Management — first functional vertical slice — 2026-11-07
+
+- Added tenant-owned Kubernetes cluster connections and inventory snapshots with additive migration `20261107180000_AddKubernetesManagement`; updated `PlatformDbContext` and model snapshot.
+- Added tenant-admin endpoints for cluster registration, list, token rotation, connection test, read-only inventory, snapshot metadata and disabling the platform connection. Cluster service-account bearer tokens are encrypted through the existing secret vault and are never returned by API responses.
+- Added a generic Kubernetes REST client for version/namespaces/nodes/pods/deployments with an explicit operator hostname allowlist, HTTPS origin and port validation, normal TLS certificate validation, disabled redirects, timeout and response/item caps.
+- Added audit events, tenant scoping, same-origin Next.js BFF, Kubernetes workspace UI, read-only RBAC manifest, onboarding docs, API client tests, API endpoint tests and Playwright workflow coverage.
+- Verification status: awaiting hosted CI on the feature PR. Playwright uses mocked API responses; no real cluster connection or cluster modification is claimed. Provider-specific AKS/EKS/GKE, kubeconfig/client certificates, private CA handling and all write operations remain out of scope.
+- Added optional project association to cluster connections; active project ownership is checked against the authenticated tenant and project selection is available in the UI.
+- Added optional project-scoped cluster ownership and a bounded latest-50 inventory snapshot retention policy.
+- Added a local Kind demo configuration and bootstrap script for a loopback-only API endpoint with read-only RBAC and a one-hour token; live execution remains unverified.
+
+## Admin Operations — first operational inventory slice (feature branch only)
+
+Branch: `feat/admin-operations`; not merged into `develop`.
+
+- Reuses the existing Admin Portal, admin authorization policy and persisted shared-platform entities.
+- Adds cross-tenant, role-protected read-only visibility into database connectivity, job states, integration metadata and artifact record counts.
+- Integration metadata responses deliberately omit secret material, configuration JSON and secret identifiers.
+- Backup status remains unknown because no backup provider integration or restore evidence exists.
+- Job mutation controls remain blocked until the queue is durable and supports atomic leases, idempotency, retries and cancellation.
+- API tests and frontend build/Playwright have not been verified on this branch. No CI pass is claimed.
+- This is not completion of Prompt 19; financial, catalogue lifecycle and infrastructure maintenance workflows remain.
+
+
+### Admin catalogue lifecycle increment (feature branch only)
+
+- Existing vendor onboarding, listing review, and user suspension controls are reused.
+- Added audited listing visibility disable/restore for approved third-party catalogue entries. Restoration checks published product lifecycle, published release existence, and active vendor/account/profile state.
+- Listing moderation status remains distinct from public visibility; no release or artifact is deleted or revoked by this action.
+- API and Playwright tests added but not yet run. PR #25 remains unmerged and must pass CI before integration.
