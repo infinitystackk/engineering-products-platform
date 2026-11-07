@@ -8,7 +8,7 @@ function isAllowed(segments: string[], method: string) {
   if (segments[0] !== "clusters") return false;
   if (segments.length === 1) return method === "GET" || method === "POST";
   if (segments.length !== 3 || !idPattern.test(segments[1])) return false;
-  if (segments[2] === "connection-test" || segments[2] === "disable") return method === "POST";
+  if (segments[2] === "connection-test" || segments[2] === "disable" || segments[2] === "credentials") return method === "POST";
   if (segments[2] === "inventory" || segments[2] === "snapshots") return method === "GET";
   return false;
 }
