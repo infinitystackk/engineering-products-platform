@@ -78,11 +78,11 @@ public sealed class KubernetesApiClient(HttpClient http, IConfiguration configur
 
         var nodeRows = Items(nodes.RootElement).Take(MaxItems).Select(x =>
         {
-            var conditions = x.TryGetProperty("status", out var status) &&
+            IEnumerable<JsonElement> conditions = Enumerable.Empty<JsonElement>();
+            if (x.TryGetProperty("status", out var status) &&
                 status.TryGetProperty("conditions", out var conditionArray) &&
-                conditionArray.ValueKind == JsonValueKind.Array
-                ? conditionArray.EnumerateArray()
-                : Enumerable.Empty<JsonElement>();
+                conditionArray.ValueKind == JsonValueKind.Array)
+                conditions = conditionArray.EnumerateArray().ToArray();
             var ready = conditions.Any(c =>
                 ReadString(c, "type") == "Ready" && ReadString(c, "status") == "True");
             return new KubernetesNode(
@@ -128,7 +128,7 @@ public sealed class KubernetesApiClient(HttpClient http, IConfiguration configur
         var chunk = new byte[16 * 1024];
         while (true)
         {
-            var read = await stream.ReadAsync(chunk, token);
+            var read = await stream.ReadAsync(chunk.AsMemory(), token);
             if (read == 0) break;
             if (buffer.Length + read > MaxResponseBytes)
                 throw new InvalidOperationException("The Kubernetes API response exceeded the configured size limit.");
@@ -147,8 +147,9 @@ public sealed class KubernetesApiClient(HttpClient http, IConfiguration configur
     {
         foreach (var part in path)
         {
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(part, out element))
+            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(part, out var child))
                 return null;
+            element = child;
         }
         return element.ValueKind == JsonValueKind.String ? element.GetString() : null;
     }
