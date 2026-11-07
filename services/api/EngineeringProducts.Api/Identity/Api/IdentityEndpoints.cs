@@ -18,7 +18,7 @@ namespace EngineeringProducts.Api.Identity.Api;
 
 public sealed record RegisterAccountRequest(string Email, string Password, string DisplayName, string TenantName);
 public sealed record LoginRequest(string Email, string Password);
-public sealed record AccountResponse(Guid UserId, Guid TenantId, string Email, string DisplayName, string TenantRole, DateTimeOffset CreatedAtUtc);
+public sealed record AccountResponse(Guid UserId, Guid TenantId, string Email, string DisplayName, string TenantRole, bool IsVendor, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc);
 public sealed record SessionResponse(AccountResponse User, DateTimeOffset ExpiresAtUtc);
 public sealed record UpdateProfileRequest(string DisplayName);
 public sealed record VendorOnboardingRequest(string BusinessName, string? Website, string Reason);
@@ -197,7 +197,7 @@ public static partial class IdentityEndpoints
         user.UpdatedAtUtc = DateTimeOffset.UtcNow;
         db.AuditEvents.Add(Audit("account.profile-updated", tenantId, userId, userId.ToString(), user.UpdatedAtUtc));
         await db.SaveChangesAsync(token);
-        return Results.Ok(new AccountResponse(user.Id, user.TenantId, user.Email, user.DisplayName, user.TenantRole, user.CreatedAtUtc));
+        return Results.Ok(new AccountResponse(user.Id, user.TenantId, user.Email, user.DisplayName, user.TenantRole, user.IsVendor, user.IsVendorSuspended, user.CreatedAtUtc));
     }
 
     private static async Task<IResult> GetVendorOnboardingAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
@@ -250,7 +250,7 @@ public static partial class IdentityEndpoints
             return Results.Unauthorized();
 
         var user = db.Users.AsNoTracking().Where(x => x.Id == id && x.TenantId == tenant)
-            .Select(x => new AccountResponse(x.Id, x.TenantId, x.Email, x.DisplayName, x.TenantRole, x.CreatedAtUtc))
+            .Select(x => new AccountResponse(x.Id, x.TenantId, x.Email, x.DisplayName, x.TenantRole, x.IsVendor, x.IsVendorSuspended, x.CreatedAtUtc))
             .FirstOrDefault();
         return user is null ? Results.Unauthorized() : Results.Ok(user);
     }
