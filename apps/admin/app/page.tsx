@@ -42,12 +42,14 @@ export default function AdminHome() {
     { id: "overview" as Tab, label: "Overview", visible: true },
     { id: "users" as Tab, label: "Users & tenants", visible: canUsers },
     { id: "vendors" as Tab, label: "Vendor review", visible: canVendors },
+    { id: "listings" as Tab, label: "Product review", visible: canReviewListings },
     { id: "audit" as Tab, label: "Audit trail", visible: canAudit }
   ]).filter(x => x.visible), [canUsers, canVendors, canAudit]);
   const loadDashboard = useCallback(async () => setDashboard(await api<Dashboard>("/api/admin/dashboard")), []);
   const loadUsers = useCallback(async () => setUsers(await api<UserRow[]>("/api/admin/users?search=" + encodeURIComponent(search) + "&limit=100")), [search]);
   const loadVendors = useCallback(async () => setVendors(await api<VendorRow[]>("/api/admin/vendors?" + (vendorStatus === "all" ? "" : "status=" + vendorStatus + "&") + "search=" + encodeURIComponent(search) + "&limit=100")), [search, vendorStatus]);
-  const loadListings = useCallback(async () => setListings(await api<ListingRow[]>("/api/admin/listings?status=pending&limit=100")), []);\n  const loadAudit = useCallback(async () => setAudit(await api<AuditRow[]>("/api/admin/audit?limit=100")), []);
+  const loadListings = useCallback(async () => setListings(await api<ListingRow[]>("/api/admin/listings?status=pending&limit=100")), []);
+  const loadAudit = useCallback(async () => setAudit(await api<AuditRow[]>("/api/admin/audit?limit=100")), []);
   const enter = useCallback(async () => {
     const me = await api<Account>("/api/identity/me");
     const context = await api<AdminContext>("/api/admin/me");
@@ -59,7 +61,8 @@ export default function AdminHome() {
     setError("");
     if (tab === "users" && canUsers) loadUsers().catch(e => setError(e.message));
     if (tab === "vendors" && canVendors) loadVendors().catch(e => setError(e.message));
-    if (tab === "listings" && canReviewListings) loadListings().catch(e => setError(e.message));\n    if (tab === "audit" && canAudit) loadAudit().catch(e => setError(e.message));
+    if (tab === "listings" && canReviewListings) loadListings().catch(e => setError(e.message));
+    if (tab === "audit" && canAudit) loadAudit().catch(e => setError(e.message));
   }, [admin, tab, search, canUsers, canVendors, canAudit, canReviewListings, loadUsers, loadVendors, loadListings, loadAudit]);
   async function login(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
@@ -81,7 +84,13 @@ export default function AdminHome() {
     try { setSelectedUser(await api<UserRow>("/api/admin/users/" + user.id)); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to load account details."); }
   }
-  async function decideListing(listing: ListingRow, decision: string) {\n    setBusy(true); setError("");\n    try { await api("/api/admin/listings/" + listing.productId + "/decision", { method: "POST", body: JSON.stringify({ decision, reason }) }); await loadListings(); await loadDashboard(); }\n    catch (e) { setError(e instanceof Error ? e.message : "Product listing decision failed."); } finally { setBusy(false); }\n  }\n\n  async function saveUser(user: UserRow, tenantRole: string, isSuspended: boolean) {
+  async function decideListing(listing: ListingRow, decision: string) {
+    setBusy(true); setError("");
+    try { await api("/api/admin/listings/" + listing.productId + "/decision", { method: "POST", body: JSON.stringify({ decision, reason }) }); await loadListings(); await loadDashboard(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Product listing decision failed."); } finally { setBusy(false); }
+  }
+
+  async function saveUser(user: UserRow, tenantRole: string, isSuspended: boolean) {
     setBusy(true); setError("");
     try { await api("/api/admin/users/" + user.id, { method: "PUT", body: JSON.stringify({ tenantRole, isSuspended }) }); await loadUsers(); await loadDashboard(); }
     catch (e) { setError(e instanceof Error ? e.message : "User update failed."); } finally { setBusy(false); }
@@ -107,7 +116,7 @@ export default function AdminHome() {
           <div className="stat"><span>REGISTERED USERS</span><strong>{dashboard?.users ?? "—"}</strong><small>All platform accounts</small></div>
           <div className="stat"><span>TENANTS</span><strong>{dashboard?.tenants ?? "—"}</strong><small>Registered workspaces</small></div>
           <div className="stat"><span>VENDOR REVIEWS</span><strong>{dashboard?.pendingVendorApplications ?? "—"}</strong><small>Pending moderation</small></div>
-          <div className="stat"><span>PRODUCT REVIEWS</span><strong>{dashboard?.pendingProductListings ?? "—"}</strong><small>Third-party listings pending</small></div>
+          <div className="stat"><span>PUBLISHED PRODUCTS</span><strong>{dashboard?.publishedProducts ?? "—"}</strong><small>Registry releases</small></div><div className="stat"><span>PRODUCT REVIEWS</span><strong>{dashboard?.pendingProductListings ?? "—"}</strong><small>Third-party listings pending</small></div>
         </div><section className="panel"><div className="panel-head"><div><h2>Account safety</h2><p>Suspended accounts are denied on subsequent authenticated requests.</p></div><span className="pill">{dashboard?.suspendedUsers ?? 0} suspended</span></div><p className="muted">API: {dashboard?.apiStatus || "unknown"} · Database: {dashboard?.databaseStatus || "unknown"}. Counts are queried from persisted platform records.</p></section></>}
         {tab === "users" && canUsers && <section className="panel"><div className="panel-head"><div><h2>Platform accounts</h2><p>Search by name, email or tenant. Role changes are restricted to tenant roles.</p></div></div><div className="toolbar"><input className="field" placeholder="Search users or tenants…" value={search} onChange={e => { setSearch(e.target.value); setSelectedUser(null); }} /></div>{selectedUser && <div className="notice"><strong>Account details · {selectedUser.displayName}</strong><p>{selectedUser.email} · {selectedUser.tenantName}</p><p>Account ID: {selectedUser.id}</p><p>Tenant ID: {selectedUser.tenantId}</p><p>Role: {selectedUser.tenantRole} · Status: {selectedUser.isSuspended ? "suspended" : "active"}</p><button className="btn" onClick={() => setSelectedUser(null)}>Close details</button></div>}<div className="table-wrap"><table><thead><tr><th>ACCOUNT</th><th>TENANT</th><th>ROLE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{users.map(user => <UserTableRow key={user.id} user={user} canManage={canManageUsers} busy={busy} onSave={saveUser} onDetails={viewUserDetails} />)}</tbody></table>{users.length === 0 && <div className="empty">No accounts match this search.</div>}</div></section>}
         {tab === "vendors" && canVendors && <section className="panel"><div className="panel-head"><div><h2>Vendor applications</h2><p>Only approved applicants receive the vendor role. Decisions are audited and notified.</p></div></div><div className="toolbar"><input className="field" placeholder="Search applicants or businesses…" value={search} onChange={e => setSearch(e.target.value)} /><select className="field" aria-label="Vendor application status" value={vendorStatus} onChange={e => setVendorStatus(e.target.value)}><option value="pending">Pending</option><option value="approved">Approved</option><option value="changes-requested">Changes requested</option><option value="rejected">Rejected</option><option value="all">All statuses</option></select><input className="reason" value={reason} onChange={e => setReason(e.target.value)} aria-label="Decision reason" /></div><div className="table-wrap"><table><thead><tr><th>APPLICANT</th><th>BUSINESS</th><th>APPLICATION</th><th>STATUS</th><th>DECISION</th></tr></thead><tbody>{vendors.map(vendor => <tr key={vendor.id}><td><strong>{vendor.displayName}</strong><small>{vendor.email}</small><small>{vendor.tenantName}</small></td><td><strong>{vendor.businessName}</strong><small>{vendor.website || "No website provided"}</small><small>{vendor.reason}</small></td><td><small>{new Date(vendor.createdAtUtc).toLocaleString()}</small></td><td><span className={"pill " + vendor.status}>{vendor.status}</span></td><td><div className="actions">{canModerate && vendor.status === "pending" && <><button className="btn btn-primary" disabled={busy} onClick={() => decideVendor(vendor, "approved")}>Approve</button><button className="btn" disabled={busy} onClick={() => decideVendor(vendor, "changes-requested")}>Request changes</button><button className="btn btn-danger" disabled={busy} onClick={() => decideVendor(vendor, "rejected")}>Reject</button></>}{canModerate && vendor.status === "approved" && !vendor.isVendorSuspended && <button className="btn btn-danger" disabled={busy} onClick={() => decideVendor(vendor, "suspended")}>Suspend vendor</button>}{canModerate && vendor.status === "approved" && vendor.isVendorSuspended && <button className="btn btn-primary" disabled={busy} onClick={() => decideVendor(vendor, "reactivated")}>Reactivate vendor</button>}</div></td></tr>)}</tbody></table>{vendors.length === 0 && <div className="empty">No vendor applications match this filter.</div>}</div></section>}
