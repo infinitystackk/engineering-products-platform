@@ -70,6 +70,16 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         using var decisionResponse = await _client.SendAsync(decide);
         Assert.Equal(HttpStatusCode.OK, decisionResponse.StatusCode);
 
+        using var suspend = AdminRequest(HttpMethod.Post, $"/api/admin/vendors/{approvalId}/decision", "product-moderator");
+        suspend.Content = JsonContent.Create(new { decision = "suspended", reason = "Temporary vendor access suspension for policy review." });
+        using var suspendedResponse = await _client.SendAsync(suspend);
+        Assert.Equal(HttpStatusCode.OK, suspendedResponse.StatusCode);
+
+        using var reactivate = AdminRequest(HttpMethod.Post, $"/api/admin/vendors/{approvalId}/decision", "product-moderator");
+        reactivate.Content = JsonContent.Create(new { decision = "reactivated", reason = "Policy review complete; vendor access restored." });
+        using var reactivatedResponse = await _client.SendAsync(reactivate);
+        Assert.Equal(HttpStatusCode.OK, reactivatedResponse.StatusCode);
+
         await using var verify = _factory.Services.CreateAsyncScope();
         var verifyDb = verify.ServiceProvider.GetRequiredService<PlatformDbContext>();
         var applicant = await verifyDb.Users.FindAsync(userId);
@@ -81,6 +91,8 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.False(applicant.IsSuspended);
         Assert.Equal("approved", approval!.Status);
         Assert.Contains(verifyDb.AuditEvents, x => x.Action == "admin.vendor-approved" && x.ActorUserId != null);
+        Assert.Contains(verifyDb.AuditEvents, x => x.Action == "admin.vendor-suspended" && x.ActorUserId != null);
+        Assert.Contains(verifyDb.AuditEvents, x => x.Action == "admin.vendor-reactivated" && x.ActorUserId != null);
         Assert.Contains(verifyDb.Notifications, x => x.RecipientSubjectId == userId.ToString());
     }
 
