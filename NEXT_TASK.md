@@ -4,51 +4,34 @@
 
 - Repository: `Ravi-kumar532/engineering-products-platform`
 - Integration branch: `develop`
-- Current develop commit: `874d2e551d635a83cc7a9c84a5631e6055998b42`
-- Stable branch: `main`; do not merge to main or deploy production without explicit owner approval.
-- PR #11 Product Factory publishing is merged.
-- PR #13 Compose host-port collision fix is merged; PR-head and post-merge CI passed.
-- PR #15 local environment hardening is merged.
-- PR #16 shared identity, tenant/workspace, secrets, integrations, jobs, approvals, notifications and artifact-registry foundations is merged.
-- PR #10 is closed without merge. Preserve its branch; the IaC network package generator remains unintegrated. Identity/workspace work was reused selectively through PR #16.
-- PR #12 original audit ledger remains open/draft and preserved.
-- PR #17 documentation/status update remains open and preserved.
-- PR #18 User Portal Foundation is open/draft, base `develop`, branch `feat/user-portal-foundation`, exact head `384fd1411192cfb0beaefdb44539626af886c4ec`.
+- IaC integration merge commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation)
+- Stable branch: `main`; do not promote to main or deploy production without explicit owner approval.
+- PRs #11, #13, #15, #16, #18, #19 and #20 are merged into `develop`.
+- PR #10 remains closed without merge. Its unique IaC factory slice was selectively reconciled through PR #20; its old branch is preserved pending final branch-cleanup audit.
+- PR #12 and PR #17 remain separate documentation branches; review their current diffs before integrating anything.
+- User Portal (Prompt 09) and Admin Portal foundation (Prompt 10) are integrated.
 
-## Latest milestone — Prompt 09
+## Latest completed milestone — Multi-cloud Infrastructure Factory
 
-Prompt 09 implementation is on PR #18 and is not yet integrated into develop.
+PR #20: https://github.com/Ravi-kumar532/engineering-products-platform/pull/20
 
-Implemented:
-- Public storefront account entry and User Portal account page.
-- Registration/login/logout using existing Development/Testing identity endpoints and HTTP-only session cookie.
-- Profile update persisted through the API with tenant/user claim scoping and audit event.
-- Vendor onboarding request persisted in the shared approval-request store; request status is returned for the authenticated subject. Request does not grant vendor privileges.
-- Same-origin allowlisted identity and workspace BFF routes.
-- Tenant project/environment context through existing workspace APIs.
-- Responsive loading, signed-out, validation/error and empty states; light/dark account theme.
-- `apps/web` is an independently containerized User Portal application with a multi-stage Dockerfile and Compose service.
+- Merged commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1`.
+- Tested PR head: `13ece18917e812368b92cc61a13858f7dec36e48`.
+- API catalogue and offline deterministic Terraform ZIP generation for Azure, AWS and GCP network-baseline.
+- Strict configuration validation, private CIDR containment, credential/unknown-field rejection, production approval-flag requirement, SHA-256 evidence and generated-file preview.
+- Same-origin BFF routes, interactive factory UI and generator tests.
+- CI passed: API/PostgreSQL/migrations/Compose [42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999), Terraform Azure/AWS/GCP [42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916), frontend and Admin Portal [42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955).
 
-Verification on exact PR head:
-- Frontend run [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804): typecheck and production build passed; 8 Playwright tests passed.
-- API/integration run [42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817): 8 EF migrations applied to clean CI PostgreSQL; 75 API tests passed; API container smoke, integrated Compose demo smoke and worker validation passed.
-- Duplicate API run [42365162429](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365162429) also passed on the same exact head.
+This is a configuration-generation slice, not a production provisioning system. Terraform CLI validation, plan/apply, executable approval gates, remote-state bootstrap, cost, inventory and drift remain unimplemented. No cloud resources were provisioned.
 
-Known limitations:
-- Password registration/login are deliberately disabled by the API in Production until a production OIDC provider/account-provisioning flow is configured.
-- Email verification, password recovery, refresh/revocation, multi-organization membership and complete scoped RBAC remain shared identity work under Prompt 17.
-- Vendor review/approval UI and server-enforced moderator workflow belong to Prompt 10.
-- No live payment, production deployment or paid cloud provisioning occurred.
+## Next task
 
-## Immediate next action
-
-1. Review PR #18's API and frontend changes, confirm the exact head remains `384fd1411192cfb0beaefdb44539626af886c4ec`, and merge into `develop` only after review and required checks remain green.
-2. After PR #18 is integrated, begin Prompt 10 — Admin Portal Foundation on a separate feature branch. Do not start Prompt 10 automatically before PR #18 integration is resolved.
+Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. First inspect the current specification, roadmap text and merged Admin Portal implementation; map each requirement to existing code and tests, then implement only missing work. Do not rebuild Prompts 09–10 or repeat the IaC factory slice.
 
 ## Safety and execution
 
-- Preserve all existing branches, commits, PRs, migrations and data.
-- No force push, reset, clean, branch deletion or database-volume deletion.
-- Do not merge into `main`.
+- Preserve existing branches, commits, pull requests, migrations and data until each branch is proven fully integrated and no dependent work remains.
+- Never force-push, reset, clean, or delete `main` or `develop`.
+- Do not merge to `main`.
 - Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
-- Record only verified tests and hosted CI results. Simulations must be labelled.
+- Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.

@@ -15,17 +15,18 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 | Item | State | Notes |
 |---|---|---|
-| develop | Integration branch | Current integration target; do not merge to main automatically |
+| develop | Integration branch | IaC integration merge commit `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation); do not merge to main automatically |
 | main | Stable branch | No changes authorized |
-| PR #10 | Closed without merge | Branch codex/multicloud-infra-factory preserved; identity/workspace work reused selectively; unique IaC generator remains unintegrated |
+| PR #10 | Closed without merge | Original branch preserved; identity/workspace work was superseded by merged foundations. Its unique IaC factory slice was reconciled selectively and integrated through PR #20. |
 | PR #11 | Merged | Product Factory publishing foundation |
 | PR #12 | Open/draft | Original audit ledger branch preserved |
 | PR #13 | Merged | Configurable Compose host ports |
 | PR #15 | Merged | CI run 42361445819 passed; squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2 |
 | PR #16 | Merged | Shared identity, tenant/workspace, secrets, integrations, jobs, approvals, notifications and artifact-registry foundation; merge commit 874d2e551d635a83cc7a9c84a5631e6055998b42 |
 | PR #17 | Open | Documentation/status update PR; preserve pending review |
-| PR #18 | Open/draft | Prompt 09 User Portal foundation; exact head 384fd1411192cfb0beaefdb44539626af886c4ec; hosted CI passed; awaiting review/merge |
-| feat/shared-platform-foundation | Implementation candidate | Prompts 02-08 slices; hosted CI and merge pending |
+| PR #18 | Merged | User Portal foundation; merge commit `277d0ef1064461e7987f476dfc11bd1b55ad7c7d` |
+| PR #19 | Merged | Admin Portal foundation; merge commit `5356c81753068b48f85a78f18bc33057946a5668` |
+| PR #20 | Merged | IaC factory integration; merge commit `1742c4da3480a9ca4d95e9cea317e622ba9505f1`; exact PR head `13ece18917e812368b92cc61a13858f7dec36e48`; all hosted CI passed |
 
 ## Milestone ledger
 
@@ -44,8 +45,7 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 ## Feature branch implementation details
 
-Branch: feat/shared-platform-foundation-review  
-Base commit after PR #15 reconciliation: 51aa914f20f64a1c42ff320a8d500ee698db88e2
+Integrated by PR #16 squash commit: 874d2e551d635a83cc7a9c84a5631e6055998b42
 
 Additive migrations introduced on this branch:
 - 20261107100000_AddPlatformIdentity
@@ -63,7 +63,7 @@ Tests added:
 - Baseline production policy decision.
 - Artifact checksum and cross-tenant download denial.
 
-Verification is pending. Do not mark these milestones Complete until hosted CI verifies compilation, migration application, API tests, worker execution and integrated Compose smoke on the exact reconciled PR head.
+Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: PostgreSQL migrations applied, API tests 73/73 passed, worker build passed, API container and smoke endpoints passed, and integrated Compose demo/storefront/catalogue/workspace smoke passed.
 
 ## Global implementation rules
 
@@ -92,4 +92,12 @@ Verification is pending. Do not mark these milestones Complete until hosted CI v
 - Hosted frontend run [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804): TypeScript typecheck, production build and all 8 Playwright tests passed, including the account UI journey (identity API mocked for the standalone frontend test; API persistence is verified separately by the API integration suite).
 - Duplicate push-triggered API run [42365162429](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365162429) also completed successfully on the same exact head.
 - An earlier Playwright run exposed that the standalone frontend workflow has no live API; the account UI test was corrected to use deterministic API mocks. The real API persistence and authorization behavior remains covered by API integration tests.
-- PR #18 remains draft and is not merged. Treat Prompt 09 as implemented on the feature branch but not yet integrated into `develop`. No production OIDC provider is configured; local password registration/login remain Development/Testing-only.
+- PR #18 was merged into `develop` at `277d0ef1064461e7987f476dfc11bd1b55ad7c7d`. Prompt 09 is integrated. No production OIDC provider is configured; local password registration/login remain Development/Testing-only.
+
+## Infrastructure Factory integration — 2026-11-07
+
+- PR #20 merged into `develop` at `1742c4da3480a9ca4d95e9cea317e622ba9505f1`; exact tested PR head: `13ece18917e812368b92cc61a13858f7dec36e48`.
+- Reconciled only the IaC-specific work from the closed PR #10 branch; did not reintroduce its duplicate identity, tenant or workspace implementation.
+- Integrated API provider catalogue and offline deterministic Terraform ZIP generation for Azure, AWS and GCP network-baseline modules; strict input/provider/region/private-CIDR validation; unknown-field/credential rejection; production approval flag validation; SHA-256 evidence; same-origin BFF routes; responsive factory UI; and generator tests.
+- Hosted verification on the exact PR head: API/PostgreSQL/migrations/tests and integrated Compose smoke [run 42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999); Azure/AWS/GCP Terraform module validation [run 42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916); frontend typecheck/build/Playwright and Admin Portal checks [run 42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955). All passed.
+- Scope remains configuration-only. Terraform CLI validation, plan/apply orchestration, executable approval gates, remote-state bootstrap, cost estimation, deployment inventory and drift detection are not implemented. Only network-baseline is implemented; other catalogue entries are planned. No cloud API calls, resource provisioning or production deployment occurred.

@@ -5,7 +5,8 @@ Integration branch: `develop`
 Stable branch: `main`
 
 ## Current milestone
-Prompt 09 — User Portal Foundation is implemented on draft PR #18 (`feat/user-portal-foundation`) and hosted CI passed on exact head `384fd1411192cfb0beaefdb44539626af886c4ec`. It is not yet merged into `develop`. Current `develop` is `874d2e551d635a83cc7a9c84a5631e6055998b42`. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
+
+Multi-cloud Infrastructure Factory integration merged through [PR #20](https://github.com/Ravi-kumar532/engineering-products-platform/pull/20) into `develop` at `1742c4da3480a9ca4d95e9cea317e622ba9505f1`. The exact tested PR head was `13ece18917e812368b92cc61a13858f7dec36e48`. Prompts 09 User Portal ([PR #18](https://github.com/Ravi-kumar532/engineering-products-platform/pull/18)) and 10 Admin Portal ([PR #19](https://github.com/Ravi-kumar532/engineering-products-platform/pull/19)) are also merged. The governing specification remains `docs/PROJECT_SPECIFICATION.md`.
 
 ## Implemented foundations (repository evidence)
 - [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
@@ -107,11 +108,11 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
 - Verification status: GitHub Actions PR run 42361445819 passed all jobs. PR #15 was squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2. A local Docker/Compose execution was not performed here.
 
-## Shared platform foundation — implementation candidate (2026-11-07)
+## Shared platform foundation — integrated (PR #16, 2026-11-07)
 
-Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
+Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash commit `874d2e551d635a83cc7a9c84a5631e6055998b42`.
 
-### Implemented in this candidate
+### Implemented and integrated
 - Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
 - Added additive migrations after the existing Product Factory publishing migration for platform identity, workspaces, secrets/integrations, workflow/jobs/approvals/notifications, and tenant artifacts.
 - Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
@@ -124,9 +125,12 @@ Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa9
 - Documented API routes, configuration and explicit integration limitations.
 
 ### Verification status
-- Hosted CI has not yet been run for this branch; compile, migration and test results are pending PR validation.
-- No local .NET/Docker execution is claimed.
-- EF migrations are additive and the model snapshot was updated; generated SQL and PostgreSQL application must still be verified by CI.
+- GitHub Actions PR run `42363351241` passed all jobs on the exact PR head.
+- PostgreSQL migrations applied successfully; the model snapshot was verified with no additional generated migration.
+- API test suite: 73 passed, 0 failed, 0 skipped.
+- API container built and started; liveness, readiness, root and existing DevOps/Product Factory/IaC validation smoke endpoints passed.
+- Worker build/validation passed; integrated demo stack started and storefront/catalogue/workspace smoke tests passed.
+- No local .NET/Docker execution is claimed; verification was performed in hosted CI.
 - The in-process job queue is a single-instance POC; it is not a distributed queue or safe horizontal worker lease system.
 - Integration records are configuration only; provider connection checks/OAuth adapters are not implemented.
 - Secret vault uses one configured AES-256-GCM key version; key rotation and external secret-manager adapters remain incomplete.
@@ -136,19 +140,6 @@ Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa9
 - Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
 
 ### Next
-1. Complete hosted CI on the reconciled PR #16 head.
-2. Fix any compile, migration, test or integrated-demo failures.
-3. Merge PR #16 into develop only after required checks pass.
-4. Continue production identity lifecycle, distributed job execution, provider adapters, configurable policy enforcement, notifications delivery and production artifact storage.
-
-
-## Prompt 09 verification — 2026-11-07
-
-- PR #18: https://github.com/Ravi-kumar532/engineering-products-platform/pull/18
-- Branch: `feat/user-portal-foundation`; verified head: `384fd1411192cfb0beaefdb44539626af886c4ec`.
-- Frontend run [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804): typecheck, production build and 8 Playwright tests passed.
-- API/integration run [42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817): clean PostgreSQL migrations, 75 API tests, API container smoke, integrated Compose demo smoke and worker validation passed.
-- Profile updates and vendor onboarding are tenant/user-scoped and audit logged. Vendor onboarding creates a pending approval request only; it does not grant a vendor role.
-- `apps/web` is independently containerized with its own multi-stage Dockerfile and Compose service. The public storefront, account portal and tenant workspace console share this User Portal application.
-- Outstanding production identity requirements (OIDC provider/account provisioning, email verification/recovery, refresh/revocation, multi-organization membership and complete RBAC) remain explicitly tracked for Prompt 17. Admin Portal is Prompt 10.
-- The pull request remains draft and not merged. Do not describe Prompt 09 as integrated until reviewed and merged into `develop`.
+1. Complete the remaining production identity lifecycle and shared-service hardening.
+2. Implement marketplace commerce and the two separately deployable portals in dependency order.
+3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.

@@ -20,8 +20,13 @@ test("overview and all nine product workspaces render", async ({ page }) => {
   for (const [slug, heading] of workspaces) {
     await page.goto(`/console/products/${slug}`);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
-    await expect(page.getByText("Demo mode")).toBeVisible();
-    await expect(page.getByText("Included in this workspace")).toBeVisible();
+    if (slug === "iac") {
+      await expect(page.getByText("Safe generation mode")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Generate Terraform package" })).toBeVisible();
+    } else {
+      await expect(page.getByText("Demo mode")).toBeVisible();
+      await expect(page.getByText("Included in this workspace")).toBeVisible();
+    }
   }
 });
 
@@ -36,20 +41,55 @@ test("demo action is recorded and persists after refresh", async ({ page }) => {
   await expect(page.getByText("Start training run").first()).toBeVisible();
 });
 
-test("command palette, theme and IaC provider controls work", async ({ page }) => {
+test("command palette, theme and IaC factory workflow work", async ({ page }) => {
+  await page.route("**/api/iac/catalogue", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      schemaVersion: "1.0",
+      environments: ["dev", "test", "staging", "production"],
+      providers: [
+        { id: "azure", name: "Microsoft Azure", backend: "Azure Storage", supportedRegions: ["eastus"], modules: [] },
+        { id: "aws", name: "Amazon Web Services", backend: "S3", supportedRegions: ["us-east-1"], modules: [] },
+        { id: "gcp", name: "Google Cloud Platform", backend: "GCS", supportedRegions: ["us-central1"], modules: [] }
+      ]
+    })
+  }));
+  await page.route("**/api/iac/configurations/generate", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      configurationId: "platform-network-dev-aws-network",
+      provider: "aws",
+      environment: "dev",
+      moduleId: "network-baseline",
+      packageSha256: "a".repeat(64),
+      packageBytes: 128,
+      files: { "main.tf": "terraform {}", "variables.tf": "variable \"region\" { type = string }" },
+      packageBase64: "UEsDBA==",
+      terraformValidation: "not-run",
+      planStatus: "not-run",
+      applyStatus: "not-deployed",
+      applyEnabled: false
+    })
+  }));
   await page.goto("/console");
+  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
   await page.getByRole("textbox", { name: "Search command palette" }).fill("Infrastructure as Code");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
-  await page.getByRole("button", { name: "AWS" }).click();
-  await expect(page.getByRole("button", { name: "AWS" })).toHaveClass(/selected/);
+  const aws = page.getByRole("button", { name: /Amazon Web Services/ });
+  await aws.click();
+  await expect(aws).toHaveClass(/selected/);
+  await page.getByRole("button", { name: "Generate Terraform package" }).click();
+  await expect(page.getByRole("heading", { name: "platform-network-dev-aws-network" })).toBeVisible();
+  await expect(page.getByText("terraform {}", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await expect(page.locator(".ep-app")).toHaveClass(/light/);
-  await expect(page.getByText(/No cloud resources are created/)).toBeVisible();
+  await expect(page.getByText(/does not run Terraform/)).toBeVisible();
 });
-
 test("product search and category filters narrow the catalogue", async ({ page }) => {
   await page.goto("/console/products");
   await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("prompt");
