@@ -276,9 +276,12 @@ public static class AdminEndpoints
         if (!string.IsNullOrWhiteSpace(status))
         {
             var normalized = status.Trim().ToLowerInvariant();
-            if (normalized is not ("draft" or "pending" or "approved" or "rejected" or "changes-requested"))
-                return Results.BadRequest(new { error = "Unsupported listing review status." });
-            query = query.Where(x => x.listing.SubmissionStatus == normalized);
+            if (normalized != "all")
+            {
+                if (normalized is not ("draft" or "pending" or "approved" or "rejected" or "changes-requested"))
+                    return Results.BadRequest(new { error = "Unsupported listing review status." });
+                query = query.Where(x => x.listing.SubmissionStatus == normalized);
+            }
         }
         var rows = await query.OrderByDescending(x => x.listing.UpdatedAtUtc)
             .Take(Math.Clamp(limit ?? 100, 1, 250)).ToListAsync(token);
