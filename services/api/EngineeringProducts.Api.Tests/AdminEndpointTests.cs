@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Notifications.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
