@@ -46,3 +46,12 @@ Do not rebuild the existing User/Admin Portal foundations or repeat the IaC fact
 - Do not merge to `main`.
 - Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
 - Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.
+
+### Prompt 19 progress on `feat/admin-operations`
+
+- Read-only operations inventory: database connectivity, persisted job states, integration metadata and artifact record counts.
+- Admin catalogue inventory now filters moderation states and distinguishes public visibility from approval state.
+- Approved third-party listings can be disabled/restored with a reason and audit event. Restoration requires a published product/release and an active vendor account/public profile.
+- API authorization, secret non-disclosure, listing lifecycle and UI tests have been added; none are claimed passed because the current PR head has no reported CI runs/checks yet.
+
+**Next execution order after PR #25 verification:** complete release lifecycle governance (admin review, release revocation/supersession, immutable artifact retention and customer download authorization); then introduce orders/refunds and sandbox-only payment ledger/webhook reconciliation; then payout approvals with separation of duties; then integration connection checks/credential rotation; finally durable worker controls and verified backup/database/storage operations. Do not introduce real payment capture or payout transfers in this milestone.
