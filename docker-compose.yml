@@ -53,6 +53,7 @@ services:
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
       Authentication__Authority: ${OIDC_AUTHORITY:-}
       Authentication__Audience: ${OIDC_AUDIENCE:-}
+      Secrets__EncryptionKey: ${SECRETS_ENCRYPTION_KEY:-}
       ArtifactStorage__RootPath: /var/lib/engineering-products/artifacts
       AllowedHosts: localhost;127.0.0.1;api;host.docker.internal
     volumes:

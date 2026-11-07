@@ -104,4 +104,38 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Added `make demo-config` and made `make demo-up` validate the merged demo Compose configuration before startup.
 - Changed default API and storefront host bindings to loopback to avoid exposing local development ports on all network interfaces.
 - Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
-- Verification status: source changes are committed on `fix/local-dev-environment`; GitHub Actions results are pending. A local Docker/Compose execution has not been performed in this environment and is not claimed.
+- Verification status: GitHub Actions PR run 42361445819 passed all jobs. PR #15 was squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2. A local Docker/Compose execution was not performed here.
+
+## Shared platform foundation — implementation candidate (2026-11-07)
+
+Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
+
+### Implemented in this candidate
+- Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
+- Added additive migrations after the existing Product Factory publishing migration for platform identity, workspaces, secrets/integrations, workflow/jobs/approvals/notifications, and tenant artifacts.
+- Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
+- Added password-hashed Development/Testing registration/login, logout, current-account/tenant endpoints, and tenant-scoped project/environment APIs.
+- Added AES-256-GCM encrypted secret storage with metadata-only API responses, tenant-scoped secret references, and allowlisted integration configuration.
+- Added immutable workflow definition versions, a persisted job record, a bounded in-process queue, a hosted worker, startup recovery of pending and stale-running jobs, and a real notification-create workflow step.
+- Added tenant-admin approval requests, separation-of-duties check preventing self-approval, decision notifications, audit events, and a deterministic baseline policy evaluation endpoint.
+- Added tenant-scoped private filesystem artifact uploads, version metadata, SHA-256 verification on download, and cross-tenant access checks.
+- Added focused API tests for registration, tenant workspace isolation, encrypted secrets, integration secret references, workflow execution, approval separation-of-duties, policy decisions, artifact integrity and cross-tenant downloads.
+- Documented API routes, configuration and explicit integration limitations.
+
+### Verification status
+- Hosted CI has not yet been run for this branch; compile, migration and test results are pending PR validation.
+- No local .NET/Docker execution is claimed.
+- EF migrations are additive and the model snapshot was updated; generated SQL and PostgreSQL application must still be verified by CI.
+- The in-process job queue is a single-instance POC; it is not a distributed queue or safe horizontal worker lease system.
+- Integration records are configuration only; provider connection checks/OAuth adapters are not implemented.
+- Secret vault uses one configured AES-256-GCM key version; key rotation and external secret-manager adapters remain incomplete.
+- Policy rules are a fixed baseline, not configurable policy-as-code.
+- Workflow v1.0 supports notification creation only.
+- Artifact storage is private local filesystem storage, not production object storage or signed URL distribution.
+- Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
+
+### Next
+1. Complete hosted CI on the reconciled PR #16 head.
+2. Fix any compile, migration, test or integrated-demo failures.
+3. Merge PR #16 into develop only after required checks pass.
+4. Continue production identity lifecycle, distributed job execution, provider adapters, configurable policy enforcement, notifications delivery and production artifact storage.

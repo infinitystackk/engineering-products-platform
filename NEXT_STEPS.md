@@ -41,3 +41,9 @@ Local frontend typecheck/build and npm audit passed (0 advisories after the Post
 - The additive publishing migration was applied to the local PostgreSQL database; the existing sample product remained in the catalogue.
 - Rebuilt API is healthy; anonymous product draft creation returns HTTP 401; storefront returns HTTP 200.
 - No production OIDC provider is configured in this workspace. The local filesystem artifact adapter is development-only; downloads, malware scanning, customer orders, entitlements, sandbox payments, and deployment orchestration remain future work.
+
+## Integration update — 2026-11-07
+
+PR #15 passed its required GitHub Actions checks and was squash-merged into develop (merge commit 51aa914f20f64a1c42ff320a8d500ee698db88e2). PR #16 is being reconciled with that updated develop baseline before its final CI run.
+
+The shared-platform implementation candidate includes the initial Prompts 02–08 slices. Its documented limitations remain: no production OIDC account provisioning, no distributed durable job broker, no live provider adapters, no configurable policy-as-code, no external email/webhook delivery, and no production object storage. Do not mark the phase complete until the exact reconciled PR head passes API, PostgreSQL migration, worker and integrated demo checks.
