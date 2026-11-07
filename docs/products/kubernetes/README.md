@@ -82,3 +82,31 @@ The product UI calls the same-origin `/api/kubernetes/*` BFF. The BFF forwards t
 No cluster is provisioned or modified by these tests. For an actual live demonstration, register a reachable cluster with the read-only RBAC identity and verify the connection status and inventory against that cluster.
 - Cluster connections can be tenant-level or associated with an active project belonging to the authenticated tenant; cross-tenant or archived project IDs are rejected.
 - Inventory snapshots are persisted with aggregate counts and capped at the latest 50 snapshots per cluster to bound storage growth.
+
+## Local Kind demonstration setup
+
+The repository includes a local-only Kind cluster configuration and bootstrap script:
+
+```sh
+bash scripts/kubernetes/create-kind-demo.sh
+```
+
+The script creates the cluster only if it does not already exist, applies the read-only RBAC manifest and prints a one-hour service-account token. It does not delete or modify an existing cluster.
+
+The API endpoint is `https://127.0.0.1:6443`; configure:
+
+```sh
+export KUBERNETES__ALLOWEDHOSTS__0=127.0.0.1
+```
+
+Kind uses a cluster-local CA. Export it and add it to the trust store used by the API process; do not disable TLS verification:
+
+```sh
+kubectl --context kind-engineering-platform config view --raw --minify \
+  -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' \
+  | base64 --decode > /tmp/engineering-platform-kind-ca.crt
+```
+
+On Linux, install the CA into the host trust store using the distribution's trusted-CA procedure (for Debian/Ubuntu, copy it into `/usr/local/share/ca-certificates/` and run `sudo update-ca-certificates`). On macOS, add it to the login keychain as a trusted root using `security add-trusted-cert`. Run the API on the host for this loopback endpoint, with its existing PostgreSQL and secret-vault configuration; a container's `127.0.0.1` is not the host loopback.
+
+Then register `https://127.0.0.1:6443` in the product workspace and paste the one-hour token printed by the script. This is a local demonstration recipe only. It has not been executed in the current development environment; record the actual API/runtime version and successful live connection before marking the local demo verified.
