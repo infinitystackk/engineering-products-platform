@@ -235,7 +235,6 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
             entity.Property(x => x.TenantId).HasColumnType("uuid");
             entity.Property(x => x.CredentialSecretId).HasColumnType("uuid");
-            entity.Property(x => x.ProjectId).HasColumnType("uuid");
             entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
             entity.Property(x => x.Provider).IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
             entity.Property(x => x.ConfigurationJson).IsRequired().HasColumnType("jsonb");
@@ -245,10 +244,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.Provider, x.Name }).IsUnique();
             entity.HasIndex(x => x.CredentialSecretId);
-            entity.HasIndex(x => x.ProjectId);
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
             entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlatformWorkflowDefinition>(entity =>
@@ -355,6 +352,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
             entity.Property(x => x.TenantId).HasColumnType("uuid");
             entity.Property(x => x.CredentialSecretId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
             entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
             entity.Property(x => x.Endpoint).IsRequired().HasMaxLength(500).HasColumnType("character varying(500)");
             entity.Property(x => x.Status).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
@@ -365,8 +363,10 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
             entity.HasIndex(x => x.CredentialSecretId);
+            entity.HasIndex(x => x.ProjectId);
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
             entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlatformKubernetesInventorySnapshot>(entity =>
