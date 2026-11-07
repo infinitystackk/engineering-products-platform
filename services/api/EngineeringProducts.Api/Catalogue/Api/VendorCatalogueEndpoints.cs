@@ -140,7 +140,13 @@ public static class VendorCatalogueEndpoints
         if (row is null) return Results.NotFound();
         if (row.listing.SubmissionStatus == "pending")
             return Results.Conflict(new { error = "A listing under moderation cannot be edited." });
+        var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.VendorSubjectId == subject, token);
+        if (profile is null) return Results.Forbid();
+        var now = DateTimeOffset.UtcNow;
         var listing = row.listing;
+        row.product.Name = request.Name.Trim();
+        row.product.Description = request.Description.Trim();
+        row.product.UpdatedAtUtc = now;
         listing.Category = request.Category.Trim();
         listing.Summary = request.Summary.Trim();
         listing.TagsJson = JsonSerializer.Serialize(NormalizeList(request.Tags), JsonOptions);
@@ -156,8 +162,8 @@ public static class VendorCatalogueEndpoints
         listing.ReleaseNotes = request.ReleaseNotes.Trim();
         listing.SubmissionStatus = "draft";
         listing.IsPublished = false;
-        listing.UpdatedAtUtc = DateTimeOffset.UtcNow;
-        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-updated", productId.ToString(), listing.UpdatedAtUtc));
+        listing.UpdatedAtUtc = now;
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-updated", productId.ToString(), now));
         await db.SaveChangesAsync(token);
         return Results.Ok(ToResponse(listing, row.product, await LatestVersionAsync(db, productId, token)));
     }
