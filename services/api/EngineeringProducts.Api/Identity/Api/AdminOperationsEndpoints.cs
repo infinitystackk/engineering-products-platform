@@ -96,7 +96,7 @@ public static class AdminOperationsEndpoints
         if (!string.IsNullOrWhiteSpace(status))
         {
             var normalized = status.Trim().ToLowerInvariant();
-            if (normalized is not ("pending" or "running" or "succeeded" or "failed" or "cancelled"))
+            if (normalized is not ("pending" or "running" or "completed" or "failed"))
                 return Results.BadRequest(new { error = "Unsupported job status filter." });
             query = query.Where(x => x.Status == normalized);
         }
