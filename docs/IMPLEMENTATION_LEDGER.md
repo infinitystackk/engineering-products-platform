@@ -242,3 +242,13 @@ This section records the follow-up recovery work. It does not change the audited
 ### Updated PR #10 divergence after PR #13
 
 The current GitHub comparison after the PR #13 merge is still `diverged`: 17 ahead / 6 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. GitHub reports `mergeable_state: dirty`. PR #10's original CI was green on its old head (API/PostgreSQL including migrations, API tests and container smoke; frontend typecheck/build/Playwright; Azure/AWS/GCP Terraform module formatting/init/validate). No result exists for the combined current-develop + PR #10 tree.
+
+
+### Latest CI refresh — 2026-11-07
+
+- PR #13's two pull-request workflow runs on head `8f3714384f6b099f37123011f984f45040b11382` are terminal-success: [42360604540](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42360604540) and [42360615735](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42360615735). Each completed the API/PostgreSQL/migrations job, integrated demo smoke job, and worker validation job successfully.
+- The post-merge workflow on merge commit `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`, run [42360905344](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42360905344), was still in progress at this refresh. Worker validation had passed; integrated demo startup and PostgreSQL readiness were in progress. No failure had been reported at the time checked. Do not represent this post-merge run as complete.
+- PR #13 is closed/merged; its exact feature head and three-file change list are preserved above. Current `develop` remains `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`.
+- PR #10's four original workflow runs remain terminal-success on its old feature head only. No newer run or combined-tree validation exists. Its current GitHub compare remains 17 ahead / 6 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`, state `diverged`; PR reports `mergeable_state: dirty`.
+- Commit ancestry and file inventory show PR #10's IaC generator, identity endpoints/session issuer, tenant/workspace endpoints and frontend work remain unique to PR #10; PR #11 and PR #13 did not integrate those feature commits. The Product Factory implementation from PR #11 is instead present on develop and must be preserved when resolving shared API/EF/Compose files.
+- PR #12 remains open/draft with its ledger branch preserved. This ledger update is recorded on that existing branch only; it is not yet part of develop.
