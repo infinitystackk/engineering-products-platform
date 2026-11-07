@@ -115,6 +115,33 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
     }
 
     [Fact]
+    public async Task Support_admin_can_inspect_user_details_but_cannot_change_roles_or_status()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Support Tenant", Slug = $"support-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.Add(new PlatformUser { Id = userId, TenantId = tenantId, Email = $"support-{userId:N}@example.test", NormalizedEmail = $"SUPPORT-{userId:N}@EXAMPLE.TEST", DisplayName = "Inspected User", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now });
+            await db.SaveChangesAsync();
+        }
+
+        using var details = AdminRequest(HttpMethod.Get, $"/api/admin/users/{userId}", "support-admin");
+        using var detailsResponse = await _client.SendAsync(details);
+        Assert.Equal(HttpStatusCode.OK, detailsResponse.StatusCode);
+        var user = await detailsResponse.Content.ReadFromJsonAsync<AdminUserResponse>();
+        Assert.NotNull(user);
+        Assert.Equal("Inspected User", user.DisplayName);
+
+        using var update = AdminRequest(HttpMethod.Put, $"/api/admin/users/{userId}", "support-admin");
+        update.Content = JsonContent.Create(new { tenantRole = "vendor", isSuspended = true });
+        using var updateResponse = await _client.SendAsync(update);
+        Assert.Equal(HttpStatusCode.Forbidden, updateResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Moderator_can_request_vendor_changes_and_account_can_reapply()
     {
         var tenantId = Guid.NewGuid();
