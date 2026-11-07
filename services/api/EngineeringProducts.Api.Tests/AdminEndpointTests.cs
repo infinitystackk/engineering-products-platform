@@ -191,6 +191,8 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         request.Headers.Add("Cookie", cookie);
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        using var blockedLogin = await client.PostAsJsonAsync("/api/identity/login", new { email, password = "StrongPassword123!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, blockedLogin.StatusCode);
     }
 
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
