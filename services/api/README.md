@@ -42,7 +42,7 @@ Keep transport endpoints thin. Add application use cases and module boundaries a
 
 ## Shared platform foundation — implementation candidate
 
-The current feature branch adds the following API-backed foundations. They are not integrated into develop until the PR is reviewed and merged.
+The shared-platform foundation is integrated into develop by PR #16 (commit 874d2e551d635a83cc7a9c84a5631e6055998b42). The following API-backed foundations are available in develop.
 
 ### Identity and tenant workspaces
 

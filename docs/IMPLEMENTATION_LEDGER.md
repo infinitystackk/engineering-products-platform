@@ -29,8 +29,8 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 | Prompt | Capability | Status | Evidence / outstanding work |
 |---|---|---|---|
 | 00 | Repository recovery and integration | Partial | PR #13 resolved; PR #10 closed unmerged. Preserve branch and remaining IaC generator work. |
-| 01 | Local integrated environment | In progress | Separate PR #15; verify latest CI and Compose demo before marking complete. |
-| 02 | Identity and access foundation | Candidate implemented | Development/Testing local password sessions, HttpOnly cookie, external bearer compatibility, rate limiting. Production OIDC onboarding, email verification, recovery, MFA, refresh/revocation remain. |
+| 01 | Local integrated environment | Complete | PR #15 merged after all CI checks passed; Compose config, database startup and integrated demo workflow verified. |
+| 02 | Identity and access foundation | Implemented; CI passed; integrated | Development/Testing local password sessions, HttpOnly cookie, external bearer compatibility, rate limiting. Production OIDC onboarding, email verification, recovery, MFA, refresh/revocation remain. |
 | 03 | Tenant/project/environment foundation | Candidate implemented | Tenant-scoped project/environment APIs and cross-tenant negative tests. Current user model supports one tenant; multi-organization membership and full scoped RBAC remain. |
 | 04 | Integration Hub | Candidate implemented | Tenant-scoped provider configuration references secret IDs. Live provider adapters, OAuth and connection verification remain. |
 | 05 | Secrets and configuration | Candidate implemented | AES-256-GCM vault, metadata-only API and tenant isolation. External secret stores, rotation and key lifecycle remain. |
@@ -40,8 +40,7 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 ## Feature branch implementation details
 
-Branch: feat/shared-platform-foundation-review  
-Base commit after PR #15 reconciliation: 51aa914f20f64a1c42ff320a8d500ee698db88e2
+Integrated by PR #16 squash commit: 874d2e551d635a83cc7a9c84a5631e6055998b42
 
 Additive migrations introduced on this branch:
 - 20261107100000_AddPlatformIdentity
@@ -59,7 +58,7 @@ Tests added:
 - Baseline production policy decision.
 - Artifact checksum and cross-tenant download denial.
 
-Verification is pending. Do not mark these milestones Complete until hosted CI verifies compilation, migration application, API tests, worker execution and integrated Compose smoke on the exact reconciled PR head.
+Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: PostgreSQL migrations applied, API tests 73/73 passed, worker build passed, API container and smoke endpoints passed, and integrated Compose demo/storefront/catalogue/workspace smoke passed.
 
 ## Global implementation rules
 

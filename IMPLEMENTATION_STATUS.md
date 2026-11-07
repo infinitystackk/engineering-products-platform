@@ -106,7 +106,7 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
 - Verification status: GitHub Actions PR run 42361445819 passed all jobs. PR #15 was squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2. A local Docker/Compose execution was not performed here.
 
-## Shared platform foundation — implementation candidate (2026-11-07)
+## Shared platform foundation — integrated (PR #16, 2026-11-07)
 
 Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
 
@@ -123,9 +123,12 @@ Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa9
 - Documented API routes, configuration and explicit integration limitations.
 
 ### Verification status
-- Hosted CI has not yet been run for this branch; compile, migration and test results are pending PR validation.
-- No local .NET/Docker execution is claimed.
-- EF migrations are additive and the model snapshot was updated; generated SQL and PostgreSQL application must still be verified by CI.
+- GitHub Actions PR run `42363351241` passed all jobs on the exact PR head.
+- PostgreSQL migrations applied successfully; the model snapshot was verified with no additional generated migration.
+- API test suite: 73 passed, 0 failed, 0 skipped.
+- API container built and started; liveness, readiness, root and existing DevOps/Product Factory/IaC validation smoke endpoints passed.
+- Worker build/validation passed; integrated demo stack started and storefront/catalogue/workspace smoke tests passed.
+- No local .NET/Docker execution is claimed; verification was performed in hosted CI.
 - The in-process job queue is a single-instance POC; it is not a distributed queue or safe horizontal worker lease system.
 - Integration records are configuration only; provider connection checks/OAuth adapters are not implemented.
 - Secret vault uses one configured AES-256-GCM key version; key rotation and external secret-manager adapters remain incomplete.

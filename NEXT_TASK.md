@@ -3,29 +3,32 @@
 ## Current delivery state
 
 - Integration branch: develop.
-- Latest develop integration: PR #15 local environment hardening, squash-merged as 51aa914f20f64a1c42ff320a8d500ee698db88e2 after all PR checks passed.
+- PR #15 local environment hardening: merged after all CI checks passed.
+- PR #16 shared-platform foundation: merged as develop commit 874d2e551d635a83cc7a9c84a5631e6055998b42 after hosted CI passed.
 - Stable branch: main. Do not merge into main without explicit owner approval.
-- Shared-platform foundation: PR #16 open, branch feat/shared-platform-foundation-review. It is being reconciled with the latest develop after PR #15.
 - PR #10 remains closed without merge. Its identity/workspace work was reused selectively; unique IaC generator work remains preserved on its original branch.
 - PR #11 Product Factory publishing remains integrated.
 
-## Immediate next actions
+## Next implementation priorities
 
-1. Verify hosted CI on the reconciled PR #16 head.
-2. Fix actual compile, migration, API test, worker, or integrated demo failures.
-3. Merge PR #16 into develop only after required checks pass.
-4. Continue production identity lifecycle, distributed job execution, provider-specific integration validation, configurable policy enforcement, notifications delivery, and production artifact storage.
-5. Then proceed to marketplace commerce (User Portal and Admin Portal) in dependency order.
+1. Complete production identity lifecycle: OIDC account provisioning, email verification, recovery, MFA, refresh/revocation and multi-organization membership.
+2. Harden shared services: distributed durable job broker and atomic leases, provider-specific integration adapters/validation, secret rotation/external secret managers, configurable policy-as-code, email/webhook delivery, production artifact object storage and signed downloads.
+3. Build the User Portal and Admin Portal as separately deployable applications.
+4. Complete marketplace catalogue, vendor onboarding, moderation, cart, checkout, sandbox payments, orders, licensing, entitlements, secure downloads, commissions and payouts.
+5. Complete all fourteen engineering products with real workflows, Terraform, deployment, security, monitoring, tests and recovery.
+6. Complete cross-product integration, end-to-end demonstration and production readiness.
 
-## Current shared-platform scope
+## Current shared-platform limitations
 
-- Identity and tenant/project/environment foundation.
-- Tenant-scoped integrations and AES-256-GCM secret storage.
-- Versioned workflow definitions and persisted job execution.
-- Approval requests, separation of duties, baseline policy evaluation, audit and in-app notifications.
-- Tenant-scoped private artifact registry with checksum verification.
-
-Known limits are recorded in IMPLEMENTATION_STATUS.md and services/api/README.md. The current job queue is in-process/single-instance; integration provider validation is not implemented; the policy engine is a fixed baseline; the artifact store is local filesystem storage. Do not describe these as production integrations.
+The integrated shared-platform foundation is a verified POC, not yet production complete:
+- Identity local password flow is Development/Testing only; production OIDC provisioning and account lifecycle are outstanding.
+- User accounts currently belong to one tenant; multi-organization membership is outstanding.
+- Job queue is in-process/single-instance; a distributed durable broker and atomic leases are required.
+- Integrations store configuration and secret references; live provider adapters and connection checks are outstanding.
+- Secret vault uses AES-256-GCM key version 1; key rotation and cloud secret-manager adapters are outstanding.
+- Policy is a deterministic baseline, not configurable policy-as-code or an enforced execution gate across products.
+- Notifications are in-app only; email/webhook delivery remains.
+- Artifact storage is local private filesystem; production object storage, retention, malware scanning and signed URLs remain.
 
 ## Safety
 

@@ -51,7 +51,7 @@ No default production authority, client secret or tenant ID is committed. Fail c
 5. Add audit events and security test coverage.
 6. Configure a real test IdP and redirect URIs only after owner supplies issuer/client registration details.
 
-## Current implementation candidate (feature branch; not yet integrated)
+## Current implementation (integrated into develop via PR #16)
 
 The shared-platform foundation branch composes local Development/Testing sessions with the existing external bearer-token validation:
 
