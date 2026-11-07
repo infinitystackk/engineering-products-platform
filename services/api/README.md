@@ -82,3 +82,13 @@ Apply the additive EF migrations explicitly before using these APIs. The migrati
 - 20261107170000_AddTenantArtifactRegistry
 
 These APIs are integrated into develop. They are a verified local/CI POC, not a production deployment; the limitations above remain applicable.
+
+### Kubernetes Management — first operational slice
+
+- Tenant-admin-only `/api/kubernetes/clusters` supports registration, listing, credential rotation, connection testing, read-only inventory, snapshot history and disabling a connection.
+- Cluster bearer tokens are encrypted with the existing AES-256-GCM secret vault. The cluster API returns neither token nor secret ID. Use the existing `SECRETS__ENCRYPTIONKEY` configuration and rotate short-lived Kubernetes service-account tokens through the credential endpoint.
+- Configure an explicit hostname allowlist with `KUBERNETES__ALLOWEDHOSTS__0`, `KUBERNETES__ALLOWEDHOSTS__1`, etc. Endpoints must be HTTPS origins on port 443 or 6443. Redirects are disabled and normal TLS validation remains enabled. Apply outbound network restrictions as defense in depth.
+- The generic REST adapter reads `/version`, namespaces, nodes, pods and deployments. Inventory responses are limited to 2 MiB and 500 items per resource kind. Snapshots and audit events are persisted.
+- Apply `20261107180000_AddKubernetesManagement` using the reviewed migration workflow before starting the API.
+- The read-only service-account RBAC manifest and onboarding guide are in `deploy/kubernetes/engineering-platform-readonly-rbac.yaml` and `docs/products/kubernetes/README.md`.
+- The first slice does not yet provide provider-specific AKS/EKS/GKE provisioning, kubeconfig/client-certificate auth, private CA upload, manifest mutation, Helm operations or Argo CD integration. A Playwright mock journey is not evidence of a live cluster connection.
