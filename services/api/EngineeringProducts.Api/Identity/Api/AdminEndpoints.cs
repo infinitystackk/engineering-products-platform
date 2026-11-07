@@ -314,8 +314,10 @@ public static class AdminEndpoints
         if (row.listing.SubmissionStatus != "pending")
             return Results.Conflict(new { error = "Only a pending third-party listing can be moderated." });
         var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId, token);
-        var vendor = await db.Users.SingleOrDefaultAsync(x => x.Id.ToString() == row.listing.VendorSubjectId, token);
-        if (profile is null || vendor is null) return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
+        if (profile is null || !Guid.TryParse(row.listing.VendorSubjectId, out var vendorId))
+            return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
+        var vendor = await db.Users.SingleOrDefaultAsync(x => x.Id == vendorId, token);
+        if (vendor is null) return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
         if (decision == "approved")
         {
             if (!vendor.IsVendor || vendor.IsVendorSuspended || vendor.IsSuspended || !profile.IsPublic)
