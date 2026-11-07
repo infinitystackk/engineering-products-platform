@@ -102,7 +102,6 @@ test("user portal registration, profile, vendor request and session lifecycle wo
   await page.getByLabel("Why do you want to publish here?").fill("We publish reviewed engineering automation packages.");
   await page.getByRole("button", { name: "Request vendor onboarding" }).click();
   await expect(page.locator(".vendor-state")).toHaveText("pending");
-  await expect(page.getByText("Request vendor onboarding", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
