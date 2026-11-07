@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Identity.Application;
@@ -22,6 +23,7 @@ public sealed record SessionResponse(AccountResponse User, DateTimeOffset Expire
 public sealed record UpdateProfileRequest(string DisplayName);
 public sealed record VendorOnboardingRequest(string BusinessName, string? Website, string Reason);
 public sealed record VendorOnboardingResponse(Guid Id, string BusinessName, string? Website, string Reason, string Status, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc);
+public sealed record VendorOnboardingDetails(string BusinessName, string? Website, string Reason);
 
 public static partial class IdentityEndpoints
 {
@@ -205,12 +207,15 @@ public static partial class IdentityEndpoints
         var website = request.Website?.Trim();
         var reason = request.Reason?.Trim();
         var validWebsite = string.IsNullOrEmpty(website) || (website.Length <= 240 && Uri.TryCreate(website, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
-        if (string.IsNullOrWhiteSpace(businessName) || businessName.Length > 120 || !validWebsite || string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["vendorOnboarding"] = ["Provide a business name (maximum 120 characters), an optional HTTP(S) website (maximum 240 characters), and a reason (maximum 1000 characters)."] });
+        if (string.IsNullOrWhiteSpace(businessName) || businessName.Length > 120 || !validWebsite || string.IsNullOrWhiteSpace(reason) || reason.Length > 600)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["vendorOnboarding"] = ["Provide a business name (maximum 120 characters), an optional HTTP(S) website (maximum 240 characters), and a reason (maximum 600 characters)."] });
+        var detailsJson = JsonSerializer.Serialize(new VendorOnboardingDetails(businessName, website, reason));
+        if (detailsJson.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["vendorOnboarding"] = ["The combined vendor application details are too long."] });
         var existing = await db.Approvals.Where(x => x.TenantId == tenantId && x.RequestedBySubjectId == userId.ToString() && x.Action == "vendor.onboarding" && (x.Status == "pending" || x.Status == "approved")).OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(token);
         if (existing is not null) return Results.Conflict(ToVendorOnboardingResponse(existing));
         var now = DateTimeOffset.UtcNow;
-        var approval = new PlatformApprovalRequest { Id = Guid.NewGuid(), TenantId = tenantId, RequestedBySubjectId = userId.ToString(), RequiredRole = "product-moderator", Action = "vendor.onboarding", Resource = userId.ToString(), Reason = $"Business: {businessName}; Website: {website ?? "not provided"}; Request: {reason}", Status = "pending", CreatedAtUtc = now };
+        var approval = new PlatformApprovalRequest { Id = Guid.NewGuid(), TenantId = tenantId, RequestedBySubjectId = userId.ToString(), RequiredRole = "product-moderator", Action = "vendor.onboarding", Resource = userId.ToString(), Reason = detailsJson, Status = "pending", CreatedAtUtc = now };
         db.Approvals.Add(approval);
         db.AuditEvents.Add(Audit("vendor.onboarding-requested", tenantId, userId, approval.Id.ToString(), now));
         await db.SaveChangesAsync(token);
@@ -219,14 +224,9 @@ public static partial class IdentityEndpoints
 
     private static VendorOnboardingResponse ToVendorOnboardingResponse(PlatformApprovalRequest request)
     {
-        var parts = request.Reason.Split(';', 3);
-        var business = parts[0].Replace("Business: ", "", StringComparison.Ordinal);
-        var websitePart = parts.Length > 1 ? parts[1].Trim() : "Website: not provided";
-        var website = websitePart.StartsWith("Website: ", StringComparison.Ordinal) ? websitePart[9..] : "not provided";
-        if (website == "not provided") website = null;
-        var reasonPart = parts.Length > 2 ? parts[2].Trim() : "Request: ";
-        var reason = reasonPart.StartsWith("Request: ", StringComparison.Ordinal) ? reasonPart[9..] : reasonPart;
-        return new VendorOnboardingResponse(request.Id, business, website, reason, request.Status, request.CreatedAtUtc, request.DecidedAtUtc);
+        var details = JsonSerializer.Deserialize<VendorOnboardingDetails>(request.Reason)
+            ?? new VendorOnboardingDetails("Vendor application", null, "Details unavailable.");
+        return new VendorOnboardingResponse(request.Id, details.BusinessName, details.Website, details.Reason, request.Status, request.CreatedAtUtc, request.DecidedAtUtc);
     }
 
     private static bool TryAccountContext(ClaimsPrincipal principal, out Guid userId, out Guid tenantId) =>
