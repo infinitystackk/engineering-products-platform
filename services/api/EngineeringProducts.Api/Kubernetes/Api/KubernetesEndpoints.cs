@@ -11,10 +11,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Kubernetes.Api;
 
-public sealed record CreateKubernetesClusterRequest(string Name, string Endpoint, string BearerToken);
+public sealed record CreateKubernetesClusterRequest(string Name, string Endpoint, string BearerToken, Guid? ProjectId = null);
 public sealed record RotateKubernetesCredentialRequest(string BearerToken);
 public sealed record KubernetesClusterResponse(
-    Guid Id, string Name, string Endpoint, string Status, string? KubernetesVersion,
+    Guid Id, Guid? ProjectId, string Name, string Endpoint, string Status, string? KubernetesVersion,
     DateTimeOffset? LastConnectedAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record KubernetesSnapshotResponse(Guid Id, DateTimeOffset CapturedAtUtc, int NamespaceCount, int NodeCount, int PodCount, int DeploymentCount);
 
@@ -63,6 +63,9 @@ public static class KubernetesEndpoints
         if (string.IsNullOrWhiteSpace(request.BearerToken) || request.BearerToken.Length > 8192 ||
             request.BearerToken.Any(char.IsControl))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["bearerToken"] = ["Provide a valid bearer token (maximum 8192 characters)."] });
+        if (request.ProjectId.HasValue && !await db.Projects.AnyAsync(
+            x => x.Id == request.ProjectId.Value && x.TenantId == tenantId && x.Status == "active", token))
+            return Results.NotFound();
         if (!vault.IsConfigured)
             return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Secret encryption is not configured.");
         if (await db.KubernetesClusters.AnyAsync(x => x.TenantId == tenantId && x.Name == name, token))
@@ -81,7 +84,7 @@ public static class KubernetesEndpoints
         };
         var cluster = new PlatformKubernetesCluster
         {
-            Id = clusterId, TenantId = tenantId, CredentialSecretId = secretId,
+            Id = clusterId, TenantId = tenantId, ProjectId = request.ProjectId, CredentialSecretId = secretId,
             Name = name, Endpoint = endpoint.GetLeftPart(UriPartial.Authority),
             Status = "configured", CreatedAtUtc = now, UpdatedAtUtc = now
         };
@@ -288,7 +291,7 @@ public static class KubernetesEndpoints
     }
 
     private static KubernetesClusterResponse ToResponse(PlatformKubernetesCluster x) =>
-        new(x.Id, x.Name, x.Endpoint, x.Status, x.KubernetesVersion,
+        new(x.Id, x.ProjectId, x.Name, x.Endpoint, x.Status, x.KubernetesVersion,
             x.LastConnectedAtUtc, x.CreatedAtUtc, x.UpdatedAtUtc);
 
     private static PlatformAuditEvent Audit(
