@@ -1,5 +1,14 @@
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Workspaces.Domain;
+using EngineeringProducts.Api.Secrets.Domain;
+using EngineeringProducts.Api.Integrations.Domain;
+using EngineeringProducts.Api.Workflows.Domain;
+using EngineeringProducts.Api.Jobs.Domain;
+using EngineeringProducts.Api.Approvals.Domain;
+using EngineeringProducts.Api.Notifications.Domain;
+using EngineeringProducts.Api.Artifacts.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -9,6 +18,18 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<ProductRecord> Products => Set<ProductRecord>();
     public DbSet<ProductRelease> ProductReleases => Set<ProductRelease>();
     public DbSet<CatalogueListing> CatalogueListings => Set<CatalogueListing>();
+    public DbSet<PlatformTenant> Tenants => Set<PlatformTenant>();
+    public DbSet<PlatformUser> Users => Set<PlatformUser>();
+    public DbSet<PlatformAuditEvent> AuditEvents => Set<PlatformAuditEvent>();
+    public DbSet<PlatformProject> Projects => Set<PlatformProject>();
+    public DbSet<PlatformEnvironment> Environments => Set<PlatformEnvironment>();
+    public DbSet<PlatformSecret> Secrets => Set<PlatformSecret>();
+    public DbSet<PlatformIntegration> Integrations => Set<PlatformIntegration>();
+    public DbSet<PlatformWorkflowDefinition> Workflows => Set<PlatformWorkflowDefinition>();
+    public DbSet<PlatformJob> Jobs => Set<PlatformJob>();
+    public DbSet<PlatformApprovalRequest> Approvals => Set<PlatformApprovalRequest>();
+    public DbSet<PlatformNotification> Notifications => Set<PlatformNotification>();
+    public DbSet<PlatformArtifact> Artifacts => Set<PlatformArtifact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,6 +79,177 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.Summary).HasMaxLength(1000).IsRequired();
             entity.HasIndex(x => x.ProductId).IsUnique();
             entity.HasIndex(x => new { x.IsPublished, x.Category, x.SortOrder });
+        });
+
+
+        modelBuilder.Entity<PlatformTenant>(entity =>
+        {
+            entity.ToTable("tenants", "platform_identity");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+            entity.HasIndex(x => x.Slug).IsUnique();
+        });
+
+        modelBuilder.Entity<PlatformUser>(entity =>
+        {
+            entity.ToTable("users", "platform_identity");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).HasMaxLength(254).IsRequired();
+            entity.Property(x => x.NormalizedEmail).HasMaxLength(254).IsRequired();
+            entity.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.PasswordHash).HasMaxLength(512).IsRequired();
+            entity.Property(x => x.TenantRole).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.NormalizedEmail).IsUnique();
+            entity.HasIndex(x => x.TenantId);
+            entity.HasOne(x => x.Tenant).WithMany(x => x.Users)
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformAuditEvent>(entity =>
+        {
+            entity.ToTable("audit_events", "platform_identity");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Action).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Target).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Outcome).HasMaxLength(24).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.ActorUserId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<PlatformProject>(entity =>
+        {
+            entity.ToTable("projects", "platform_workspace");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.Name });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformEnvironment>(entity =>
+        {
+            entity.ToTable("environments", "platform_workspace");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Tier).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.Slug }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<PlatformSecret>(entity =>
+        {
+            entity.ToTable("secrets", "platform_secrets");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Ciphertext).HasColumnType("text").IsRequired();
+            entity.Property(x => x.Nonce).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.AuthenticationTag).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.KeyVersion).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformIntegration>(entity =>
+        {
+            entity.ToTable("integrations", "platform_integrations", table =>
+                table.HasCheckConstraint("CK_integrations_Status", "\"Status\" IN ('configured', 'disabled')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Provider).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ConfigurationJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Provider, x.Name }).IsUnique();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<PlatformWorkflowDefinition>(entity =>
+        {
+            entity.ToTable("workflow_definitions", "platform_workflows");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Version).IsRequired();
+            entity.Property(x => x.DefinitionJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformJob>(entity =>
+        {
+            entity.ToTable("jobs", "platform_jobs", table =>
+            {
+                table.HasCheckConstraint("CK_jobs_Status", "\"Status\" IN ('pending', 'running', 'completed', 'failed')");
+                table.HasCheckConstraint("CK_jobs_Attempts", "\"Attempts\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.InputJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.Property(x => x.Error).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformWorkflowDefinition>().WithMany().HasForeignKey(x => x.WorkflowDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformApprovalRequest>(entity =>
+        {
+            entity.ToTable("approval_requests", "platform_approvals", table =>
+                table.HasCheckConstraint("CK_approval_requests_Status", "\"Status\" IN ('pending', 'approved', 'rejected')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RequestedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.RequiredRole).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Action).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Resource).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.DecidedBySubjectId).HasMaxLength(200);
+            entity.Property(x => x.DecisionReason).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformNotification>(entity =>
+        {
+            entity.ToTable("notifications", "platform_notifications");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RecipientSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.RecipientSubjectId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.RecipientSubjectId, x.IsRead });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<PlatformArtifact>(entity =>
+        {
+            entity.ToTable("artifacts", "platform_artifacts", table =>
+                table.HasCheckConstraint("CK_artifacts_ByteLength", "\"ByteLength\" >= 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Version).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.StorageKey).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         base.OnModelCreating(modelBuilder);

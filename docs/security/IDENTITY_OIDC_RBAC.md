@@ -50,3 +50,16 @@ No default production authority, client secret or tenant ID is committed. Fail c
 4. Add tenant filters/constraints and negative isolation tests.
 5. Add audit events and security test coverage.
 6. Configure a real test IdP and redirect URIs only after owner supplies issuer/client registration details.
+
+## Current implementation candidate (feature branch; not yet integrated)
+
+The shared-platform foundation branch composes local Development/Testing sessions with the existing external bearer-token validation:
+
+- External bearer tokens continue to use configured Authentication:Authority and Authentication:Audience, with issuer, audience, signature, lifetime and role validation.
+- Development/Testing registration and login use ASP.NET password hashing and a short-lived HttpOnly cookie. Production registration/login routes return 503; they are not a production password identity system.
+- The cookie uses SameSite=Strict, HttpOnly and a secure flag outside Development. The authentication selector gives an explicit Authorization bearer header precedence over the cookie.
+- Local session signing requires Authentication:Jwt:SigningKey outside Development/Testing. Keep it in a secret manager; never commit it.
+- Tenant and project workspace APIs scope reads and writes using the validated tenant_id claim and tenant ownership predicates. Client-supplied tenant IDs are not accepted as the authorization source.
+- The current account model associates one user with one tenant and a single tenant role. Multi-organization membership, role assignment workflows, refresh/revocation and OIDC user provisioning remain future work.
+
+The local password flow is not enabled in Production. A production deployment still requires a real OIDC authority, API audience, role-claim mapping and authorized role provisioning. The tenant-admin role created by self-registration is scoped only to the newly created tenant; it is not a platform administrator role.

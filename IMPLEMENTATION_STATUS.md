@@ -96,3 +96,38 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - API suite: 63 passed, 0 failed. Compose configuration validated. Rebuilt API health returned Healthy, the catalogue returned the existing sample product, anonymous draft creation returned HTTP 401, and the storefront returned HTTP 200.
 - Local artifact storage is a persistent private Compose volume for development only. No public downloads, malware scanner, live identity-provider configuration, customer orders, entitlements, payments, or deployment execution are implemented.
 - Changes remain uncommitted on `main`; pre-existing unrelated working-tree changes were preserved.
+
+## Shared platform foundation — implementation candidate (2026-11-07)
+
+Branch: `feat/shared-platform-foundation` (based on develop `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`). This work is not integrated until its PR checks pass and the PR is merged.
+
+### Implemented in this candidate
+- Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
+- Added additive migrations after the existing Product Factory publishing migration for platform identity, workspaces, secrets/integrations, workflow/jobs/approvals/notifications, and tenant artifacts.
+- Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
+- Added password-hashed Development/Testing registration/login, logout, current-account/tenant endpoints, and tenant-scoped project/environment APIs.
+- Added AES-256-GCM encrypted secret storage with metadata-only API responses, tenant-scoped secret references, and allowlisted integration configuration.
+- Added immutable workflow definition versions, a persisted job record, a bounded in-process queue, a hosted worker, startup recovery of pending jobs, and a real notification-create workflow step.
+- Added tenant-admin approval requests, separation-of-duties check preventing self-approval, decision notifications, audit events, and a deterministic baseline policy evaluation endpoint.
+- Added tenant-scoped private filesystem artifact uploads, version metadata, SHA-256 verification on download, and cross-tenant access checks.
+- Added focused API tests for registration, tenant workspace isolation, encrypted secrets, integration secret references, workflow execution, approval separation-of-duties, policy decisions, artifact integrity and cross-tenant downloads.
+- Documented API routes, configuration and explicit integration limitations.
+
+### Verification status
+- Hosted CI has not yet been run for this branch; compile, migration and test results are pending PR validation.
+- No local .NET/Docker execution is claimed.
+- EF migrations are additive and the model snapshot was updated; generated SQL and PostgreSQL application must still be verified by CI.
+- The in-process job queue is a single-instance POC; it is not a distributed queue or safe horizontal worker lease system.
+- Integration records are configuration only; provider connection checks/OAuth adapters are not implemented.
+- Secret vault uses one configured AES-256-GCM key version; key rotation and external secret-manager adapters remain incomplete.
+- Policy rules are a fixed baseline, not configurable policy-as-code.
+- Workflow v1.0 supports notification creation only.
+- Artifact storage is private local filesystem storage, not production object storage or signed URL distribution.
+- Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
+
+### Next
+1. Verify PR #15's CI and resolve its Compose startup validation, without mixing it into this branch.
+2. Open and verify a focused PR for this shared-platform foundation.
+3. Fix all compile, migration and test failures from hosted CI.
+4. Reconcile with the latest develop after PR #15 is merged; do not force-push or merge to main.
+5. Continue strengthening the partial shared services before starting marketplace commerce.

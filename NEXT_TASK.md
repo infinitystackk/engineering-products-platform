@@ -1,22 +1,31 @@
 # Next Task
 
-Active milestone: authenticated vendor product publishing slice. The current uncommitted implementation is on `main`; see `IMPLEMENTATION_STATUS.md` for verified results and local modifications.
+## Current delivery state
 
-## Next implementation sequence
+- Integration branch: develop (stable target for reviewed feature PRs).
+- Stable branch: main (do not merge without explicit owner approval).
+- Shared-platform implementation candidate: feat/shared-platform-foundation, based on develop commit bd0b70c2f63f688c4bed887cb7f7b6617fcf2345. It contains Prompts 02-08 foundation slices and is not yet integrated.
+- Local environment hardening is tracked separately in PR #15. Do not mix its changes into the shared-platform feature branch; reconcile against the latest develop after PR #15 is resolved.
+- PR #10 was closed without merge. Its identity/workspace files were used as a source reference; its branch and other unique IaC work remain preserved.
 
-1. Configure a real OIDC authority/audience and provision vendor/publisher roles; add issuer/signature and role-mapping integration coverage.
-2. Implement customer identity and order creation with a sandbox-only payment provider.
-3. Add purchase entitlements and immutable order/version references.
-4. Add authorized artifact downloads using short-lived URLs, audit events, expiry and revocation; first replace local filesystem storage with a private production object-store adapter and define quarantine retention/scanning gates.
-5. Add deployment orchestration only after artifact authorization, approval, isolation, and audit controls are in place.
+## Immediate next actions
 
-## Current publishing slice
+1. Open/verify the shared-platform foundation PR and run hosted API, PostgreSQL migration, worker and Compose checks.
+2. Fix every real compile, migration, test or runtime failure before merge.
+3. Reconcile the feature branch with the latest develop, preserving PR #15 and all existing Product Factory publishing behavior.
+4. Merge only into develop after review and required checks pass.
+5. Continue the remaining identity gaps (OIDC account provisioning, verification/recovery, session revocation, MFA and multi-organization memberships) before marketplace commerce.
 
-- Vendor drafts and uploads require authenticated `sub` and `role=vendor` claims.
-- Product releases are validated without extraction/execution, retained privately, and published only by `role=product-publisher`.
-- API tests cover anonymous/forbidden access, ownership isolation, ZIP size/malformed/checksum failures, duplicate versions, and controlled publication.
-- Production OIDC provider, malware/secret scanning, private object storage, purchases, entitlements, downloads, payments, and deployment orchestration are not complete.
+## Current shared-platform scope
+
+- Identity and tenant workspace foundation.
+- Tenant-scoped integrations and AES-256-GCM secret storage.
+- Persisted versioned workflow definitions and job execution.
+- Approval requests, separation-of-duties, baseline policy evaluation and in-app notifications.
+- Tenant-scoped private artifact registry with checksum verification.
+
+Known limits are recorded in IMPLEMENTATION_STATUS.md and services/api/README.md. The current job queue is in-process/single-instance; integration provider validation is not implemented; the policy engine is a fixed baseline; the artifact store is local filesystem storage. Do not describe these as production integrations.
 
 ## Safety
 
-Inspect `git status --short` and preserve local modifications. No reset/clean/force push. Keep `main` and `develop`; preserve branches with open PRs. No live cloud apply, production deployment, external provider operation or live payment activation.
+Preserve existing branches, PRs, migrations and data. No force push, reset, clean, branch deletion or database-volume deletion. No production deployment, paid cloud provisioning, live payment activation or destructive infrastructure apply without explicit approval.
