@@ -185,6 +185,14 @@ public static class KubernetesEndpoints
             await db.SaveChangesAsync(token);
             return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored cluster credential could not be decrypted.");
         }
+        catch (FormatException)
+        {
+            cluster.Status = "connection-failed";
+            cluster.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.connection-tested", clusterId.ToString(), "failure", cluster.UpdatedAtUtc));
+            await db.SaveChangesAsync(token);
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored cluster credential envelope is invalid.");
+        }
         catch (InvalidOperationException)
         {
             return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API response was invalid or exceeded the configured size limit.");
@@ -261,6 +269,10 @@ public static class KubernetesEndpoints
         catch (JsonException)
         {
             return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API returned invalid inventory data.");
+        }
+        catch (FormatException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored cluster credential envelope is invalid.");
         }
         catch (InvalidOperationException)
         {
