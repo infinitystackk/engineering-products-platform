@@ -244,6 +244,97 @@ public static class AdminEndpoints
         return Results.Ok(new { approval.Id, approval.Status, approval.DecisionReason, approval.DecidedAtUtc, user.IsVendor, user.IsVendorSuspended, user.IsSuspended, user.TenantRole });
     }
 
+    private static async Task<IResult> ListListingsAsync(ClaimsPrincipal principal, PlatformDbContext db, string? status, int? limit, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        var query = from listing in db.CatalogueListings.AsNoTracking()
+                    join product in db.Products.AsNoTracking() on listing.ProductId equals product.Id
+                    join vendor in db.VendorProfiles.AsNoTracking() on listing.VendorSubjectId equals vendor.VendorSubjectId
+                    where listing.ListingType == "third-party"
+                    select new { listing, product, vendor };
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToLowerInvariant();
+            if (normalized is not ("draft" or "pending" or "approved" or "rejected" or "changes-requested"))
+                return Results.BadRequest(new { error = "Unsupported listing review status." });
+            query = query.Where(x => x.listing.SubmissionStatus == normalized);
+        }
+        var rows = await query.OrderByDescending(x => x.listing.UpdatedAtUtc)
+            .Take(Math.Clamp(limit ?? 100, 1, 250)).ToListAsync(token);
+        var ids = rows.Select(x => x.product.Id).ToArray();
+        var latest = await db.ProductReleases.AsNoTracking()
+            .Where(x => ids.Contains(x.ProductId) && x.Status == "published" && x.PublishedAtUtc != null)
+            .GroupBy(x => x.ProductId)
+            .Select(group => new { ProductId = group.Key, Version = group.OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).First() })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Version, token);
+        var result = rows.Select(x => new AdminListingResponse(
+            x.product.Id, x.listing.Id, x.product.Slug, x.product.Name, x.vendor.BusinessName, x.vendor.Slug,
+            x.listing.Category, x.listing.Summary, x.listing.SubmissionStatus,
+            ReadJsonList(x.listing.TagsJson), ReadJsonList(x.listing.SupportedPlatformsJson),
+            x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
+            latest.GetValueOrDefault(x.product.Id), x.listing.UpdatedAtUtc)).ToArray();
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> DecideListingAsync(Guid productId, AdminListingDecisionRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var actorId))
+            return Results.Unauthorized();
+        var decision = request.Decision?.Trim().ToLowerInvariant();
+        var reason = request.Reason?.Trim();
+        if (decision is not ("approved" or "rejected" or "changes-requested") ||
+            string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose approved, rejected or changes-requested and provide a reason of at most 1000 characters."] });
+
+        var row = await db.CatalogueListings.Join(db.Products, listing => listing.ProductId, product => product.Id,
+            (listing, product) => new { listing, product })
+            .SingleOrDefaultAsync(x => x.product.Id == productId && x.listing.ListingType == "third-party", token);
+        if (row is null) return Results.NotFound();
+        if (row.listing.SubmissionStatus != "pending")
+            return Results.Conflict(new { error = "Only a pending third-party listing can be moderated." });
+        var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId, token);
+        var vendor = await db.Users.SingleOrDefaultAsync(x => x.Id.ToString() == row.listing.VendorSubjectId, token);
+        if (profile is null || vendor is null) return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
+        if (decision == "approved")
+        {
+            if (!vendor.IsVendor || vendor.IsVendorSuspended || vendor.IsSuspended || !profile.IsPublic)
+                return Results.Conflict(new { error = "Vendor access must be active before a listing can be approved." });
+            if (row.product.LifecycleStatus != "published" ||
+                !await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
+                return Results.Conflict(new { error = "A published product release is required before catalogue approval." });
+        }
+
+        var approval = await db.Approvals.Where(x => x.Action == "catalogue.listing" && x.Resource == productId.ToString() && x.Status == "pending")
+            .OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(token);
+        if (approval is null) return Results.Conflict(new { error = "The moderation request is missing or already decided." });
+        var now = DateTimeOffset.UtcNow;
+        row.listing.SubmissionStatus = decision!;
+        row.listing.IsPublished = decision == "approved";
+        row.listing.UpdatedAtUtc = now;
+        approval.Status = decision!;
+        approval.DecidedBySubjectId = actorId.ToString();
+        approval.DecisionReason = reason;
+        approval.DecidedAtUtc = now;
+        db.Notifications.Add(new PlatformNotification
+        {
+            Id = Guid.NewGuid(), TenantId = profile.TenantId, RecipientSubjectId = vendor.Id.ToString(),
+            Title = decision == "changes-requested" ? "Product listing needs changes" : "Product listing " + decision,
+            Message = reason, CreatedAtUtc = now
+        });
+        db.AuditEvents.Add(Audit(profile.TenantId, actorId, "admin.listing-" + decision, productId.ToString(), "succeeded", now));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { productId, row.listing.SubmissionStatus, row.listing.IsPublished, approval.DecisionReason, approval.DecidedAtUtc });
+    }
+
+    private static string[] ReadJsonList(string json)
+    {
+        try { return JsonSerializer.Deserialize<string[]>(json) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
     private static async Task<IResult> ListAuditAsync(ClaimsPrincipal principal, PlatformDbContext db, int? limit, CancellationToken token)
     {
         if (!HasAnyRole(principal, "support-admin", "platform-admin", "super-admin"))
