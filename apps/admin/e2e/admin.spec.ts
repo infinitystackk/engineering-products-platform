@@ -35,3 +35,29 @@ test("ordinary customer account cannot enter the admin portal", async ({ page })
   await expect(page.getByRole("heading", { name: "Secure sign in" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Platform at a glance." })).toHaveCount(0);
 });
+
+
+test("platform administrator can inspect read-only operational inventory", async ({ page }) => {
+  let authenticated = false;
+  await page.route("**/api/identity/login", route => { authenticated = true; return route.fulfill({ status: 200, json: { user: { userId: "22222222-2222-4222-8222-222222222222" } } }); });
+  await page.route("**/api/identity/me", route => authenticated
+    ? route.fulfill({ status: 200, json: { userId: "22222222-2222-4222-8222-222222222222", email: "admin@example.test", displayName: "Platform Operator", tenantRole: "tenant-admin" } })
+    : route.fulfill({ status: 401, json: { title: "Unauthorized" } }));
+  await page.route("**/api/admin/me", route => route.fulfill({ status: 200, json: { subjectId: "22222222-2222-4222-8222-222222222222", roles: ["platform-admin"] } }));
+  await page.route("**/api/admin/dashboard", route => route.fulfill({ status: 200, json: { users: 17, tenants: 4, pendingVendorApplications: 2, pendingProductListings: 1, publishedProducts: 9, suspendedUsers: 1, generatedAtUtc: new Date().toISOString() } }));
+  await page.route("**/api/admin/operations/", route => route.fulfill({ status: 200, json: { apiStatus: "running", databaseStatus: "connected", pendingJobs: 3, runningJobs: 1, failedJobs: 2, configuredIntegrations: 4, storedArtifacts: 12, backupStatus: "unknown", generatedAtUtc: new Date().toISOString() } }));
+  await page.route("**/api/admin/operations/jobs**", route => route.fulfill({ status: 200, json: [{ id: "job-1", tenantId: "tenant-1", workflowDefinitionId: "workflow-1", status: "failed", attempts: 2, error: "Workflow execution failed.", createdAtUtc: new Date().toISOString(), startedAtUtc: null, completedAtUtc: null }] }));
+  await page.route("**/api/admin/operations/integrations**", route => route.fulfill({ status: 200, json: [{ id: "integration-1", tenantId: "tenant-1", name: "Build repository", provider: "github", status: "configured", credentialReferencePresent: true, createdAtUtc: new Date().toISOString(), updatedAtUtc: new Date().toISOString() }] }));
+
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByLabel("Password").fill("not-a-real-password");
+  await page.getByRole("button", { name: "Sign in to Admin Portal" }).click();
+  await page.getByRole("button", { name: "Operations" }).click();
+
+  await expect(page.getByRole("heading", { name: "Operational control." })).toBeVisible();
+  await expect(page.getByText("connected", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Worker jobs" })).toBeVisible();
+  await expect(page.getByText("Build repository")).toBeVisible();
+  await expect(page.getByText("Backup verification is not integrated", { exact: false })).toBeVisible();
+});
