@@ -3,7 +3,7 @@
 **Audit date:** 2026-11-07  
 **Repository:** `Ravi-kumar532/engineering-products-platform`  
 **Governing specification:** [PROJECT_SPECIFICATION.md](PROJECT_SPECIFICATION.md)  
-**Audited integration commit:** `develop` — `6a185d20b944d3a291c6f9d478632be55857dc08`  
+**Audited integration commit:** `develop` — `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`  
 **Stable branch:** `main` — `0343ab2d2e6d2acd755d3b936152787803069ebb`  
 **Audit scope:** GitHub remote repository, current branch refs, source tree, selected implementation files, tests, workflows and pull requests. No local checkout was available; local uncommitted changes and local runtime state are therefore unknown.
 
@@ -159,6 +159,7 @@ Remote refs visible during this audit:
 Pull requests:
 - [PR #10](https://github.com/Ravi-kumar532/engineering-products-platform/pull/10) is open and draft, head `codex/multicloud-infra-factory`, base `develop`. It contains 17 commits ahead and is 2 commits behind `develop`; compare reports **diverged**. Do not treat it as merged or assume it can be fast-forwarded without reconciliation.
 - [PR #11](https://github.com/Ravi-kumar532/engineering-products-platform/pull/11) is merged into `develop`.
+- [PR #13](https://github.com/Ravi-kumar532/engineering-products-platform/pull/13) was merged into `develop` at `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345` after both workflow runs passed all three jobs. The merge contains configurable Compose host ports; default local ports remain unchanged.
 
 Branch protection:
 - GitHub branch metadata reported `protected: false` for `main`, `develop` and the PR #10 feature branch. Required checks/rulesets were not enabled at the time of inspection.
@@ -225,7 +226,14 @@ This section records the follow-up recovery work. It does not change the audited
 
 ### Recovery decision
 
-- PR #13: one full CI run passed; a duplicate run remained in progress at the time recorded. Keep PR open until all runs/checks for the current head are terminal and successful.
-- PR #10: reconciliation remains blocked. Preserve the existing branch and PR; do not merge it into develop or treat its feature work as integrated.
+- PR #13: both workflow runs for head `8f3714384f6b099f37123011f984f45040b11382` completed successfully across all three jobs. PR #13 was merged to develop at `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`.
+- PR #10: reconciliation remains blocked. After PR #13, current `develop` is `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`; its divergence must be re-evaluated against this head before any future reconciliation. Preserve the existing branch and PR; do not merge it into develop or treat its feature work as integrated.
 - PR #11 and PR #12 remain preserved. No changes were made to `main`.
-- Prompt 00 is not complete. Prompt 01 and unrelated product development remain out of scope until PR #13 checks are fully resolved and PR #10 is safely reconciled and verified.
+- Prompt 00 is not complete. PR #13 is resolved and integrated; PR #10 reconciliation and its combined-tree validation remain outstanding. Prompt 01 and unrelated product development remain out of scope.
+
+
+### Post-merge verification
+
+- PR #13 merged successfully; merge commit: `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`.
+- `develop` now points to that merge commit. PR #11 remains merged. PR #12 remains open/draft and its ledger branch is preserved.
+- PR #10 head remains `14dde9383957d51c4d47b412bc27abf197a6c1b1`; no PR #10 commits or refs were changed.
