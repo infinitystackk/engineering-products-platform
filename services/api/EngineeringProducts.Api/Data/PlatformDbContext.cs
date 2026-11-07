@@ -18,6 +18,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<ProductRecord> Products => Set<ProductRecord>();
     public DbSet<ProductRelease> ProductReleases => Set<ProductRelease>();
     public DbSet<CatalogueListing> CatalogueListings => Set<CatalogueListing>();
+    public DbSet<VendorProfile> VendorProfiles => Set<VendorProfile>();
     public DbSet<PlatformTenant> Tenants => Set<PlatformTenant>();
     public DbSet<PlatformUser> Users => Set<PlatformUser>();
     public DbSet<PlatformAuditEvent> AuditEvents => Set<PlatformAuditEvent>();
@@ -73,12 +74,49 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 
         modelBuilder.Entity<CatalogueListing>(entity =>
         {
-            entity.ToTable("listings", "catalogue");
+            entity.ToTable("listings", "catalogue", table =>
+            {
+                table.HasCheckConstraint("CK_catalogue_listings_ListingType", "\"ListingType\" IN ('official', 'third-party')");
+                table.HasCheckConstraint("CK_catalogue_listings_SubmissionStatus", "\"SubmissionStatus\" IN ('draft', 'pending', 'approved', 'rejected', 'changes-requested')");
+                table.HasCheckConstraint("CK_catalogue_listings_PricingModel", "\"PricingModel\" IN ('free', 'one-time', 'subscription', 'quote')");
+                table.HasCheckConstraint("CK_catalogue_listings_PriceAmount", "\"PriceAmount\" IS NULL OR \"PriceAmount\" >= 0");
+                table.HasCheckConstraint("CK_catalogue_listings_PublicApproval", "NOT \"IsPublished\" OR \"SubmissionStatus\" = 'approved'");
+            });
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Category).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Summary).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.ListingType).HasMaxLength(24).HasDefaultValue("official").IsRequired();
+            entity.Property(x => x.SubmissionStatus).HasMaxLength(24).HasDefaultValue("approved").IsRequired();
+            entity.Property(x => x.VendorSubjectId).HasMaxLength(200);
+            entity.Property(x => x.TagsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.ScreenshotsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.DocumentationUrlsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.SupportedPlatformsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.DependenciesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.PricingModel).HasMaxLength(24).HasDefaultValue("free").IsRequired();
+            entity.Property(x => x.PriceAmount).HasPrecision(12, 2);
+            entity.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue("USD").IsRequired();
+            entity.Property(x => x.LicenseName).HasMaxLength(120).HasDefaultValue("Not specified").IsRequired();
+            entity.Property(x => x.LicenseTermsUrl).HasMaxLength(2000);
+            entity.Property(x => x.ReleaseNotes).HasMaxLength(4000).HasDefaultValue("").IsRequired();
             entity.HasIndex(x => x.ProductId).IsUnique();
             entity.HasIndex(x => new { x.IsPublished, x.Category, x.SortOrder });
+            entity.HasIndex(x => new { x.ListingType, x.SubmissionStatus, x.VendorSubjectId });
+        });
+
+        modelBuilder.Entity<VendorProfile>(entity =>
+        {
+            entity.ToTable("vendor_profiles", "catalogue");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.VendorSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Slug).HasMaxLength(140).IsRequired();
+            entity.Property(x => x.BusinessName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Website).HasMaxLength(2000);
+            entity.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.IsPublic).HasDefaultValue(false).IsRequired();
+            entity.HasIndex(x => x.VendorSubjectId).IsUnique();
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.HasIndex(x => new { x.IsPublic, x.Slug });
         });
 
 
