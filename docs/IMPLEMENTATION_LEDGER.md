@@ -365,3 +365,4 @@ Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: Postgre
 - Verification status: awaiting hosted CI on the feature PR. Playwright uses mocked API responses; no real cluster connection or cluster modification is claimed. Provider-specific AKS/EKS/GKE, kubeconfig/client certificates, private CA handling and all write operations remain out of scope.
 - Added optional project association to cluster connections; active project ownership is checked against the authenticated tenant and project selection is available in the UI.
 - Added optional project-scoped cluster ownership and a bounded latest-50 inventory snapshot retention policy.
+- Added a local Kind demo configuration and bootstrap script for a loopback-only API endpoint with read-only RBAC and a one-hour token; live execution remains unverified.
