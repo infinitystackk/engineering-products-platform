@@ -24,7 +24,8 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             from release in dbContext.ProductReleases.AsNoTracking()
                 .Where(item => item.ProductId == product.Id && item.Status == "published" && item.PublishedAtUtc != null)
                 .OrderByDescending(item => item.PublishedAtUtc).Take(1)
-            where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published"
+            where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published" &&
+                  (listing.ListingType == "official" || dbContext.VendorProfiles.Any(vendor => vendor.VendorSubjectId == listing.VendorSubjectId && vendor.IsPublic))
             select new { listing, product, release };
 
         if (!string.IsNullOrWhiteSpace(category))
@@ -89,6 +90,7 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             join product in dbContext.Products.AsNoTracking() on listing.ProductId equals product.Id
             join release in dbContext.ProductReleases.AsNoTracking() on product.Id equals release.ProductId
             where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published" &&
+                  (listing.ListingType == "official" || dbContext.VendorProfiles.Any(vendorProfile => vendorProfile.VendorSubjectId == listing.VendorSubjectId && vendorProfile.IsPublic)) &&
                   product.Slug == slug && release.Status == "published" && release.PublishedAtUtc != null
             orderby release.PublishedAtUtc descending
             select new { listing, product, release }
