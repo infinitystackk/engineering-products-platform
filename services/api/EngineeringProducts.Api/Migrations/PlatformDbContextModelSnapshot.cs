@@ -74,18 +74,59 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity<CatalogueListing>(entity =>
         {
-            entity.ToTable("listings", "catalogue");
+            entity.ToTable("listings", "catalogue", table =>
+            {
+                table.HasCheckConstraint("CK_catalogue_listings_ListingType", "\"ListingType\" IN ('official', 'third-party')");
+                table.HasCheckConstraint("CK_catalogue_listings_SubmissionStatus", "\"SubmissionStatus\" IN ('draft', 'pending', 'approved', 'rejected', 'changes-requested')");
+                table.HasCheckConstraint("CK_catalogue_listings_PricingModel", "\"PricingModel\" IN ('free', 'one-time', 'subscription', 'quote')");
+                table.HasCheckConstraint("CK_catalogue_listings_PriceAmount", "\"PriceAmount\" IS NULL OR \"PriceAmount\" >= 0");
+                table.HasCheckConstraint("CK_catalogue_listings_PublicApproval", "NOT \"IsPublished\" OR \"SubmissionStatus\" = 'approved'");
+            });
             entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
             entity.Property(x => x.ProductId).HasColumnType("uuid");
             entity.Property(x => x.Category).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
             entity.Property(x => x.Summary).IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)");
             entity.Property(x => x.IsPublished).HasColumnType("boolean");
             entity.Property(x => x.SortOrder).HasColumnType("integer");
+            entity.Property(x => x.ListingType).IsRequired().HasMaxLength(24).HasDefaultValue("official").HasColumnType("character varying(24)");
+            entity.Property(x => x.SubmissionStatus).IsRequired().HasMaxLength(24).HasDefaultValue("approved").HasColumnType("character varying(24)");
+            entity.Property(x => x.VendorSubjectId).HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.TagsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.ScreenshotsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.DocumentationUrlsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.SupportedPlatformsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.DependenciesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.PricingModel).IsRequired().HasMaxLength(24).HasDefaultValue("free").HasColumnType("character varying(24)");
+            entity.Property(x => x.PriceAmount).HasPrecision(12, 2).HasColumnType("numeric(12,2)");
+            entity.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("USD").HasColumnType("character varying(3)");
+            entity.Property(x => x.LicenseName).IsRequired().HasMaxLength(120).HasDefaultValue("Not specified").HasColumnType("character varying(120)");
+            entity.Property(x => x.LicenseTermsUrl).HasMaxLength(2000).HasColumnType("character varying(2000)");
+            entity.Property(x => x.ReleaseNotes).IsRequired().HasMaxLength(4000).HasDefaultValue("").HasColumnType("character varying(4000)");
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => x.ProductId).IsUnique();
             entity.HasIndex(x => new { x.IsPublished, x.Category, x.SortOrder });
+            entity.HasIndex(x => new { x.ListingType, x.SubmissionStatus, x.VendorSubjectId });
+        });
+
+        modelBuilder.Entity<VendorProfile>(entity =>
+        {
+            entity.ToTable("vendor_profiles", "catalogue");
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.VendorSubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(140).HasColumnType("character varying(140)");
+            entity.Property(x => x.BusinessName).IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property(x => x.Website).HasMaxLength(2000).HasColumnType("character varying(2000)");
+            entity.Property(x => x.Description).IsRequired().HasMaxLength(2000).HasColumnType("character varying(2000)");
+            entity.Property(x => x.IsPublic).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.VendorSubjectId).IsUnique();
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.HasIndex(x => new { x.IsPublic, x.Slug });
         });
 
         modelBuilder.Entity<PlatformTenant>(entity =>
