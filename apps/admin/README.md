@@ -37,3 +37,16 @@ In the integrated local stack, set \`.env\` from \`.env.example\` and run \`make
 ## Production boundary
 
 The local password login flow is Development/Testing-only. Production OIDC browser sign-in, email verification/recovery, refresh/revocation, external role provisioning and hardened multi-organization authorization are not claimed as complete; these remain shared identity work in Prompt 17. No payment, finance transaction or payout action is implemented here.
+
+
+## Operational inventory (Prompt 19 — in progress)
+
+The Operations workspace is a read-only operational inventory backed by the API:
+- Database connectivity is probed at request time; worker job counts are derived from persisted job records.
+- Platform administrators and support administrators can inspect bounded, cross-tenant job metadata and integration metadata.
+- Integration responses intentionally omit configuration JSON, secret identifiers and secret material. They report only whether a credential reference is present.
+- Artifact inventory reports persisted artifact-record counts, not filesystem/object-store capacity or integrity.
+- Backup status is reported as `unknown`; no backup provider, schedule, retention policy or restore verification is integrated.
+- Worker actions (retry/cancel/pause) are intentionally not exposed while the queue is a single-instance in-process channel without durable leases and concurrency-safe state transitions.
+
+This is not completion of the full Prompt 19 scope. Product/catalogue configuration beyond existing listing moderation, orders/refunds, payment reconciliation, payout approvals, integration lifecycle/connection tests, worker controls, backup verification and database/storage maintenance still require dedicated domain workflows and tests. Finance actions must remain non-executable until sandbox ledger, idempotency, authorization, reconciliation and audit controls exist.
