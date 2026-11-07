@@ -23,6 +23,7 @@ public static class AdminEndpoints
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/admin").RequireAuthorization("PlatformAdmin");
+        group.MapGet("/me", CurrentAdminAsync);
         group.MapGet("/dashboard", DashboardAsync);
         group.MapGet("/users", ListUsersAsync);
         group.MapGet("/users/{userId:guid}", GetUserAsync);
@@ -37,6 +38,17 @@ public static class AdminEndpoints
         principal.Claims.Any(claim =>
             (claim.Type == "role" || claim.Type == JwtSessionIssuer.TenantRoleClaim) &&
             roles.Contains(claim.Value, StringComparer.Ordinal));
+
+    private static IResult CurrentAdminAsync(ClaimsPrincipal principal)
+    {
+        var roles = principal.Claims
+            .Where(claim => claim.Type == "role" || claim.Type == JwtSessionIssuer.TenantRoleClaim)
+            .Select(claim => claim.Value)
+            .Where(role => role is "support-admin" or "product-moderator" or "finance-admin" or "platform-admin" or "super-admin")
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return roles.Length == 0 ? Results.Forbid() : Results.Ok(new { subjectId = principal.FindFirstValue("sub"), roles });
+    }
 
     private static async Task<IResult> DashboardAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
     {
