@@ -137,6 +137,34 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.Equal("changes-requested", (await dbVerify.Approvals.FindAsync(approvalId))!.Status);
     }
 
+    [Fact]
+    public async Task Suspended_local_session_is_rejected_on_subsequent_requests()
+    {
+        using var factory = new LocalIdentityWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var email = $"suspended-{Guid.NewGuid():N}@example.test";
+        using var registration = await client.PostAsJsonAsync("/api/identity/register", new
+        {
+            email, password = "StrongPassword123!", displayName = "Suspended User", tenantName = "Suspension Tenant"
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var cookie = Assert.Single(registration.Headers.GetValues("Set-Cookie")).Split(';', 2)[0];
+        var session = await registration.Content.ReadFromJsonAsync<SessionResponse>();
+        Assert.NotNull(session);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var user = await db.Users.FindAsync(session.User.UserId);
+            Assert.NotNull(user);
+            user.IsSuspended = true;
+            await db.SaveChangesAsync();
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/identity/me");
+        request.Headers.Add("Cookie", cookie);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
     {
         var request = new HttpRequestMessage(method, path);
