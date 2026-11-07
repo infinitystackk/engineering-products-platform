@@ -58,7 +58,7 @@ The shared-platform foundation branch composes local Development/Testing session
 - External bearer tokens continue to use configured Authentication:Authority and Authentication:Audience, with issuer, audience, signature, lifetime and role validation.
 - Development/Testing registration and login use ASP.NET password hashing and a short-lived HttpOnly cookie. Production registration/login routes return 503; they are not a production password identity system.
 - The cookie uses SameSite=Strict, HttpOnly and a secure flag outside Development. The authentication selector gives an explicit Authorization bearer header precedence over the cookie.
-- Local session signing requires Authentication:Jwt:SigningKey outside Development/Testing. Keep it in a secret manager; never commit it.
+- Local session signing is registered only in Development/Testing and uses an ephemeral key unless Authentication:Jwt:SigningKey is configured. Production does not register the local session scheme.
 - Tenant and project workspace APIs scope reads and writes using the validated tenant_id claim and tenant ownership predicates. Client-supplied tenant IDs are not accepted as the authorization source.
 - The current account model associates one user with one tenant and a single tenant role. Multi-organization membership, role assignment workflows, refresh/revocation and OIDC user provisioning remain future work.
 
