@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.Identity.Domain;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +19,9 @@ public sealed record RegisterAccountRequest(string Email, string Password, strin
 public sealed record LoginRequest(string Email, string Password);
 public sealed record AccountResponse(Guid UserId, Guid TenantId, string Email, string DisplayName, string TenantRole, DateTimeOffset CreatedAtUtc);
 public sealed record SessionResponse(AccountResponse User, DateTimeOffset ExpiresAtUtc);
+public sealed record UpdateProfileRequest(string DisplayName);
+public sealed record VendorOnboardingRequest(string BusinessName, string? Website, string Reason);
+public sealed record VendorOnboardingResponse(Guid Id, string BusinessName, string? Website, string Reason, string Status, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc);
 
 public static partial class IdentityEndpoints
 {
@@ -64,6 +68,18 @@ public static partial class IdentityEndpoints
         group.MapGet("/me", GetCurrentUser)
             .RequireAuthorization()
             .WithName("GetCurrentAccount");
+
+        group.MapPut("/profile", UpdateProfileAsync)
+            .RequireAuthorization()
+            .WithName("UpdateCurrentProfile");
+
+        group.MapGet("/vendor-onboarding", GetVendorOnboardingAsync)
+            .RequireAuthorization()
+            .WithName("GetVendorOnboardingStatus");
+
+        group.MapPost("/vendor-onboarding", RequestVendorOnboardingAsync)
+            .RequireAuthorization()
+            .WithName("RequestVendorOnboarding");
 
         group.MapGet("/tenant", (ClaimsPrincipal principal) =>
         {
@@ -160,6 +176,62 @@ public static partial class IdentityEndpoints
         return CreateSession(context, sessions, user, StatusCodes.Status200OK);
     }
 
+    private static async Task<IResult> UpdateProfileAsync(UpdateProfileRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!TryAccountContext(principal, out var userId, out var tenantId)) return Results.Unauthorized();
+        var displayName = request.DisplayName?.Trim();
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 120)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["displayName"] = ["Display name is required and must be at most 120 characters."] });
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId && x.TenantId == tenantId, token);
+        if (user is null) return Results.Unauthorized();
+        user.DisplayName = displayName;
+        user.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        db.AuditEvents.Add(Audit("account.profile-updated", tenantId, userId, userId.ToString(), user.UpdatedAtUtc));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new AccountResponse(user.Id, user.TenantId, user.Email, user.DisplayName, user.TenantRole, user.CreatedAtUtc));
+    }
+
+    private static async Task<IResult> GetVendorOnboardingAsync(ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!TryAccountContext(principal, out var userId, out var tenantId)) return Results.Unauthorized();
+        var request = await db.Approvals.AsNoTracking().Where(x => x.TenantId == tenantId && x.RequestedBySubjectId == userId.ToString() && x.Action == "vendor.onboarding").OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(token);
+        return request is null ? Results.NoContent() : Results.Ok(ToVendorOnboardingResponse(request));
+    }
+
+    private static async Task<IResult> RequestVendorOnboardingAsync(VendorOnboardingRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!TryAccountContext(principal, out var userId, out var tenantId)) return Results.Unauthorized();
+        var businessName = request.BusinessName?.Trim();
+        var website = request.Website?.Trim();
+        var reason = request.Reason?.Trim();
+        var validWebsite = string.IsNullOrEmpty(website) || (website.Length <= 240 && Uri.TryCreate(website, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
+        if (string.IsNullOrWhiteSpace(businessName) || businessName.Length > 120 || !validWebsite || string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["vendorOnboarding"] = ["Provide a business name (maximum 120 characters), an optional HTTP(S) website (maximum 240 characters), and a reason (maximum 1000 characters)."] });
+        var existing = await db.Approvals.Where(x => x.TenantId == tenantId && x.RequestedBySubjectId == userId.ToString() && x.Action == "vendor.onboarding" && (x.Status == "pending" || x.Status == "approved")).OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(token);
+        if (existing is not null) return Results.Conflict(ToVendorOnboardingResponse(existing));
+        var now = DateTimeOffset.UtcNow;
+        var approval = new PlatformApprovalRequest { Id = Guid.NewGuid(), TenantId = tenantId, RequestedBySubjectId = userId.ToString(), RequiredRole = "product-moderator", Action = "vendor.onboarding", Resource = userId.ToString(), Reason = $"Business: {businessName}; Website: {website ?? "not provided"}; Request: {reason}", Status = "pending", CreatedAtUtc = now };
+        db.Approvals.Add(approval);
+        db.AuditEvents.Add(Audit("vendor.onboarding-requested", tenantId, userId, approval.Id.ToString(), now));
+        await db.SaveChangesAsync(token);
+        return Results.Created("/api/identity/vendor-onboarding", ToVendorOnboardingResponse(approval));
+    }
+
+    private static VendorOnboardingResponse ToVendorOnboardingResponse(PlatformApprovalRequest request)
+    {
+        var parts = request.Reason.Split(';', 3);
+        var business = parts[0].Replace("Business: ", "", StringComparison.Ordinal);
+        var websitePart = parts.Length > 1 ? parts[1].Trim() : "Website: not provided";
+        var website = websitePart.StartsWith("Website: ", StringComparison.Ordinal) ? websitePart[9..] : "not provided";
+        if (website == "not provided") website = null;
+        var reasonPart = parts.Length > 2 ? parts[2].Trim() : "Request: ";
+        var reason = reasonPart.StartsWith("Request: ", StringComparison.Ordinal) ? reasonPart[9..] : reasonPart;
+        return new VendorOnboardingResponse(request.Id, business, website, reason, request.Status, request.CreatedAtUtc, request.DecidedAtUtc);
+    }
+
+    private static bool TryAccountContext(ClaimsPrincipal principal, out Guid userId, out Guid tenantId) =>
+        Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out userId) &&
+        Guid.TryParse(principal.FindFirstValue(JwtSessionIssuer.TenantIdClaim), out tenantId);
     private static IResult GetCurrentUser(ClaimsPrincipal principal, PlatformDbContext db)
     {
         var userId = principal.FindFirstValue(JwtRegisteredClaimNames.Sub);
