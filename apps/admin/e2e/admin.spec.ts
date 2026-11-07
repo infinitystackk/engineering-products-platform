@@ -31,7 +31,7 @@ test("ordinary customer account cannot enter the admin portal", async ({ page })
   await page.getByLabel("Email address").fill("customer@example.test");
   await page.getByLabel("Password").fill("not-a-real-password");
   await page.getByRole("button", { name: "Sign in to Admin Portal" }).click();
-  await expect(page.getByRole("alert")).toContainText("Forbidden");
+  await expect(page.locator(".error[role=alert]")).toContainText("Forbidden");
   await expect(page.getByRole("heading", { name: "Secure sign in" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Platform at a glance." })).toHaveCount(0);
 });
