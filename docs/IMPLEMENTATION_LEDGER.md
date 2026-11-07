@@ -355,3 +355,24 @@ Verification passed on PR head a139da1b8b1e0a512dfaf18287e1206ef138c71e: Postgre
 - Integrated API provider catalogue and offline deterministic Terraform ZIP generation for Azure, AWS and GCP network-baseline modules; strict input/provider/region/private-CIDR validation; unknown-field/credential rejection; production approval flag validation; SHA-256 evidence; same-origin BFF routes; responsive factory UI; and generator tests.
 - Hosted verification on the exact PR head: API/PostgreSQL/migrations/tests and integrated Compose smoke [run 42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999); Azure/AWS/GCP Terraform module validation [run 42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916); frontend typecheck/build/Playwright and Admin Portal checks [run 42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955). All passed.
 - Scope remains configuration-only. Terraform CLI validation, plan/apply orchestration, executable approval gates, remote-state bootstrap, cost estimation, deployment inventory and drift detection are not implemented. Only network-baseline is implemented; other catalogue entries are planned. No cloud API calls, resource provisioning or production deployment occurred.
+
+
+## Admin Operations — first operational inventory slice (feature branch only)
+
+Branch: `feat/admin-operations`; not merged into `develop`.
+
+- Reuses the existing Admin Portal, admin authorization policy and persisted shared-platform entities.
+- Adds cross-tenant, role-protected read-only visibility into database connectivity, job states, integration metadata and artifact record counts.
+- Integration metadata responses deliberately omit secret material, configuration JSON and secret identifiers.
+- Backup status remains unknown because no backup provider integration or restore evidence exists.
+- Job mutation controls remain blocked until the queue is durable and supports atomic leases, idempotency, retries and cancellation.
+- API tests and frontend build/Playwright have not been verified on this branch. No CI pass is claimed.
+- This is not completion of Prompt 19; financial, catalogue lifecycle and infrastructure maintenance workflows remain.
+
+
+### Admin catalogue lifecycle increment (feature branch only)
+
+- Existing vendor onboarding, listing review, and user suspension controls are reused.
+- Added audited listing visibility disable/restore for approved third-party catalogue entries. Restoration checks published product lifecycle, published release existence, and active vendor/account/profile state.
+- Listing moderation status remains distinct from public visibility; no release or artifact is deleted or revoked by this action.
+- API and Playwright tests added but not yet run. PR #25 remains unmerged and must pass CI before integration.

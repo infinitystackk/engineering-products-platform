@@ -26,7 +26,18 @@ This is a configuration-generation slice, not a production provisioning system. 
 
 ## Next task
 
-Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. First inspect the current specification, roadmap text and merged Admin Portal implementation; map each requirement to existing code and tests, then implement only missing work. Do not rebuild Prompts 09–10 or repeat the IaC factory slice.
+Continue Prompt 19 — Complete Admin Operations. The current branch `feat/admin-operations` adds a role-protected, read-only Operations workspace and API inventory for database connectivity, persisted worker job states, integration metadata and artifact record counts. Secret material and integration configuration are not exposed. Backup state is explicitly unknown; no backup provider is integrated.
+
+This is only the first operational visibility slice, not Prompt 19 completion. Remaining work, in dependency order:
+1. Product and catalogue administration beyond existing vendor/listing moderation: lifecycle/configuration, version/release review and safe disable/restore.
+2. Marketplace order/refund ledger and sandbox payment reconciliation with signed webhook verification, idempotency and immutable audit evidence; do not activate live payments.
+3. Finance-admin payout review/approval with separation of duties, immutable payout ledger and no automatic transfer execution.
+4. Integration lifecycle: provider connection tests, credential rotation/revocation and audit; keep secret values in the vault.
+5. Worker controls only after a durable queue, atomic leases, retry policy, cancellation and idempotency are implemented.
+6. Backup schedules, retention, restore verification, database/storage capacity and health reporting backed by actual configured infrastructure.
+7. Complete Admin Portal workflows, API authorization matrix, automated API/Playwright coverage, integrated demo and docs; only mark complete after CI passes on the exact PR head.
+
+Do not rebuild the existing User/Admin Portal foundations or repeat the IaC factory work. Keep PR #24 Kubernetes work separate until its CI and live Kind gates are satisfied; do not claim Kubernetes is integrated from its open PR.
 
 ## Safety and execution
 
@@ -35,3 +46,12 @@ Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. 
 - Do not merge to `main`.
 - Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
 - Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.
+
+### Prompt 19 progress on `feat/admin-operations`
+
+- Read-only operations inventory: database connectivity, persisted job states, integration metadata and artifact record counts.
+- Admin catalogue inventory now filters moderation states and distinguishes public visibility from approval state.
+- Approved third-party listings can be disabled/restored with a reason and audit event. Restoration requires a published product/release and an active vendor account/public profile.
+- API authorization, secret non-disclosure, listing lifecycle and UI tests have been added; none are claimed passed because the current PR head has no reported CI runs/checks yet.
+
+**Next execution order after PR #25 verification:** complete release lifecycle governance (admin review, release revocation/supersession, immutable artifact retention and customer download authorization); then introduce orders/refunds and sandbox-only payment ledger/webhook reconciliation; then payout approvals with separation of duties; then integration connection checks/credential rotation; finally durable worker controls and verified backup/database/storage operations. Do not introduce real payment capture or payout transfers in this milestone.
