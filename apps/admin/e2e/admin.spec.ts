@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test("finance administrator receives only the permitted administration navigation", async ({ page }) => {
-  await page.route("**/api/identity/login", route => route.fulfill({ status: 200, json: { user: { userId: "22222222-2222-4222-8222-222222222222" } } }));
-  await page.route("**/api/identity/me", route => route.fulfill({ status: 200, json: { userId: "22222222-2222-4222-8222-222222222222", email: "finance@example.test", displayName: "Finance Operator", tenantRole: "tenant-admin" } }));
-  await page.route("**/api/admin/me", route => route.fulfill({ status: 200, json: { subjectId: "22222222-2222-4222-8222-222222222222", roles: ["finance-admin"] } }));
+  let authenticated = false;
+  await page.route("**/api/identity/login", route => { authenticated = true; return route.fulfill({ status: 200, json: { user: { userId: "22222222-2222-4222-8222-222222222222" } } }); });
+  await page.route("**/api/identity/me", route => authenticated
+    ? route.fulfill({ status: 200, json: { userId: "22222222-2222-4222-8222-222222222222", email: "finance@example.test", displayName: "Finance Operator", tenantRole: "tenant-admin" } })
+    : route.fulfill({ status: 401, json: { title: "Unauthorized" } }));
+  await page.route("**/api/admin/me", route => route.fulfill({ status: authenticated ? 200 : 401, json: { subjectId: "22222222-2222-4222-8222-222222222222", roles: ["finance-admin"] } }));
   await page.route("**/api/admin/dashboard", route => route.fulfill({ status: 200, json: { users: 17, tenants: 4, pendingVendorApplications: 2, publishedProducts: 9, suspendedUsers: 1, generatedAtUtc: new Date().toISOString() } }));
 
   await page.goto("/");
