@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Approvals.Domain;
+using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
@@ -186,6 +187,25 @@ public static class AdminEndpoints
             user.IsVendor = true;
             user.IsVendorSuspended = false;
             user.UpdatedAtUtc = now;
+            var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == user.Id.ToString(), token);
+            if (profile is null)
+            {
+                profile = new VendorProfile
+                {
+                    Id = Guid.NewGuid(), TenantId = user.TenantId, VendorSubjectId = user.Id.ToString(),
+                    Slug = BuildVendorSlug(details.BusinessName, user.Id), BusinessName = details.BusinessName,
+                    Website = details.Website, Description = "Approved publisher of engineering products.",
+                    IsPublic = true, CreatedAtUtc = now, UpdatedAtUtc = now
+                };
+                db.VendorProfiles.Add(profile);
+            }
+            else
+            {
+                profile.BusinessName = details.BusinessName;
+                profile.Website = details.Website;
+                profile.IsPublic = true;
+                profile.UpdatedAtUtc = now;
+            }
             approval.Status = "approved";
         }
         else if (decision == "suspended")
@@ -227,6 +247,19 @@ public static class AdminEndpoints
             .Select(x => new AdminAuditResponse(x.Id, x.TenantId, x.ActorUserId, x.Action, x.Target, x.Outcome, x.CreatedAtUtc))
             .ToListAsync(token);
         return Results.Ok(rows);
+    }
+
+    private static string BuildVendorSlug(string businessName, Guid userId)
+    {
+        var normalized = new string(businessName.ToLowerInvariant()
+            .Select(character => char.IsAsciiLetterOrDigit(character) ? character : '-')
+            .ToArray());
+        while (normalized.Contains("--", StringComparison.Ordinal))
+            normalized = normalized.Replace("--", "-", StringComparison.Ordinal);
+        normalized = normalized.Trim('-');
+        if (normalized.Length > 100) normalized = normalized[..100].TrimEnd('-');
+        if (string.IsNullOrWhiteSpace(normalized)) normalized = "vendor";
+        return normalized + "-" + userId.ToString("N")[..8];
     }
 
     private static PlatformAuditEvent Audit(Guid tenantId, Guid actorId, string action, string target, string outcome, DateTimeOffset now) => new()
