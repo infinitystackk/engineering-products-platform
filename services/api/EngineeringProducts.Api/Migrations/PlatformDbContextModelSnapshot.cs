@@ -110,6 +110,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.PasswordHash).IsRequired().HasMaxLength(512).HasColumnType("character varying(512)");
             entity.Property(x => x.TenantRole).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
             entity.Property(x => x.IsSuspended).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
+            entity.Property(x => x.IsVendor).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
+            entity.Property(x => x.IsVendorSuspended).IsRequired().HasDefaultValue(false).HasColumnType("boolean");
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
             entity.HasKey(x => x.Id);
