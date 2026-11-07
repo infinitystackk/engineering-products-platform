@@ -53,3 +53,12 @@ After this acceptance-documentation PR is integrated, begin the Kubernetes Manag
 7. Run exact API, migration, frontend and Compose CI; update the completion matrix with commit/run evidence and blockers. Do not provision or modify paid/production clusters.
 
 Do not restart Prompts 09–10, repeat the IaC configuration generator, or divert to cosmetic console work. Preserve `main` and `develop`; no production deployment or destructive cluster action without explicit owner approval.
+
+
+## Immediate blocker — GitHub Actions initialization (2026-11-08)
+
+Do not start additional product implementation or merge open PRs until hosted CI can execute steps and expose logs. The isolated smoke workflow is in draft PR #27 (run 42411922653; retry job 128521850678); both attempts failed with zero steps and HTTP 404 `BlobNotFound` log retrieval. Root cause remains unresolved; runner assignment, initialization and log retention cannot be distinguished from the available API.
+
+Required administrator investigation: repository/organization Actions policies and runner groups; account billing, spending/usage limits and restrictions; environment approvals; hosted runner availability/capacity; and GitHub service-side job/runner telemetry. Escalate to GitHub Support with run 42411922653 and jobs 128521705061 / 128521850678 if settings and quota are normal.
+
+After a successful smoke test, run full CI on exact PR heads. Preserve the mandatory 14-product catalogue acceptance. Integration candidates remain PR #22 (requirements baseline), #24 (Kubernetes), #25 (partial Admin Operations), and #26 (main-only Kubernetes tests). PR #24 already contains more extensive versions of the two test files also changed by #26; reconcile test coverage rather than overwriting either side. No merge or branch cleanup is authorized until checks/reviews are verifiable.
