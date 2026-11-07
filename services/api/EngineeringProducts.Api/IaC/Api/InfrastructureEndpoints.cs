@@ -8,6 +8,9 @@ public static class InfrastructureEndpoints
 {
     public static IEndpointRouteBuilder MapInfrastructureEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/iac/catalogue", () => Results.Ok(InfrastructureServiceCatalogue.Get()))
+            .WithName("GetInfrastructureServiceCatalogue");
+
         endpoints.MapPost("/api/iac/plans/validate", (JsonElement plan) =>
         {
             var result = InfrastructurePlanValidator.Validate(plan.GetRawText());
@@ -15,6 +18,16 @@ public static class InfrastructureEndpoints
         })
         .WithName("ValidateInfrastructurePlan")
         .WithMetadata(new RequestSizeLimitAttribute(128 * 1024));
+
+        endpoints.MapPost("/api/iac/configurations/generate", (JsonElement configuration) =>
+        {
+            var result = InfrastructureConfigurationGenerator.Generate(configuration.GetRawText());
+            return result.IsValid
+                ? Results.Ok(result.Package)
+                : Results.BadRequest(new { errors = result.Errors });
+        })
+        .WithName("GenerateInfrastructureConfiguration")
+        .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
         return endpoints;
     }
