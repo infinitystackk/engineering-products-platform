@@ -1,32 +1,54 @@
 # Next Task
 
-## Current delivery state
+## Current repository state — 2026-11-07
 
-- Integration branch: develop.
-- Latest develop integration: PR #15 local environment hardening, squash-merged as 51aa914f20f64a1c42ff320a8d500ee698db88e2 after all PR checks passed.
-- Stable branch: main. Do not merge into main without explicit owner approval.
-- Shared-platform foundation: PR #16 open, branch feat/shared-platform-foundation-review. It is being reconciled with the latest develop after PR #15.
-- PR #10 remains closed without merge. Its identity/workspace work was reused selectively; unique IaC generator work remains preserved on its original branch.
-- PR #11 Product Factory publishing remains integrated.
+- Repository: `Ravi-kumar532/engineering-products-platform`
+- Integration branch: `develop`
+- Current develop commit: `874d2e551d635a83cc7a9c84a5631e6055998b42`
+- Stable branch: `main`; do not merge to main or deploy production without explicit owner approval.
+- PR #11 Product Factory publishing is merged.
+- PR #13 Compose host-port collision fix is merged; PR-head and post-merge CI passed.
+- PR #15 local environment hardening is merged.
+- PR #16 shared identity, tenant/workspace, secrets, integrations, jobs, approvals, notifications and artifact-registry foundations is merged.
+- PR #10 is closed without merge. Preserve its branch; the IaC network package generator remains unintegrated. Identity/workspace work was reused selectively through PR #16.
+- PR #12 original audit ledger remains open/draft and preserved.
+- PR #17 documentation/status update remains open and preserved.
+- PR #18 User Portal Foundation is open/draft, base `develop`, branch `feat/user-portal-foundation`, exact head `384fd1411192cfb0beaefdb44539626af886c4ec`.
 
-## Immediate next actions
+## Latest milestone — Prompt 09
 
-1. Verify hosted CI on the reconciled PR #16 head.
-2. Fix actual compile, migration, API test, worker, or integrated demo failures.
-3. Merge PR #16 into develop only after required checks pass.
-4. Continue production identity lifecycle, distributed job execution, provider-specific integration validation, configurable policy enforcement, notifications delivery, and production artifact storage.
-5. Then proceed to marketplace commerce (User Portal and Admin Portal) in dependency order.
+Prompt 09 implementation is on PR #18 and is not yet integrated into develop.
 
-## Current shared-platform scope
+Implemented:
+- Public storefront account entry and User Portal account page.
+- Registration/login/logout using existing Development/Testing identity endpoints and HTTP-only session cookie.
+- Profile update persisted through the API with tenant/user claim scoping and audit event.
+- Vendor onboarding request persisted in the shared approval-request store; request status is returned for the authenticated subject. Request does not grant vendor privileges.
+- Same-origin allowlisted identity and workspace BFF routes.
+- Tenant project/environment context through existing workspace APIs.
+- Responsive loading, signed-out, validation/error and empty states; light/dark account theme.
+- `apps/web` is an independently containerized User Portal application with a multi-stage Dockerfile and Compose service.
 
-- Identity and tenant/project/environment foundation.
-- Tenant-scoped integrations and AES-256-GCM secret storage.
-- Versioned workflow definitions and persisted job execution.
-- Approval requests, separation of duties, baseline policy evaluation, audit and in-app notifications.
-- Tenant-scoped private artifact registry with checksum verification.
+Verification on exact PR head:
+- Frontend run [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804): typecheck and production build passed; 8 Playwright tests passed.
+- API/integration run [42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817): 8 EF migrations applied to clean CI PostgreSQL; 75 API tests passed; API container smoke, integrated Compose demo smoke and worker validation passed.
+- Duplicate API run [42365162429](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365162429) also passed on the same exact head.
 
-Known limits are recorded in IMPLEMENTATION_STATUS.md and services/api/README.md. The current job queue is in-process/single-instance; integration provider validation is not implemented; the policy engine is a fixed baseline; the artifact store is local filesystem storage. Do not describe these as production integrations.
+Known limitations:
+- Password registration/login are deliberately disabled by the API in Production until a production OIDC provider/account-provisioning flow is configured.
+- Email verification, password recovery, refresh/revocation, multi-organization membership and complete scoped RBAC remain shared identity work under Prompt 17.
+- Vendor review/approval UI and server-enforced moderator workflow belong to Prompt 10.
+- No live payment, production deployment or paid cloud provisioning occurred.
 
-## Safety
+## Immediate next action
 
-Preserve existing branches, PRs, migrations and data. No force push, reset, clean, branch deletion or database-volume deletion. No production deployment, paid cloud provisioning, live payment activation or destructive infrastructure apply without explicit approval.
+1. Review PR #18's API and frontend changes, confirm the exact head remains `384fd1411192cfb0beaefdb44539626af886c4ec`, and merge into `develop` only after review and required checks remain green.
+2. After PR #18 is integrated, begin Prompt 10 — Admin Portal Foundation on a separate feature branch. Do not start Prompt 10 automatically before PR #18 integration is resolved.
+
+## Safety and execution
+
+- Preserve all existing branches, commits, PRs, migrations and data.
+- No force push, reset, clean, branch deletion or database-volume deletion.
+- Do not merge into `main`.
+- Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
+- Record only verified tests and hosted CI results. Simulations must be labelled.
