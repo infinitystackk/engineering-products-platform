@@ -34,10 +34,9 @@ async function proxy(request: Request, context: RouteContext) {
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
-    return new Response(await upstream.arrayBuffer(), {
-      status: upstream.status,
-      headers: { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" },
-    });
+    const responseHeaders = { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" };
+    if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
+    return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: "Workspace API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
   }
