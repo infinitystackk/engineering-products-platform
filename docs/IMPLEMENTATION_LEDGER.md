@@ -368,3 +368,11 @@ Branch: `feat/admin-operations`; not merged into `develop`.
 - Job mutation controls remain blocked until the queue is durable and supports atomic leases, idempotency, retries and cancellation.
 - API tests and frontend build/Playwright have not been verified on this branch. No CI pass is claimed.
 - This is not completion of Prompt 19; financial, catalogue lifecycle and infrastructure maintenance workflows remain.
+
+
+### Admin catalogue lifecycle increment (feature branch only)
+
+- Existing vendor onboarding, listing review, and user suspension controls are reused.
+- Added audited listing visibility disable/restore for approved third-party catalogue entries. Restoration checks published product lifecycle, published release existence, and active vendor/account/profile state.
+- Listing moderation status remains distinct from public visibility; no release or artifact is deleted or revoked by this action.
+- API and Playwright tests added but not yet run. PR #25 remains unmerged and must pass CI before integration.
