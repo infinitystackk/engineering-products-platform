@@ -31,7 +31,7 @@ async function proxy(request: Request, context: RouteContext) {
       body: request.method === "GET" ? undefined : await request.text(),
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(65_000),
     });
     const responseHeaders = { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" };
     if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
