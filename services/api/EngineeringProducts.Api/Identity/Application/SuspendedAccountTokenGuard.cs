@@ -33,13 +33,11 @@ public static class SuspendedAccountTokenGuard
         foreach (var identity in context.Principal!.Identities.Where(x => x.IsAuthenticated))
         {
             foreach (var claim in identity.Claims.Where(x =>
-                         x.Type == JwtSessionIssuer.TenantRoleClaim && TenantRoleValues.Contains(x.Value, StringComparer.Ordinal)).ToArray())
-                identity.RemoveClaim(claim);
-            foreach (var claim in identity.Claims.Where(x =>
-                         x.Type == "role" && x.Value == "vendor").ToArray())
+                         (x.Type == JwtSessionIssuer.TenantRoleClaim || x.Type == "role") &&
+                         TenantRoleValues.Contains(x.Value, StringComparer.Ordinal)).ToArray())
                 identity.RemoveClaim(claim);
 
-            identity.AddClaim(new Claim(JwtSessionIssuer.TenantRoleClaim, user.TenantRole));
+            identity.AddClaim(new Claim(identity.RoleClaimType, user.TenantRole));
             if (user.IsVendor && !user.IsVendorSuspended)
                 identity.AddClaim(new Claim(identity.RoleClaimType, "vendor"));
         }
