@@ -2,7 +2,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 type Account = { userId: string; email: string; displayName: string; tenantRole: string };
 type AdminContext = { subjectId: string; roles: string[] };
-type Dashboard = { users: number; tenants: number; pendingVendorApplications: number; publishedProducts: number; suspendedUsers: number; generatedAtUtc: string };
+type Dashboard = { users: number; tenants: number; pendingVendorApplications: number; publishedProducts: number; suspendedUsers: number; apiStatus: string; databaseStatus: string; generatedAtUtc: string };
 type UserRow = { id: string; tenantId: string; tenantName: string; email: string; displayName: string; tenantRole: string; isSuspended: boolean; createdAtUtc: string; updatedAtUtc: string };
 type VendorRow = { id: string; tenantId: string; tenantName: string; applicantUserId: string; email: string; displayName: string; businessName: string; website: string | null; reason: string; status: string; createdAtUtc: string; decidedAtUtc: string | null; decisionReason: string | null };
 type AuditRow = { id: string; tenantId: string | null; actorUserId: string | null; action: string; target: string; outcome: string; createdAtUtc: string };
