@@ -18,6 +18,7 @@ public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
 public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
+public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
 
 public static class AdminEndpoints
 {
@@ -35,6 +36,7 @@ public static class AdminEndpoints
         group.MapPost("/vendors/{requestId:guid}/decision", DecideVendorAsync);
         group.MapGet("/listings", ListListingsAsync);
         group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
+        group.MapPost("/listings/{productId:guid}/visibility", SetListingVisibilityAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -347,6 +349,49 @@ public static class AdminEndpoints
         db.AuditEvents.Add(Audit(profile.TenantId, actorId, "admin.listing-" + decision, productId.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
         return Results.Ok(new { productId, row.listing.SubmissionStatus, row.listing.IsPublished, approval.DecisionReason, approval.DecidedAtUtc });
+    }
+
+    private static async Task<IResult> SetListingVisibilityAsync(Guid productId, AdminListingVisibilityRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var actorId))
+            return Results.Unauthorized();
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["A reason of at most 1000 characters is required."] });
+
+        var row = await db.CatalogueListings.Join(db.Products, listing => listing.ProductId, product => product.Id,
+            (listing, product) => new { listing, product })
+            .SingleOrDefaultAsync(x => x.product.Id == productId && x.listing.ListingType == "third-party", token);
+        if (row is null) return Results.NotFound();
+        if (row.listing.SubmissionStatus != "approved")
+            return Results.Conflict(new { error = "Only an approved listing can be disabled or restored." });
+
+        if (request.IsPublished)
+        {
+            if (row.product.LifecycleStatus != "published")
+                return Results.Conflict(new { error = "The product is not in a published lifecycle state." });
+            if (!await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
+                return Results.Conflict(new { error = "A published technical release is required before restoring catalogue visibility." });
+            var vendor = await db.Users.SingleOrDefaultAsync(x => x.Id.ToString() == row.listing.VendorSubjectId, token);
+            var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId, token);
+            if (vendor is null || vendor.IsSuspended || !vendor.IsVendor || vendor.IsVendorSuspended || profile is null || !profile.IsPublic)
+                return Results.Conflict(new { error = "The vendor account and public profile must be active before restoring visibility." });
+        }
+
+        if (row.listing.IsPublished == request.IsPublished)
+            return Results.Ok(new { productId, row.listing.IsPublished, changed = false });
+
+        var now = DateTimeOffset.UtcNow;
+        row.listing.IsPublished = request.IsPublished;
+        row.listing.UpdatedAtUtc = now;
+        db.AuditEvents.Add(Audit(row.listing.VendorSubjectId is not null && Guid.TryParse(row.listing.VendorSubjectId, out var vendorId)
+            ? await db.Users.Where(x => x.Id == vendorId).Select(x => x.TenantId).SingleOrDefaultAsync(token)
+            : Guid.Empty, actorId, request.IsPublished ? "admin.listing-restored" : "admin.listing-disabled",
+            productId.ToString(), "succeeded", now));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { productId, row.listing.IsPublished, changed = true });
     }
 
     private static string[] ReadJsonList(string json)
