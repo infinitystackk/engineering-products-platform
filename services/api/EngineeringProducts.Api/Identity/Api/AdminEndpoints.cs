@@ -10,12 +10,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Identity.Api;
 
-public sealed record AdminDashboardResponse(int Users, int Tenants, int PendingVendorApplications, int PublishedProducts, int SuspendedUsers, string ApiStatus, string DatabaseStatus, DateTimeOffset GeneratedAtUtc);
+public sealed record AdminDashboardResponse(int Users, int Tenants, int PendingVendorApplications, int PendingProductListings, int PublishedProducts, int SuspendedUsers, string ApiStatus, string DatabaseStatus, DateTimeOffset GeneratedAtUtc);
 public sealed record AdminUserResponse(Guid Id, Guid TenantId, string TenantName, string Email, string DisplayName, string TenantRole, bool IsVendor, bool IsVendorSuspended, bool IsSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended);
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
+public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 
 public static class AdminEndpoints
 {
@@ -31,6 +33,8 @@ public static class AdminEndpoints
         group.MapPut("/users/{userId:guid}", UpdateUserAsync);
         group.MapGet("/vendors", ListVendorsAsync);
         group.MapPost("/vendors/{requestId:guid}/decision", DecideVendorAsync);
+        group.MapGet("/listings", ListListingsAsync);
+        group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -60,6 +64,7 @@ public static class AdminEndpoints
             await db.Users.CountAsync(token),
             await db.Tenants.CountAsync(token),
             await db.Approvals.CountAsync(x => x.Action == "vendor.onboarding" && x.Status == "pending", token),
+            await db.CatalogueListings.CountAsync(x => x.ListingType == "third-party" && x.SubmissionStatus == "pending", token),
             await db.Products.CountAsync(x => x.LifecycleStatus == "published", token),
             await db.Users.CountAsync(x => x.IsSuspended, token),
             "healthy",
