@@ -96,3 +96,12 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - API suite: 63 passed, 0 failed. Compose configuration validated. Rebuilt API health returned Healthy, the catalogue returned the existing sample product, anonymous draft creation returned HTTP 401, and the storefront returned HTTP 200.
 - Local artifact storage is a persistent private Compose volume for development only. No public downloads, malware scanner, live identity-provider configuration, customer orders, entitlements, payments, or deployment execution are implemented.
 - Changes remain uncommitted on `main`; pre-existing unrelated working-tree changes were preserved.
+
+## Local development environment hardening — PR verification pending (2026-11-07)
+
+- Scoped `make db-up` and the foundation CI job to start only PostgreSQL; database-only setup no longer starts the API, worker seed, or web application.
+- Updated `make db-shell` to read the configured database/user from the PostgreSQL container, supporting custom local `.env` values.
+- Added `make demo-config` and made `make demo-up` validate the merged demo Compose configuration before startup.
+- Changed default API and storefront host bindings to loopback to avoid exposing local development ports on all network interfaces.
+- Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
+- Verification status: source changes are committed on `fix/local-dev-environment`; GitHub Actions results are pending. A local Docker/Compose execution has not been performed in this environment and is not claimed.
