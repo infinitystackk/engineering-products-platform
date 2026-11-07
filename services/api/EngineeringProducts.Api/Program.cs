@@ -68,8 +68,13 @@ builder.Services.AddSingleton<IPlatformArtifactStore>(new FileSystemPlatformArti
 var authority = builder.Configuration["Authentication:Authority"];
 var audience = builder.Configuration["Authentication:Audience"];
 builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
-var localSessions = new JwtSessionIssuer(builder.Configuration, builder.Environment);
-builder.Services.AddSingleton(localSessions);
+var localSessionsEnabled = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+JwtSessionIssuer? localSessions = null;
+if (localSessionsEnabled)
+{
+    localSessions = new JwtSessionIssuer(builder.Configuration, builder.Environment);
+    builder.Services.AddSingleton(localSessions);
+}
 builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = "PlatformAuth";
@@ -78,9 +83,11 @@ builder.Services.AddAuthentication(options =>
     .AddPolicyScheme("PlatformAuth", "External bearer or local development session", options =>
     {
         options.ForwardDefaultSelector = context =>
-            context.Request.Headers.ContainsKey("Authorization")
+            context.Request.Headers.ContainsKey("Authorization") ||
+            !localSessionsEnabled ||
+            !context.Request.Cookies.ContainsKey(JwtSessionIssuer.CookieName)
                 ? JwtBearerDefaults.AuthenticationScheme
-                : context.Request.Cookies.ContainsKey(JwtSessionIssuer.CookieName) ? "LocalSession" : JwtBearerDefaults.AuthenticationScheme;
+                : "LocalSession";
     })
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
@@ -97,21 +104,25 @@ builder.Services.AddAuthentication(options =>
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
-    })
-    .AddJwtBearer("LocalSession", options =>
-    {
-        options.MapInboundClaims = false;
-        options.TokenValidationParameters = localSessions.ValidationParameters;
-        options.Events = new JwtBearerEvents
-        {
-            OnMessageReceived = context =>
-            {
-                if (context.Request.Cookies.TryGetValue(JwtSessionIssuer.CookieName, out var token))
-                    context.Token = token;
-                return Task.CompletedTask;
-            }
-        };
     });
+if (localSessions is not null)
+{
+    builder.Services.AddAuthentication()
+        .AddJwtBearer("LocalSession", options =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = localSessions.ValidationParameters;
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    if (context.Request.Cookies.TryGetValue(JwtSessionIssuer.CookieName, out var token))
+                        context.Token = token;
+                    return Task.CompletedTask;
+                }
+            };
+        });
+}
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ProductAuthorizationPolicies.Vendor, policy =>
         policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("vendor"))
