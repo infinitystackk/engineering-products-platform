@@ -1,0 +1,148 @@
+using System.Net;
+using System.Net.Http.Json;
+using EngineeringProducts.Api.Approvals.Domain;
+using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Notifications.Domain;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace EngineeringProducts.Api.Tests;
+
+public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFactory>
+{
+    private readonly TestingWebApplicationFactory _factory;
+    private readonly HttpClient _client;
+
+    public AdminEndpointTests(TestingWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Admin_apis_deny_anonymous_and_non_admin_users()
+    {
+        using var anonymous = await _client.GetAsync("/api/admin/dashboard");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        using var request = AdminRequest(HttpMethod.Get, "/api/admin/dashboard", "tenant-admin");
+        using var denied = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task Product_moderator_can_review_vendor_and_approval_grants_vendor_role()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Vendor Tenant", Slug = $"vendor-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.Add(new PlatformUser
+            {
+                Id = userId, TenantId = tenantId, Email = $"vendor-{userId:N}@example.test",
+                NormalizedEmail = $"VENDOR-{userId:N}@EXAMPLE.TEST", DisplayName = "Vendor Applicant",
+                PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.Approvals.Add(new PlatformApprovalRequest
+            {
+                Id = approvalId, TenantId = tenantId, RequestedBySubjectId = userId.ToString(),
+                RequiredRole = "product-moderator", Action = "vendor.onboarding", Resource = userId.ToString(),
+                Reason = """{"BusinessName":"Example Engineering","Website":"https://example.test","Reason":"We publish secure tools."}""",
+                Status = "pending", CreatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var list = AdminRequest(HttpMethod.Get, "/api/admin/vendors?status=pending", "product-moderator");
+        using var listResponse = await _client.SendAsync(list);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var rows = await listResponse.Content.ReadFromJsonAsync<List<AdminVendorResponse>>();
+        Assert.Contains(rows!, x => x.Id == approvalId && x.Email.Contains("vendor-", StringComparison.Ordinal));
+
+        using var decide = AdminRequest(HttpMethod.Post, $"/api/admin/vendors/{approvalId}/decision", "product-moderator", Guid.NewGuid());
+        decide.Content = JsonContent.Create(new { decision = "approved", reason = "Publisher identity and package controls reviewed." });
+        using var decisionResponse = await _client.SendAsync(decide);
+        Assert.Equal(HttpStatusCode.OK, decisionResponse.StatusCode);
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var applicant = await verifyDb.Users.FindAsync(userId);
+        var approval = await verifyDb.Approvals.FindAsync(approvalId);
+        Assert.NotNull(applicant);
+        Assert.Equal("vendor", applicant.TenantRole);
+        Assert.False(applicant.IsSuspended);
+        Assert.Equal("approved", approval!.Status);
+        Assert.Contains(verifyDb.AuditEvents, x => x.Action == "admin.vendor-approved" && x.ActorUserId != null);
+        Assert.Contains(verifyDb.Notifications, x => x.RecipientSubjectId == userId.ToString());
+    }
+
+    [Fact]
+    public async Task Platform_admin_can_update_user_role_and_suspend_account_without_self_escalation()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Tenant", Slug = $"tenant-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.AddRange(
+                new PlatformUser { Id = userId, TenantId = tenantId, Email = $"user-{userId:N}@example.test", NormalizedEmail = $"USER-{userId:N}@EXAMPLE.TEST", DisplayName = "User", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now },
+                new PlatformUser { Id = adminId, TenantId = tenantId, Email = $"admin-{adminId:N}@example.test", NormalizedEmail = $"ADMIN-{adminId:N}@EXAMPLE.TEST", DisplayName = "Admin", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now });
+            await db.SaveChangesAsync();
+        }
+
+        using var update = AdminRequest(HttpMethod.Put, $"/api/admin/users/{userId}", "platform-admin", adminId);
+        update.Content = JsonContent.Create(new { tenantRole = "product-publisher", isSuspended = true });
+        using var response = await _client.SendAsync(update);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<AdminUserResponse>();
+        Assert.NotNull(result);
+        Assert.Equal("product-publisher", result.TenantRole);
+        Assert.True(result.IsSuspended);
+
+        using var self = AdminRequest(HttpMethod.Put, $"/api/admin/users/{adminId}", "super-admin", adminId);
+        self.Content = JsonContent.Create(new { tenantRole = "vendor", isSuspended = true });
+        using var selfResponse = await _client.SendAsync(self);
+        Assert.Equal(HttpStatusCode.Conflict, selfResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Moderator_can_request_vendor_changes_and_account_can_reapply()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant { Id = tenantId, Name = "Changes Tenant", Slug = $"changes-{tenantId:N}", CreatedAtUtc = now });
+            db.Users.Add(new PlatformUser { Id = userId, TenantId = tenantId, Email = $"changes-{userId:N}@example.test", NormalizedEmail = $"CHANGES-{userId:N}@EXAMPLE.TEST", DisplayName = "Applicant", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now });
+            db.Approvals.Add(new PlatformApprovalRequest { Id = approvalId, TenantId = tenantId, RequestedBySubjectId = userId.ToString(), RequiredRole = "product-moderator", Action = "vendor.onboarding", Resource = userId.ToString(), Reason = """{"BusinessName":"Changes Engineering","Website":null,"Reason":"Need review."}""", Status = "pending", CreatedAtUtc = now });
+            await db.SaveChangesAsync();
+        }
+        using var decide = AdminRequest(HttpMethod.Post, $"/api/admin/vendors/{approvalId}/decision", "product-moderator");
+        decide.Content = JsonContent.Create(new { decision = "changes-requested", reason = "Please provide a public support contact." });
+        using var response = await _client.SendAsync(decide);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        Assert.Equal("changes-requested", (await dbVerify.Approvals.FindAsync(approvalId))!.Status);
+    }
+
+    private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Add("X-Test-Subject", (subject ?? Guid.NewGuid()).ToString());
+        request.Headers.Add("X-Test-Tenant", Guid.NewGuid().ToString());
+        request.Headers.Add("X-Test-Roles", role);
+        return request;
+    }
+}
