@@ -1,4 +1,4 @@
-export type ProductId = "mlops" | "aiops" | "dbops" | "llmops" | "devops" | "argocd" | "helm" | "monitoring" | "iac";
+export type ProductId = "mlops" | "aiops" | "dbops" | "llmops" | "devops" | "argocd" | "helm" | "monitoring" | "iac" | "kubernetes";
 
 export type ProductDefinition = {
   id: ProductId; name: string; group: string; glyph: string; tagline: string;
@@ -14,6 +14,7 @@ export const products: ProductDefinition[] = [
   { id:"argocd",name:"ArgoCD",group:"Delivery",glyph:"⎈",tagline:"GitOps control",description:"Track desired and live state, synchronize applications and recover from drift.",accent:"#f09caa",capabilities:["Application inventory","Sync status","Drift detection","Rollback"] },
   { id:"helm",name:"Helm",group:"Delivery",glyph:"◈",tagline:"Kubernetes packaging",description:"Manage chart versions, configure values and operate release lifecycles.",accent:"#8fc9ee",capabilities:["Chart catalog","Values editor","Release history","Upgrade & rollback"] },
   { id:"monitoring",name:"Monitoring",group:"Operations",glyph:"◉",tagline:"Observability",description:"Explore service signals, logs, alert state and service-level objectives.",accent:"#8dd6a8",capabilities:["Metrics explorer","Logs","Alert management","SLOs"] },
+  { id:"kubernetes",name:"Kubernetes Management",group:"Operations",glyph:"⎈",tagline:"Cluster operations",description:"Connect clusters securely and inspect live namespaces, nodes, pods and deployments.",accent:"#8fc9ee",capabilities:["Cluster connections","Live inventory","Node health","Workload visibility"] },
   { id:"iac",name:"Infrastructure as Code",group:"Cloud",glyph:"⌁",tagline:"Cloud foundations",description:"Compose provider-aware infrastructure plans and review resource changes safely.",accent:"#e5c779",capabilities:["Azure / AWS / GCP","Module catalog","Plan review","Drift visibility"] }
 ];
 
