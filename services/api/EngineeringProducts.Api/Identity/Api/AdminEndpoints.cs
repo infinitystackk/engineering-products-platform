@@ -368,15 +368,20 @@ public static class AdminEndpoints
         if (row.listing.SubmissionStatus != "approved")
             return Results.Conflict(new { error = "Only an approved listing can be disabled or restored." });
 
+        if (!Guid.TryParse(row.listing.VendorSubjectId, out var vendorId))
+            return Results.Conflict(new { error = "The listing vendor reference is invalid." });
+        var vendorAccount = await db.Users.SingleOrDefaultAsync(x => x.Id == vendorId, token);
+        if (vendorAccount is null)
+            return Results.Conflict(new { error = "The listing vendor account no longer exists." });
+
         if (request.IsPublished)
         {
             if (row.product.LifecycleStatus != "published")
                 return Results.Conflict(new { error = "The product is not in a published lifecycle state." });
             if (!await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
                 return Results.Conflict(new { error = "A published technical release is required before restoring catalogue visibility." });
-            var vendor = await db.Users.SingleOrDefaultAsync(x => x.Id.ToString() == row.listing.VendorSubjectId, token);
             var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId, token);
-            if (vendor is null || vendor.IsSuspended || !vendor.IsVendor || vendor.IsVendorSuspended || profile is null || !profile.IsPublic)
+            if (vendorAccount.IsSuspended || !vendorAccount.IsVendor || vendorAccount.IsVendorSuspended || profile is null || !profile.IsPublic)
                 return Results.Conflict(new { error = "The vendor account and public profile must be active before restoring visibility." });
         }
 
@@ -386,9 +391,7 @@ public static class AdminEndpoints
         var now = DateTimeOffset.UtcNow;
         row.listing.IsPublished = request.IsPublished;
         row.listing.UpdatedAtUtc = now;
-        db.AuditEvents.Add(Audit(row.listing.VendorSubjectId is not null && Guid.TryParse(row.listing.VendorSubjectId, out var vendorId)
-            ? await db.Users.Where(x => x.Id == vendorId).Select(x => x.TenantId).SingleOrDefaultAsync(token)
-            : Guid.Empty, actorId, request.IsPublished ? "admin.listing-restored" : "admin.listing-disabled",
+        db.AuditEvents.Add(Audit(vendorAccount.TenantId, actorId, request.IsPublished ? "admin.listing-restored" : "admin.listing-disabled",
             productId.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
         return Results.Ok(new { productId, row.listing.IsPublished, changed = true });
