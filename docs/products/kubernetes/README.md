@@ -80,3 +80,4 @@ The product UI calls the same-origin `/api/kubernetes/*` BFF. The BFF forwards t
 - Apply migration `20261107180000_AddKubernetesManagement` through the existing reviewed migration process before starting the API.
 
 No cluster is provisioned or modified by these tests. For an actual live demonstration, register a reachable cluster with the read-only RBAC identity and verify the connection status and inventory against that cluster.
+- Cluster connections can be tenant-level or associated with an active project belonging to the authenticated tenant; cross-tenant or archived project IDs are rejected.
