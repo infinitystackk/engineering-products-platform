@@ -1,0 +1,41 @@
+name: Actions runner initialization smoke test
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/actions-runner-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actions-runner-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runner-smoke:
+    name: Allocate runner, checkout and execute shell
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm runner allocation
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_SMOKE_STARTED"
+          echo "runner=${RUNNER_NAME:-unknown}"
+          echo "os=${RUNNER_OS:-unknown}"
+          uname -a
+          test -n "${GITHUB_SHA}"
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Execute repository shell command
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_SMOKE_CHECKOUT_OK"
+          test -f .github/workflows/actions-runner-smoke.yml
+          printf 'commit=%s\n' "$GITHUB_SHA"
+          echo "RUNNER_SMOKE_SUCCESS"

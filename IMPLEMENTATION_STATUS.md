@@ -143,3 +143,51 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 1. Complete the remaining production identity lifecycle and shared-service hardening.
 2. Implement marketplace commerce and the two separately deployable portals in dependency order.
 3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.
+
+## Mandatory 14-product catalogue acceptance — 2026-11-07
+
+- Added `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md` as the detailed mandatory acceptance specification for all 14 engineering product areas.
+- Added `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md` as the conservative baseline audit. Current product workspace routes and sample data are not counted as functional products.
+- The matrix records backend, frontend, data/migrations, integrations, security, tests, demo, deployment, documentation, marketplace publishing and blockers separately for each product.
+- The matrix is an initial remote-source audit from the current repository status/ledger/handover evidence; it does not claim local execution or runtime verification.
+- Next product increment: Kubernetes Management vertical slice, reusing existing tenant, secrets, audit, workflow and approval services. See `NEXT_TASK.md`.
+
+
+## GitHub Actions initialization — current verification blocker (2026-11-08)
+
+- Current refs: `main` `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd`; `develop` `28c74fa1c5b9c927b08e07d13acda7521d7bc309` (two commits behind main).
+- A separate least-privilege runner smoke workflow was submitted in draft PR #27, head `195454ff057ad5433fbcfe7a7d7239b1dd9fa3bb`. Run [42411922653](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922653), including its retry, created jobs but recorded no steps; log downloads returned HTTP 404 `BlobNotFound`. The API validation run [42411922662](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922662) triggered by the same PR showed the same symptom.
+- Older hosted API/frontend runs #42365565269 and #42365565259 had normal step records and retrievable logs. Current evidence does not prove whether the failure is runner assignment, runner initialization or GitHub log/provisioning service behavior.
+- Repository workflow syntax and least-privilege permissions were inspected; no repository-side defect was established. Billing, organization/repository Actions settings, runner groups/capacity, environment protection and service telemetry are inaccessible through the available integration.
+- No CI fix is claimed. All PRs #22, #24, #25, #26 and diagnostic PR #27 remain unmerged; do not merge until required checks execute and pass.
+## Kubernetes Management — first functional vertical slice (2026-11-07)
+
+- Added tenant-scoped cluster registration/list/disable, service-account credential encryption and rotation, connection test, live read-only inventory and snapshot metadata APIs.
+- Added generic Kubernetes REST client for `/version`, namespaces, nodes, pods and deployments; host allowlisting, HTTPS/TLS validation, redirect blocking, bounded response size and per-resource item limits.
+- Added additive EF migration `20261107180000_AddKubernetesManagement`, model snapshot, audit events and tenant-scoped persistence.
+- Added User Portal workspace, same-origin BFF, read-only RBAC manifest, API onboarding docs and API/Playwright tests.
+- Status: implementation submitted for CI verification; no hosted CI result or live-cluster demonstration is claimed yet. Provider-specific AKS/EKS/GKE setup, kubeconfig/client certificates, private CA support and all write operations remain outstanding.
+- Added optional project association for cluster connections, with server-side active-project ownership validation and a project selector in the workspace. Tenant-level connections remain supported.
+- Cluster connections support optional active-project association, server-side project tenant validation and a 50-snapshot-per-cluster retention cap.
+- Added local Kind demo configuration/bootstrap and CA trust instructions. This is a reproducible recipe only; no live cluster was created or connected during this session.
+
+## Admin Operations increment — Prompt 19 in progress (2026-11-07)
+
+Feature branch: `feat/admin-operations`.
+
+- Added role-protected Admin Operations APIs for a live database connectivity probe, persisted job-state counts/listing, integration metadata and artifact-record counts.
+- Added an Operations tab to the separately deployed Admin Portal.
+- Integration output is metadata-only: configuration JSON, credential IDs and secret material are excluded.
+- Backup status is explicitly `unknown`; no backup provider, schedule, retention or restore verification exists.
+- Job controls are intentionally absent because the current worker queue is a single-instance in-process channel without durable leases or concurrency-safe retry/cancellation semantics.
+- Added focused API tests for role enforcement, status-filter validation and secret/configuration non-disclosure. These tests have not yet been run in this environment.
+- Remaining Prompt 19 scope includes product/catalogue lifecycle configuration, orders/refunds, payment reconciliation, payout approvals, integration connection/rotation lifecycle, durable worker controls and backup/database/storage operations.
+- No financial transaction, refund, payout, destructive database operation or backup mutation is enabled.
+
+
+### Admin catalogue controls (Prompt 19 increment)
+
+- Added audited disable/restore controls for approved third-party catalogue listings. Restore is blocked unless the product lifecycle, published release and vendor account/profile are all eligible.
+- Admin listing inventory now supports pending/approved/rejected/changes-requested/all filters and reports public visibility separately from moderation status.
+- Added API tests for disable/restore, audit evidence and suspended-vendor restore rejection, plus Playwright coverage for the UI flow. These tests are not yet executed/verified on hosted CI.
+- This does not revoke package artifacts or provide release lifecycle governance; those remain separate work.

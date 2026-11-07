@@ -10,6 +10,7 @@ using EngineeringProducts.Api.Jobs.Domain;
 using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
+using EngineeringProducts.Api.Kubernetes.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -343,5 +344,49 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
         });
+        modelBuilder.Entity<PlatformKubernetesCluster>(entity =>
+        {
+            entity.ToTable("clusters", "platform_kubernetes", table =>
+                table.HasCheckConstraint("CK_kubernetes_clusters_Status",
+                    "\"Status\" IN ('configured', 'connected', 'connection-failed', 'disabled')"));
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.CredentialSecretId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Endpoint).IsRequired().HasMaxLength(500).HasColumnType("character varying(500)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.KubernetesVersion).HasMaxLength(80).HasColumnType("character varying(80)");
+            entity.Property(x => x.LastConnectedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+            entity.HasIndex(x => x.CredentialSecretId);
+            entity.HasIndex(x => x.ProjectId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformKubernetesInventorySnapshot>(entity =>
+        {
+            entity.ToTable("inventory_snapshots", "platform_kubernetes");
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ClusterId).HasColumnType("uuid");
+            entity.Property(x => x.InventoryJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.NamespaceCount).HasColumnType("integer");
+            entity.Property(x => x.NodeCount).HasColumnType("integer");
+            entity.Property(x => x.PodCount).HasColumnType("integer");
+            entity.Property(x => x.DeploymentCount).HasColumnType("integer");
+            entity.Property(x => x.CapturedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.ClusterId, x.CapturedAtUtc });
+            entity.HasIndex(x => x.ClusterId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformKubernetesCluster>().WithMany().HasForeignKey(x => x.ClusterId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
     }
 }

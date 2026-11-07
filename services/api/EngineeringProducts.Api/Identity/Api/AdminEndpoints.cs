@@ -16,8 +16,9 @@ public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended)
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
-public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, bool IsPublished, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
+public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
 
 public static class AdminEndpoints
 {
@@ -35,6 +36,7 @@ public static class AdminEndpoints
         group.MapPost("/vendors/{requestId:guid}/decision", DecideVendorAsync);
         group.MapGet("/listings", ListListingsAsync);
         group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
+        group.MapPost("/listings/{productId:guid}/visibility", SetListingVisibilityAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -274,9 +276,12 @@ public static class AdminEndpoints
         if (!string.IsNullOrWhiteSpace(status))
         {
             var normalized = status.Trim().ToLowerInvariant();
-            if (normalized is not ("draft" or "pending" or "approved" or "rejected" or "changes-requested"))
-                return Results.BadRequest(new { error = "Unsupported listing review status." });
-            query = query.Where(x => x.listing.SubmissionStatus == normalized);
+            if (normalized != "all")
+            {
+                if (normalized is not ("draft" or "pending" or "approved" or "rejected" or "changes-requested"))
+                    return Results.BadRequest(new { error = "Unsupported listing review status." });
+                query = query.Where(x => x.listing.SubmissionStatus == normalized);
+            }
         }
         var rows = await query.OrderByDescending(x => x.listing.UpdatedAtUtc)
             .Take(Math.Clamp(limit ?? 100, 1, 250)).ToListAsync(token);
@@ -291,7 +296,7 @@ public static class AdminEndpoints
             x.listing.Category, x.listing.Summary, x.listing.SubmissionStatus,
             ReadJsonList(x.listing.TagsJson), ReadJsonList(x.listing.SupportedPlatformsJson),
             x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
-            latest.GetValueOrDefault(x.product.Id), x.listing.UpdatedAtUtc)).ToArray();
+            latest.GetValueOrDefault(x.product.Id), x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
         return Results.Ok(result);
     }
 
@@ -347,6 +352,52 @@ public static class AdminEndpoints
         db.AuditEvents.Add(Audit(profile.TenantId, actorId, "admin.listing-" + decision, productId.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
         return Results.Ok(new { productId, row.listing.SubmissionStatus, row.listing.IsPublished, approval.DecisionReason, approval.DecidedAtUtc });
+    }
+
+    private static async Task<IResult> SetListingVisibilityAsync(Guid productId, AdminListingVisibilityRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var actorId))
+            return Results.Unauthorized();
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["A reason of at most 1000 characters is required."] });
+
+        var row = await db.CatalogueListings.Join(db.Products, listing => listing.ProductId, product => product.Id,
+            (listing, product) => new { listing, product })
+            .SingleOrDefaultAsync(x => x.product.Id == productId && x.listing.ListingType == "third-party", token);
+        if (row is null) return Results.NotFound();
+        if (row.listing.SubmissionStatus != "approved")
+            return Results.Conflict(new { error = "Only an approved listing can be disabled or restored." });
+
+        if (!Guid.TryParse(row.listing.VendorSubjectId, out var vendorId))
+            return Results.Conflict(new { error = "The listing vendor reference is invalid." });
+        var vendorAccount = await db.Users.SingleOrDefaultAsync(x => x.Id == vendorId, token);
+        if (vendorAccount is null)
+            return Results.Conflict(new { error = "The listing vendor account no longer exists." });
+
+        if (request.IsPublished)
+        {
+            if (row.product.LifecycleStatus != "published")
+                return Results.Conflict(new { error = "The product is not in a published lifecycle state." });
+            if (!await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
+                return Results.Conflict(new { error = "A published technical release is required before restoring catalogue visibility." });
+            var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId, token);
+            if (vendorAccount.IsSuspended || !vendorAccount.IsVendor || vendorAccount.IsVendorSuspended || profile is null || !profile.IsPublic)
+                return Results.Conflict(new { error = "The vendor account and public profile must be active before restoring visibility." });
+        }
+
+        if (row.listing.IsPublished == request.IsPublished)
+            return Results.Ok(new { productId, row.listing.IsPublished, changed = false });
+
+        var now = DateTimeOffset.UtcNow;
+        row.listing.IsPublished = request.IsPublished;
+        row.listing.UpdatedAtUtc = now;
+        db.AuditEvents.Add(Audit(vendorAccount.TenantId, actorId, request.IsPublished ? "admin.listing-restored" : "admin.listing-disabled",
+            productId.ToString(), "succeeded", now));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { productId, row.listing.IsPublished, changed = true });
     }
 
     private static string[] ReadJsonList(string json)

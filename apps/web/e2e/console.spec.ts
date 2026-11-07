@@ -9,10 +9,11 @@ const workspaces = [
   ["argocd", /ArgoCD/],
   ["helm", /Helm/],
   ["monitoring", /Monitoring/],
-  ["iac", /Infrastructure as Code/]
+  ["iac", /Infrastructure as Code/],
+  ["kubernetes", /Kubernetes Management/]
 ] as const;
 
-test("overview and all nine product workspaces render", async ({ page }) => {
+test("overview and all ten product workspaces render", async ({ page }) => {
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
   await expect(page.getByText("Operational pulse")).toBeVisible();
@@ -20,6 +21,11 @@ test("overview and all nine product workspaces render", async ({ page }) => {
   for (const [slug, heading] of workspaces) {
     await page.goto(`/console/products/${slug}`);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
+    if (slug === "kubernetes") {
+      await expect(page.getByText("READ-ONLY OPERATIONS")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Register a cluster" })).toBeVisible();
+      continue;
+    }
     if (slug === "iac") {
       await expect(page.getByText("Safe generation mode")).toBeVisible();
       await expect(page.getByRole("button", { name: "Generate Terraform package" })).toBeVisible();
