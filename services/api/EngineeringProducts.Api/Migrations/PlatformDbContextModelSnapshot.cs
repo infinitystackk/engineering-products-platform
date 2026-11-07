@@ -10,6 +10,7 @@ using EngineeringProducts.Api.Jobs.Domain;
 using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
+using EngineeringProducts.Api.Kubernetes.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
