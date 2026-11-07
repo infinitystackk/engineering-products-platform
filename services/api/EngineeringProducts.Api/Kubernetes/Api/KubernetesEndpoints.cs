@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
@@ -171,6 +172,18 @@ public static class KubernetesEndpoints
             await db.SaveChangesAsync(token);
             return Results.Problem(statusCode: StatusCodes.Status504GatewayTimeout, title: "The Kubernetes API request timed out.");
         }
+        catch (CryptographicException)
+        {
+            cluster.Status = "connection-failed";
+            cluster.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.connection-tested", clusterId.ToString(), "failure", cluster.UpdatedAtUtc));
+            await db.SaveChangesAsync(token);
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored cluster credential could not be decrypted.");
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API response was invalid or exceeded the configured size limit.");
+        }
         catch (JsonException)
         {
             cluster.Status = "connection-failed";
@@ -178,10 +191,6 @@ public static class KubernetesEndpoints
             db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.connection-tested", clusterId.ToString(), "failure", cluster.UpdatedAtUtc));
             await db.SaveChangesAsync(token);
             return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API returned an invalid response.");
-        }
-        finally
-        {
-            // Keep the decrypted credential in the shortest possible scope.
         }
     }
 
@@ -199,10 +208,10 @@ public static class KubernetesEndpoints
         if (!client.IsEndpointAllowed(new Uri(cluster.Endpoint)))
             return Results.Problem(statusCode: 503, title: "The cluster endpoint is not allowlisted.");
 
-        var bearer = vault.Unprotect(tenantId, secret.Id,
-            new ProtectedSecret(secret.Ciphertext, secret.Nonce, secret.AuthenticationTag, secret.KeyVersion));
         try
         {
+            var bearer = vault.Unprotect(tenantId, secret.Id,
+                new ProtectedSecret(secret.Ciphertext, secret.Nonce, secret.AuthenticationTag, secret.KeyVersion));
             var inventory = await client.GetInventoryAsync(new Uri(cluster.Endpoint), bearer, token);
             var now = DateTimeOffset.UtcNow;
             cluster.Status = "connected";
@@ -232,6 +241,18 @@ public static class KubernetesEndpoints
         catch (TaskCanceledException) when (!token.IsCancellationRequested)
         {
             return Results.Problem(statusCode: StatusCodes.Status504GatewayTimeout, title: "The Kubernetes API request timed out.");
+        }
+        catch (CryptographicException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The stored cluster credential could not be decrypted.");
+        }
+        catch (JsonException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API returned invalid inventory data.");
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The Kubernetes API response exceeded the configured size limit.");
         }
     }
 
