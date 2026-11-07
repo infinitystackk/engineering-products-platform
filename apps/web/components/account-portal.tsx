@@ -9,6 +9,8 @@ type Account = {
   email: string;
   displayName: string;
   tenantRole: string;
+  isVendor: boolean;
+  isVendorSuspended: boolean;
   createdAtUtc: string;
 };
 type Session = { user: Account; expiresAtUtc: string };
@@ -17,7 +19,7 @@ type VendorApplication = {
   businessName: string;
   website: string | null;
   reason: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "changes-requested";
   createdAtUtc: string;
   decidedAtUtc: string | null;
 };
@@ -160,6 +162,11 @@ export default function AccountPortal() {
           <WorkspaceContext onContextChange={onWorkspaceChange} />
           <p>Workspace and project data are loaded from your authenticated tenant context.</p>
         </section>
+        {account.isVendor && !account.isVendorSuspended && <section className="account-vendor-workspace">
+          <h2>Vendor workspace</h2>
+          <p>Your vendor membership is active. Manage your publisher profile, product listings, package releases and review submissions.</p>
+          <a className="account-submit" href="/vendor">Open vendor workspace ↗</a>
+        </section>}
         <section className="account-vendor" aria-labelledby="vendor-title">
           <h2 id="vendor-title">Vendor onboarding</h2>
           {vendorApplication ? <div className="vendor-status" role="status">
