@@ -97,9 +97,18 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Local artifact storage is a persistent private Compose volume for development only. No public downloads, malware scanner, live identity-provider configuration, customer orders, entitlements, payments, or deployment execution are implemented.
 - Changes remain uncommitted on `main`; pre-existing unrelated working-tree changes were preserved.
 
+## Local development environment hardening — PR verification pending (2026-11-07)
+
+- Scoped `make db-up` and the foundation CI job to start only PostgreSQL; database-only setup no longer starts the API, worker seed, or web application.
+- Updated `make db-shell` to read the configured database/user from the PostgreSQL container, supporting custom local `.env` values.
+- Added `make demo-config` and made `make demo-up` validate the merged demo Compose configuration before startup.
+- Changed default API and storefront host bindings to loopback to avoid exposing local development ports on all network interfaces.
+- Updated developer and demo instructions with SDK prerequisites, database-only versus integrated-demo workflows, health inspection, and safe volume-preserving shutdown.
+- Verification status: GitHub Actions PR run 42361445819 passed all jobs. PR #15 was squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2. A local Docker/Compose execution was not performed here.
+
 ## Shared platform foundation — implementation candidate (2026-11-07)
 
-Branch: `feat/shared-platform-foundation` (based on develop `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`). This work is not integrated until its PR checks pass and the PR is merged.
+Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
 
 ### Implemented in this candidate
 - Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
@@ -126,8 +135,7 @@ Branch: `feat/shared-platform-foundation` (based on develop `bd0b70c2f63f688c4be
 - Identity still lacks email verification, recovery, MFA, refresh-token rotation/revocation, multi-organization memberships and production OIDC account provisioning.
 
 ### Next
-1. Verify PR #15's CI and resolve its Compose startup validation, without mixing it into this branch.
-2. Open and verify a focused PR for this shared-platform foundation.
-3. Fix all compile, migration and test failures from hosted CI.
-4. Reconcile with the latest develop after PR #15 is merged; do not force-push or merge to main.
-5. Continue strengthening the partial shared services before starting marketplace commerce.
+1. Complete hosted CI on the reconciled PR #16 head.
+2. Fix any compile, migration, test or integrated-demo failures.
+3. Merge PR #16 into develop only after required checks pass.
+4. Continue production identity lifecycle, distributed job execution, provider adapters, configurable policy enforcement, notifications delivery and production artifact storage.

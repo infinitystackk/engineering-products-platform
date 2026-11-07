@@ -21,7 +21,7 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 | PR #11 | Merged | Product Factory publishing foundation |
 | PR #12 | Open/draft | Original audit ledger branch preserved |
 | PR #13 | Merged | Configurable Compose host ports |
-| PR #15 | Open / CI verification required at last check | Local environment hardening; separate from shared platform branch |
+| PR #15 | Merged | CI run 42361445819 passed; squash-merged into develop as 51aa914f20f64a1c42ff320a8d500ee698db88e2 |
 | feat/shared-platform-foundation | Implementation candidate | Prompts 02-08 slices; hosted CI and merge pending |
 
 ## Milestone ledger
@@ -40,8 +40,8 @@ This ledger tracks verified integration state. Code on a feature branch is not c
 
 ## Feature branch implementation details
 
-Branch: feat/shared-platform-foundation  
-Base commit: bd0b70c2f63f688c4bed887cb7f7b6617fcf2345
+Branch: feat/shared-platform-foundation-review  
+Base commit after PR #15 reconciliation: 51aa914f20f64a1c42ff320a8d500ee698db88e2
 
 Additive migrations introduced on this branch:
 - 20261107100000_AddPlatformIdentity
@@ -51,7 +51,7 @@ Additive migrations introduced on this branch:
 - 20261107170000_AddTenantArtifactRegistry
 
 Tests added:
-- Identity registration, tenant workspace isolation and anonymous access.
+- Identity registration, real local cookie authentication, bearer precedence, tenant workspace isolation and anonymous access.
 - Secret encryption and metadata-only responses.
 - Integration secret-reference tenant isolation.
 - Workflow execution and persisted notification result.
@@ -59,7 +59,7 @@ Tests added:
 - Baseline production policy decision.
 - Artifact checksum and cross-tenant download denial.
 
-Verification is pending. Do not mark these milestones Complete until hosted CI verifies compilation, migration application, API tests, worker execution and integrated Compose smoke on the exact PR head.
+Verification is pending. Do not mark these milestones Complete until hosted CI verifies compilation, migration application, API tests, worker execution and integrated Compose smoke on the exact reconciled PR head.
 
 ## Global implementation rules
 
