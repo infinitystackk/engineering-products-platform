@@ -10,15 +10,15 @@ using Microsoft.EntityFrameworkCore;
 namespace EngineeringProducts.Api.Identity.Api;
 
 public sealed record AdminDashboardResponse(int Users, int Tenants, int PendingVendorApplications, int PublishedProducts, int SuspendedUsers, string ApiStatus, string DatabaseStatus, DateTimeOffset GeneratedAtUtc);
-public sealed record AdminUserResponse(Guid Id, Guid TenantId, string TenantName, string Email, string DisplayName, string TenantRole, bool IsSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminUserResponse(Guid Id, Guid TenantId, string TenantName, string Email, string DisplayName, string TenantRole, bool IsVendor, bool IsVendorSuspended, bool IsSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended);
-public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
+public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
 
 public static class AdminEndpoints
 {
-    private static readonly string[] TenantRoles = ["tenant-admin", "vendor", "product-publisher"];
+    private static readonly string[] TenantRoles = ["tenant-admin", "product-publisher"];
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -82,7 +82,7 @@ public static class AdminEndpoints
         }
         var rows = await query.OrderBy(x => x.user.Email).Take(Math.Clamp(limit ?? 100, 1, 250))
             .Select(x => new AdminUserResponse(x.user.Id, x.user.TenantId, x.tenant.Name, x.user.Email,
-                x.user.DisplayName, x.user.TenantRole, x.user.IsSuspended, x.user.CreatedAtUtc, x.user.UpdatedAtUtc))
+                x.user.DisplayName, x.user.TenantRole, x.user.IsVendor, x.user.IsVendorSuspended, x.user.IsSuspended, x.user.CreatedAtUtc, x.user.UpdatedAtUtc))
             .ToListAsync(token);
         return Results.Ok(rows);
     }
@@ -93,7 +93,7 @@ public static class AdminEndpoints
             return Results.Forbid();
         var user = await db.Users.AsNoTracking().Where(x => x.Id == userId)
             .Join(db.Tenants.AsNoTracking(), x => x.TenantId, t => t.Id,
-                (x, t) => new AdminUserResponse(x.Id, x.TenantId, t.Name, x.Email, x.DisplayName, x.TenantRole, x.IsSuspended, x.CreatedAtUtc, x.UpdatedAtUtc))
+                (x, t) => new AdminUserResponse(x.Id, x.TenantId, t.Name, x.Email, x.DisplayName, x.TenantRole, x.IsVendor, x.IsVendorSuspended, x.IsSuspended, x.CreatedAtUtc, x.UpdatedAtUtc))
             .SingleOrDefaultAsync(token);
         return user is null ? Results.NotFound() : Results.Ok(user);
     }
@@ -108,7 +108,7 @@ public static class AdminEndpoints
             return Results.Conflict(new { error = "Administrators cannot change their own role or suspension status." });
         var role = request.TenantRole?.Trim().ToLowerInvariant();
         if (role is null || !TenantRoles.Contains(role, StringComparer.Ordinal))
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["tenantRole"] = ["Role must be tenant-admin, vendor or product-publisher. Platform administrator roles are provisioned by the identity provider or operator bootstrap configuration."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["tenantRole"] = ["Role must be tenant-admin or product-publisher. Vendor access is granted only by an approved vendor onboarding decision. Platform administrator roles are provisioned by the identity provider or operator bootstrap configuration."] });
 
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId, token);
         if (user is null) return Results.NotFound();
@@ -145,7 +145,7 @@ public static class AdminEndpoints
             catch (JsonException) { details = new("Vendor application", null, "Details unavailable."); }
             var row = new AdminVendorResponse(approval.Id, approval.TenantId, owner.Tenant.Name, applicantId,
                 owner.User.Email, owner.User.DisplayName, details.BusinessName, details.Website, details.Reason,
-                approval.Status, approval.CreatedAtUtc, approval.DecidedAtUtc, approval.DecisionReason);
+                approval.Status, owner.User.IsVendorSuspended, approval.CreatedAtUtc, approval.DecidedAtUtc, approval.DecisionReason);
             if (string.IsNullOrWhiteSpace(search) || $"{row.BusinessName} {row.Email} {row.TenantName}".Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
                 rows.Add(row);
         }
