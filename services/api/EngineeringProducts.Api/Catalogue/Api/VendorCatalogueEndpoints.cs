@@ -157,7 +157,7 @@ public static class VendorCatalogueEndpoints
         listing.SubmissionStatus = "draft";
         listing.IsPublished = false;
         listing.UpdatedAtUtc = DateTimeOffset.UtcNow;
-        db.AuditEvents.Add(Audit(Guid.Empty, subject, "vendor.listing-updated", productId.ToString(), listing.UpdatedAtUtc));
+        db.AuditEvents.Add(Audit(profile.TenantId, subject, "vendor.listing-updated", productId.ToString(), listing.UpdatedAtUtc));
         await db.SaveChangesAsync(token);
         return Results.Ok(ToResponse(listing, row.product, await LatestVersionAsync(db, productId, token)));
     }
@@ -171,8 +171,8 @@ public static class VendorCatalogueEndpoints
             .SingleOrDefaultAsync(x => x.product.Id == productId && x.product.OwnerSubjectId == subject &&
                                        x.listing.ListingType == "third-party" && x.listing.VendorSubjectId == subject, token);
         if (row is null) return Results.NotFound();
-        if (row.listing.SubmissionStatus == "pending")
-            return Results.Conflict(new { error = "This listing is already awaiting moderation." });
+        if (row.listing.SubmissionStatus is "pending" or "approved")
+            return Results.Conflict(new { error = "This listing is already public or awaiting moderation. Edit it first to create a new review submission." });
         if (row.product.LifecycleStatus != "published" ||
             !await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
             return Results.Conflict(new { error = "Publish a validated product release through Product Factory before submitting the listing for review." });
@@ -222,7 +222,7 @@ public static class VendorCatalogueEndpoints
         await db.ProductReleases.AsNoTracking().Where(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null)
             .OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).FirstOrDefaultAsync(token);
 
-    private static List<string> ValidateProfile(VendorProfileWriteRequest request)
+    private static Dictionary<string, string[]> ValidateProfile(VendorProfileWriteRequest request)
     {
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(request.BusinessName) || request.BusinessName.Trim().Length > 160)
@@ -231,10 +231,7 @@ public static class VendorCatalogueEndpoints
             errors["website"] = ["Website must be a valid HTTPS URL."];
         if (string.IsNullOrWhiteSpace(request.Description) || request.Description.Trim().Length > 2000)
             errors["description"] = ["Description is required and must not exceed 2000 characters."];
-        return errors.SelectMany(x => x.Value.Select(v => (x.Key, v))).GroupBy(x => x.Key)
-            .ToDictionary(x => x.Key, x => x.Select(v => v.v).ToArray()) is var grouped
-            ? grouped.ToList().Count == 0 ? [] : grouped
-            : [];
+        return errors;
     }
 
     private static Dictionary<string, string[]> ValidateListing(VendorListingWriteRequest request)
@@ -254,7 +251,7 @@ public static class VendorCatalogueEndpoints
         if (request.DocumentationUrls is null || request.DocumentationUrls.Length > 20 || request.DocumentationUrls.Any(x => !IsHttpsUrl(x))) Add("documentationUrls", "Documentation must contain at most 20 HTTPS URLs.");
         if (request.SupportedPlatforms is null || request.SupportedPlatforms.Length > 20 || request.SupportedPlatforms.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 80)) Add("supportedPlatforms", "Provide at most 20 supported platform values.");
         if (request.Dependencies is null || request.Dependencies.Length > 30 || request.Dependencies.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 120)) Add("dependencies", "Provide at most 30 dependency values.");
-        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant())) Add("pricingModel", "Pricing model must be free, one-time, subscription or quote.");
+        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "Pricing model must be free, one-time, subscription or quote.");
         if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
         if (string.IsNullOrWhiteSpace(request.LicenseName) || request.LicenseName.Trim().Length > 120) Add("licenseName", "License name is required and must not exceed 120 characters.");
