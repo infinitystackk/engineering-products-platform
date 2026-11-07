@@ -4,7 +4,7 @@
 
 - Repository: `Ravi-kumar532/engineering-products-platform`
 - Integration branch: `develop`
-- Current develop commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1`
+- IaC integration merge commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation)
 - Stable branch: `main`; do not promote to main or deploy production without explicit owner approval.
 - PRs #11, #13, #15, #16, #18, #19 and #20 are merged into `develop`.
 - PR #10 remains closed without merge. Its unique IaC factory slice was selectively reconciled through PR #20; its old branch is preserved pending final branch-cleanup audit.
