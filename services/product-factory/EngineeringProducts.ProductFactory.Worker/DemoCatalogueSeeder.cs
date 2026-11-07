@@ -65,10 +65,12 @@ internal static class DemoCatalogueSeeder
         }
         else
         {
-            release.ManifestJson = manifestJson;
-            release.ArtifactSha256 = build.Sha256;
-            release.Status = "published";
-            release.PublishedAtUtc ??= now;
+            var existingManifest = JsonSerializer.Deserialize<EngineeringProducts.Api.Products.Contracts.ProductManifest>(
+                release.ManifestJson,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (existingManifest != build.Manifest || release.ArtifactSha256 != build.Sha256)
+                throw new InvalidOperationException(
+                    $"Published demo release {request.ProductSlug}@{request.Version} is immutable; create a new version instead.");
         }
 
         var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == product.Id);

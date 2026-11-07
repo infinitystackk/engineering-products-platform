@@ -27,7 +27,13 @@ services:
       dockerfile: Dockerfile
     profiles: ["demo"]
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      Authentication__Authority: ${OIDC_AUTHORITY:-}
+      Authentication__Audience: ${OIDC_AUDIENCE:-}
+      ArtifactStorage__RootPath: /var/lib/engineering-products/artifacts
+    volumes:
+      - product_artifacts:/var/lib/engineering-products/artifacts
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -69,3 +75,6 @@ services:
       demo-seed:
         condition: service_completed_successfully
     restart: unless-stopped
+
+volumes:
+  product_artifacts:

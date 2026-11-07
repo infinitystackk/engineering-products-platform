@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-11-06
+Last updated: 2026-11-07
 Integration branch: `develop`
 Stable branch: `main`
 
@@ -15,6 +15,7 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - [x] Separate .NET 10 deterministic ZIP Product Factory worker with sidecar manifest and reproducibility tests.
 - [x] Product template v1.0 schema, versioned cloud-foundation fixture, allowlisted tool/operation validator, bounded validation API and negative/positive test cases.
 - [x] DevOps pipeline plan v1.0 schema and fixture, provider/environment/stage allowlist validator, API endpoint, production approval/federated identity checks, and unit/API tests.
+- [x] Authenticated Product Factory draft/upload/publish path: vendor-owned drafts, bounded ZIP ingestion, manifest/checksum/archive validation, private quarantine, recorded validation evidence, unique immutable versions, and a distinct publisher-role transition to catalogue publication.
 - [x] IaC infrastructure plan v1.0 schema/fixture, Azure/AWS/GCP and module/resource allowlists, remote encrypted/locked state checks, production approval checks, bounded API endpoint, unit/API tests and CI smoke coverage.
 - [x] Provider-native Terraform network-baseline modules for Azure (VNet/subnets), AWS (VPC/private subnet) and GCP (VPC/subnet), with outputs, typed inputs, provider version constraints and CI fmt/init/validate matrix. No live apply performed.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
@@ -37,9 +38,9 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
 ## Not yet implemented or not yet verified
-- OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
+- A real OIDC authority/audience and vendor/publisher role provisioning must be configured by the deployment owner; customer identity lifecycle, organizations, tenant persistence/isolation, broader scoped RBAC and protected admin APIs remain unimplemented.
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
-- Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
+- Product Factory allowlisted build orchestration, malware/secret/license scanning, SBOM/provenance/signatures, quarantine retention management, production object-storage adapter and artifact download authorization remain unimplemented. Uploaded archives are never executed.
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
 - Real Azure/AWS/GCP provision/apply adapters, policy-as-code enforcement, drift detection, environment root modules and remote backend provisioning.
 - Real Azure DevOps OIDC deployment integration and protected environment approval configuration.
@@ -79,3 +80,19 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 - Compose smoke confirms API HTTP 200 from the web container, seeded product in server-rendered home, and console/catalogue/all nine workspace routes.
 - Local npm lint/typecheck and production build passed; npm audit reports zero vulnerabilities with PostCSS 8.5.23 locked. Browser inspection checked console overview, index, IaC simulated action and all nine routes. Local Compose/backend/Playwright remain unverified here because Docker, .NET 10 and Playwright Chromium are unavailable.
 - The storefront is read-only. Console telemetry, selectors and actions are sample/local; plan/template validation APIs are real backend behavior. Payments, customer accounts, orders, secure downloads, cloud applies and external provider execution are not implemented.
+
+## Verified pipeline contract hardening — 2026-11-07
+
+- Enabled `deploy` stages now require an explicit declared environment target in both the API validator and the v1.0 JSON Schema. This remains declaration-only validation; no pipeline code is executed.
+- PostgreSQL remains required outside the explicit `Testing` environment; only test hosts use EF Core InMemory. This prevents a missing production database configuration from being reported as healthy.
+- Focused pipeline validator tests: 6 passed, 0 failed; full API test suite: 57 passed, 0 failed. Updated schema parses as valid JSON.
+- This change is currently in the local working tree on `main`; it has not been committed or merged. Existing unrelated working-tree modifications were preserved.
+
+## Verified Product Factory publishing slice — 2026-11-07
+
+- Vendor commands require validated JWT claims `sub` and `role=vendor`; publication separately requires `role=product-publisher`. Test-only synthetic authentication is registered only in the API test host.
+- `POST /api/product-factory/products` creates an owned draft. Multipart ZIP uploads are bounded, staged under generated IDs in private quarantine, inspected without extraction/execution, checksum-verified, and recorded as validated or rejected. Duplicate versions conflict. A publisher revalidates the bytes before private promotion and catalogue visibility.
+- The additive migration `20261107100000_AddProductPublishingWorkflow` was applied to the local development database. Generated SQL was checked for added columns/constraints/index only; existing sample catalogue data remained visible afterward.
+- API suite: 63 passed, 0 failed. Compose configuration validated. Rebuilt API health returned Healthy, the catalogue returned the existing sample product, anonymous draft creation returned HTTP 401, and the storefront returned HTTP 200.
+- Local artifact storage is a persistent private Compose volume for development only. No public downloads, malware scanner, live identity-provider configuration, customer orders, entitlements, payments, or deployment execution are implemented.
+- Changes remain uncommitted on `main`; pre-existing unrelated working-tree changes were preserved.

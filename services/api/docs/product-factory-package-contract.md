@@ -2,7 +2,7 @@
 
 ## Scope
 
-This milestone defines package validation only. It does not execute generated code, extract archives, persist artifacts, create releases, publish products, or expose an upload endpoint.
+The API supports an initial authenticated product lifecycle: vendors create owned drafts, upload versioned ZIPs into private quarantine, and the API validates the manifest, checksum, archive paths and resource bounds without extracting or executing content. A separate `product-publisher` role can promote a validated release and create/update the public catalogue listing. This does not constitute malware scanning or production readiness.
 
 ## Deterministic package layout
 
@@ -53,18 +53,18 @@ These are initial safety defaults, not a promise that every future product will 
 
 ## Stream and resource behavior
 
-The first implementation uses bounded in-memory staging, capped at 100 MiB by default. Callers must not pass unbounded request bodies. A future upload adapter should enforce request limits before buffering and should move staging to a private temporary-file or object-storage quarantine workflow before accepting larger packages.
+HTTP uploads are limited to 100 MiB by default and are stored under generated release identifiers in a private filesystem quarantine directory. The API reopens the staged artifact for inspection and repeats inspection immediately before publication. The local adapter promotes validated releases to a separate private directory; both directories must be backed by persistent storage. Production should replace this adapter with private write-once object storage and add malware, secrets, license, SBOM, and provenance checks before approval.
 
 No archive entry is extracted to the filesystem. Validation is not malware scanning and does not make executable content safe to run.
 
 ## Required future workflow
 
-A future controlled publishing flow must keep these steps separate:
-1. Generate package in an isolated Product Factory worker.
-2. Validate manifest and package bytes.
-3. Quarantine the artifact and record immutable digest metadata.
-4. Review or policy-check the artifact.
-5. Explicitly publish a ProductRelease.
-6. Only then expose authorized download links.
+The controlled publishing flow keeps these steps separate:
+1. Generate a package in a trusted Product Factory workflow (vendor-uploaded code is not executed).
+2. Authenticate the vendor and verify ownership of the draft product.
+3. Store the ZIP in private quarantine and validate the manifest, digest and archive structure.
+4. Persist the version and validation evidence; rejected and validated versions cannot be overwritten.
+5. Require a separate publisher role to revalidate and promote a validated artifact.
+6. Publish the release metadata to the catalogue. Artifact bytes remain private; authorized download links are not implemented.
 
-No step in this milestone performs steps 3–6.
+OIDC issuer and audience are supplied by `Authentication__Authority` and `Authentication__Audience`. The local test host uses a test-only authentication scheme that is not registered in production.
