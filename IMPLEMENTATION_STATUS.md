@@ -108,9 +108,9 @@ PR #9 merge commit on develop: `09c66d414d0430f142f53d7e19083f7c1b788d87`; merge
 
 ## Shared platform foundation — integrated (PR #16, 2026-11-07)
 
-Branch: `feat/shared-platform-foundation-review` (reconciled with develop `51aa914f20f64a1c42ff320a8d500ee698db88e2`). This work is not integrated until its PR checks pass and the PR is merged.
+Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash commit `874d2e551d635a83cc7a9c84a5631e6055998b42`.
 
-### Implemented in this candidate
+### Implemented and integrated
 - Reused the previously developed PR #10 identity and tenant workspace implementation as a source reference; copied the relevant API/domain contracts into the current develop tree rather than reviving the closed PR branch wholesale.
 - Added additive migrations after the existing Product Factory publishing migration for platform identity, workspaces, secrets/integrations, workflow/jobs/approvals/notifications, and tenant artifacts.
 - Composed Development/Testing local cookie sessions with existing external bearer JWT validation. Explicit Authorization headers take precedence so a browser cookie cannot shadow Product Factory bearer authorization.
