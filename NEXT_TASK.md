@@ -1,35 +1,37 @@
 # Next Task
 
-## Current delivery state
+## Current repository state — 2026-11-07
 
-- Integration branch: develop.
-- PR #15 local environment hardening: merged after all CI checks passed.
-- PR #16 shared-platform foundation: merged as develop commit 874d2e551d635a83cc7a9c84a5631e6055998b42 after hosted CI passed.
-- Stable branch: main. Do not merge into main without explicit owner approval.
-- PR #10 remains closed without merge. Its identity/workspace work was reused selectively; unique IaC generator work remains preserved on its original branch.
-- PR #11 Product Factory publishing remains integrated.
+- Repository: `Ravi-kumar532/engineering-products-platform`
+- Integration branch: `develop`
+- IaC integration merge commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation)
+- Stable branch: `main`; do not promote to main or deploy production without explicit owner approval.
+- PRs #11, #13, #15, #16, #18, #19 and #20 are merged into `develop`.
+- PR #10 remains closed without merge. Its unique IaC factory slice was selectively reconciled through PR #20; its old branch is preserved pending final branch-cleanup audit.
+- PR #12 and PR #17 remain separate documentation branches; review their current diffs before integrating anything.
+- User Portal (Prompt 09) and Admin Portal foundation (Prompt 10) are integrated.
 
-## Next implementation priorities
+## Latest completed milestone — Multi-cloud Infrastructure Factory
 
-1. Complete production identity lifecycle: OIDC account provisioning, email verification, recovery, MFA, refresh/revocation and multi-organization membership.
-2. Harden shared services: distributed durable job broker and atomic leases, provider-specific integration adapters/validation, secret rotation/external secret managers, configurable policy-as-code, email/webhook delivery, production artifact object storage and signed downloads.
-3. Build the User Portal and Admin Portal as separately deployable applications.
-4. Complete marketplace catalogue, vendor onboarding, moderation, cart, checkout, sandbox payments, orders, licensing, entitlements, secure downloads, commissions and payouts.
-5. Complete all fourteen engineering products with real workflows, Terraform, deployment, security, monitoring, tests and recovery.
-6. Complete cross-product integration, end-to-end demonstration and production readiness.
+PR #20: https://github.com/Ravi-kumar532/engineering-products-platform/pull/20
 
-## Current shared-platform limitations
+- Merged commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1`.
+- Tested PR head: `13ece18917e812368b92cc61a13858f7dec36e48`.
+- API catalogue and offline deterministic Terraform ZIP generation for Azure, AWS and GCP network-baseline.
+- Strict configuration validation, private CIDR containment, credential/unknown-field rejection, production approval-flag requirement, SHA-256 evidence and generated-file preview.
+- Same-origin BFF routes, interactive factory UI and generator tests.
+- CI passed: API/PostgreSQL/migrations/Compose [42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999), Terraform Azure/AWS/GCP [42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916), frontend and Admin Portal [42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955).
 
-The integrated shared-platform foundation is a verified POC, not yet production complete:
-- Identity local password flow is Development/Testing only; production OIDC provisioning and account lifecycle are outstanding.
-- User accounts currently belong to one tenant; multi-organization membership is outstanding.
-- Job queue is in-process/single-instance; a distributed durable broker and atomic leases are required.
-- Integrations store configuration and secret references; live provider adapters and connection checks are outstanding.
-- Secret vault uses AES-256-GCM key version 1; key rotation and cloud secret-manager adapters are outstanding.
-- Policy is a deterministic baseline, not configurable policy-as-code or an enforced execution gate across products.
-- Notifications are in-app only; email/webhook delivery remains.
-- Artifact storage is local private filesystem; production object storage, retention, malware scanning and signed URLs remain.
+This is a configuration-generation slice, not a production provisioning system. Terraform CLI validation, plan/apply, executable approval gates, remote-state bootstrap, cost, inventory and drift remain unimplemented. No cloud resources were provisioned.
 
-## Safety
+## Next task
 
-Preserve existing branches, PRs, migrations and data. No force push, reset, clean, branch deletion or database-volume deletion. No production deployment, paid cloud provisioning, live payment activation or destructive infrastructure apply without explicit approval.
+Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. First inspect the current specification, roadmap text and merged Admin Portal implementation; map each requirement to existing code and tests, then implement only missing work. Do not rebuild Prompts 09–10 or repeat the IaC factory slice.
+
+## Safety and execution
+
+- Preserve existing branches, commits, pull requests, migrations and data until each branch is proven fully integrated and no dependent work remains.
+- Never force-push, reset, clean, or delete `main` or `develop`.
+- Do not merge to `main`.
+- Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
+- Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.

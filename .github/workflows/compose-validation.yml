@@ -50,6 +50,7 @@ jobs:
         run: |
           docker run --detach --name engineering-products-api-ci --network host \
             --env ConnectionStrings__Postgres \
+            --env ASPNETCORE_ENVIRONMENT=Development \
             engineering-products-api:ci
 
       - name: Smoke test API endpoints
@@ -85,6 +86,8 @@ jobs:
       API_HOST_PORT: 18080
       WEB_HOST_BIND: 127.0.0.1
       WEB_HOST_PORT: 13000
+      ADMIN_HOST_BIND: 127.0.0.1
+      ADMIN_HOST_PORT: 13001
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -123,6 +126,20 @@ jobs:
             diagnose "API readiness did not become healthy within 60 seconds"
           fi
           cat /tmp/api-ready.json
+
+          echo "Checkpoint 1b/6: wait for the Admin Portal frontend"
+          admin_ready=false
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:13001/ > /tmp/admin.html; then
+              admin_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$admin_ready" != true ]; then
+            diagnose "Admin Portal did not become healthy within 60 seconds"
+          fi
+          grep -q "Engineering Platform" /tmp/admin.html
 
           echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
@@ -178,7 +195,11 @@ jobs:
           for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
             curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:13000/console/products/$slug" > "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug returned a non-success response"
-            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
+            workspace_marker="Included in this workspace"
+            if [ "$slug" = "iac" ]; then
+              workspace_marker="Safe generation mode"
+            fi
+            grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
           done
           curl --fail --silent http://127.0.0.1:18080/health/live > /dev/null ||

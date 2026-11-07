@@ -1,0 +1,122 @@
+"use client";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+type Account = { userId: string; email: string; displayName: string; tenantRole: string };
+type AdminContext = { subjectId: string; roles: string[] };
+type Dashboard = { users: number; tenants: number; pendingVendorApplications: number; publishedProducts: number; suspendedUsers: number; apiStatus: string; databaseStatus: string; generatedAtUtc: string };
+type UserRow = { id: string; tenantId: string; tenantName: string; email: string; displayName: string; tenantRole: string; isVendor: boolean; isVendorSuspended: boolean; isSuspended: boolean; createdAtUtc: string; updatedAtUtc: string };
+type VendorRow = { id: string; tenantId: string; tenantName: string; applicantUserId: string; email: string; displayName: string; businessName: string; website: string | null; reason: string; status: string; isVendorSuspended: boolean; createdAtUtc: string; decidedAtUtc: string | null; decisionReason: string | null };
+type AuditRow = { id: string; tenantId: string | null; actorUserId: string | null; action: string; target: string; outcome: string; createdAtUtc: string };
+type Tab = "overview" | "users" | "vendors" | "audit";
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, cache: "no-store", headers: { ...(init?.headers || {}), ...(init?.body ? { "content-type": "application/json" } : {}) } });
+  if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload.title || payload.error || ("Request failed (" + response.status + ")")); }
+  return response.status === 204 ? undefined as T : response.json();
+}
+export default function AdminHome() {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [admin, setAdmin] = useState<AdminContext | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [users, setUsers] = useState<UserRow[]>([]);
+  const [selectedUser, setSelectedUser] = useState<UserRow | null>(null);
+  const [vendors, setVendors] = useState<VendorRow[]>([]);
+  const [vendorStatus, setVendorStatus] = useState("pending");
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [search, setSearch] = useState("");
+  const [reason, setReason] = useState("Reviewed by platform administration.");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const roles = admin?.roles || [];
+  const canUsers = roles.some(x => ["support-admin", "platform-admin", "super-admin"].includes(x));
+  const canManageUsers = roles.some(x => ["platform-admin", "super-admin"].includes(x));
+  const canVendors = roles.some(x => ["support-admin", "product-moderator", "platform-admin", "super-admin"].includes(x));
+  const canModerate = roles.some(x => ["product-moderator", "platform-admin", "super-admin"].includes(x));
+  const canAudit = roles.some(x => ["support-admin", "platform-admin", "super-admin"].includes(x));
+  const visibleTabs = useMemo(() => ([
+    { id: "overview" as Tab, label: "Overview", visible: true },
+    { id: "users" as Tab, label: "Users & tenants", visible: canUsers },
+    { id: "vendors" as Tab, label: "Vendor review", visible: canVendors },
+    { id: "audit" as Tab, label: "Audit trail", visible: canAudit }
+  ]).filter(x => x.visible), [canUsers, canVendors, canAudit]);
+  const loadDashboard = useCallback(async () => setDashboard(await api<Dashboard>("/api/admin/dashboard")), []);
+  const loadUsers = useCallback(async () => setUsers(await api<UserRow[]>("/api/admin/users?search=" + encodeURIComponent(search) + "&limit=100")), [search]);
+  const loadVendors = useCallback(async () => setVendors(await api<VendorRow[]>("/api/admin/vendors?" + (vendorStatus === "all" ? "" : "status=" + vendorStatus + "&") + "search=" + encodeURIComponent(search) + "&limit=100")), [search, vendorStatus]);
+  const loadAudit = useCallback(async () => setAudit(await api<AuditRow[]>("/api/admin/audit?limit=100")), []);
+  const enter = useCallback(async () => {
+    const me = await api<Account>("/api/identity/me");
+    const context = await api<AdminContext>("/api/admin/me");
+    setAccount(me); setAdmin(context); await loadDashboard();
+  }, [loadDashboard]);
+  useEffect(() => { enter().catch(e => setError(e.message)).finally(() => setLoading(false)); }, [enter]);
+  useEffect(() => {
+    if (!admin) return;
+    setError("");
+    if (tab === "users" && canUsers) loadUsers().catch(e => setError(e.message));
+    if (tab === "vendors" && canVendors) loadVendors().catch(e => setError(e.message));
+    if (tab === "audit" && canAudit) loadAudit().catch(e => setError(e.message));
+  }, [admin, tab, search, canUsers, canVendors, canAudit, loadUsers, loadVendors, loadAudit]);
+  async function login(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try { await api("/api/identity/login", { method: "POST", body: JSON.stringify({ email: loginEmail, password: loginPassword }) }); await enter(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed."); } finally { setBusy(false); }
+  }
+  async function logout() {
+    setBusy(true);
+    try { await api("/api/identity/logout", { method: "POST", body: "{}" }); setAccount(null); setAdmin(null); setDashboard(null); }
+    finally { setBusy(false); }
+  }
+  async function decideVendor(vendor: VendorRow, decision: string) {
+    setBusy(true); setError("");
+    try { await api("/api/admin/vendors/" + vendor.id + "/decision", { method: "POST", body: JSON.stringify({ decision, reason }) }); await loadVendors(); await loadDashboard(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Vendor decision failed."); } finally { setBusy(false); }
+  }
+  async function viewUserDetails(user: UserRow) {
+    setError("");
+    try { setSelectedUser(await api<UserRow>("/api/admin/users/" + user.id)); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to load account details."); }
+  }
+  async function saveUser(user: UserRow, tenantRole: string, isSuspended: boolean) {
+    setBusy(true); setError("");
+    try { await api("/api/admin/users/" + user.id, { method: "PUT", body: JSON.stringify({ tenantRole, isSuspended }) }); await loadUsers(); await loadDashboard(); }
+    catch (e) { setError(e instanceof Error ? e.message : "User update failed."); } finally { setBusy(false); }
+  }
+  if (loading) return <div className="login-wrap"><div className="notice">Checking administration session…</div></div>;
+  if (!account || !admin) return <div className="login-wrap"><form className="login-card" onSubmit={login}>
+    <div className="brand"><span className="brand-mark">EP</span><span>Engineering Platform<small>ADMINISTRATION</small></span></div>
+    <h1>Secure sign in</h1><p>Use an account provisioned with an administrator role. Customer accounts do not receive administrative access automatically.</p>
+    <label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" required value={loginEmail} onChange={e => setLoginEmail(e.target.value)} />
+    <label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" required value={loginPassword} onChange={e => setLoginPassword(e.target.value)} />
+    {error && <div className="error" role="alert">{error}</div>}<button className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in to Admin Portal"}</button>
+    <div className="footer-note">Administrative roles are issued by the identity provider or explicit operator bootstrap configuration.</div>
+  </form></div>;
+  return <div className="admin-shell">
+    <aside className="sidebar"><div className="brand"><span className="brand-mark">EP</span><span>Engineering Platform<small>ADMIN CONTROL PLANE</small></span></div>
+      <div><p className="nav-label">WORKSPACE</p><nav className="side-nav">{visibleTabs.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}</nav></div>
+      <div className="side-bottom">ROLE SCOPED ACCESS<br />{roles.join(" · ")}<br /><br />API ENFORCEMENT ACTIVE</div>
+    </aside>
+    <section className="main-area"><header className="topbar"><div><small>PLATFORM OPERATIONS / ADMIN</small><strong>{tab === "overview" ? "Operations overview" : tab === "users" ? "Users & tenants" : tab === "vendors" ? "Vendor onboarding review" : "Audit trail"}</strong></div><div className="actor">{account.displayName} · {account.email} <button className="btn" onClick={logout} disabled={busy}>Sign out</button></div></header>
+      <main className="content"><div className="page-heading"><div><span className="eyebrow">GOVERNANCE / CONTROL</span><h1>{tab === "overview" ? "Platform at a glance." : tab === "users" ? "Accounts & access." : tab === "vendors" ? "Publisher applications." : "Administrative activity."}</h1><p>Protected administration actions are authorized by the API and recorded in the audit trail.</p></div></div>
+        {error && <div className="error" role="alert">{error}</div>}
+        {tab === "overview" && <><div className="stats">
+          <div className="stat"><span>REGISTERED USERS</span><strong>{dashboard?.users ?? "—"}</strong><small>All platform accounts</small></div>
+          <div className="stat"><span>TENANTS</span><strong>{dashboard?.tenants ?? "—"}</strong><small>Registered workspaces</small></div>
+          <div className="stat"><span>VENDOR REVIEWS</span><strong>{dashboard?.pendingVendorApplications ?? "—"}</strong><small>Pending moderation</small></div>
+          <div className="stat"><span>PUBLISHED PRODUCTS</span><strong>{dashboard?.publishedProducts ?? "—"}</strong><small>Registry published releases</small></div>
+        </div><section className="panel"><div className="panel-head"><div><h2>Account safety</h2><p>Suspended accounts are denied on subsequent authenticated requests.</p></div><span className="pill">{dashboard?.suspendedUsers ?? 0} suspended</span></div><p className="muted">API: {dashboard?.apiStatus || "unknown"} · Database: {dashboard?.databaseStatus || "unknown"}. Counts are queried from persisted platform records.</p></section></>}
+        {tab === "users" && canUsers && <section className="panel"><div className="panel-head"><div><h2>Platform accounts</h2><p>Search by name, email or tenant. Role changes are restricted to tenant roles.</p></div></div><div className="toolbar"><input className="field" placeholder="Search users or tenants…" value={search} onChange={e => { setSearch(e.target.value); setSelectedUser(null); }} /></div>{selectedUser && <div className="notice"><strong>Account details · {selectedUser.displayName}</strong><p>{selectedUser.email} · {selectedUser.tenantName}</p><p>Account ID: {selectedUser.id}</p><p>Tenant ID: {selectedUser.tenantId}</p><p>Role: {selectedUser.tenantRole} · Status: {selectedUser.isSuspended ? "suspended" : "active"}</p><button className="btn" onClick={() => setSelectedUser(null)}>Close details</button></div>}<div className="table-wrap"><table><thead><tr><th>ACCOUNT</th><th>TENANT</th><th>ROLE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{users.map(user => <UserTableRow key={user.id} user={user} canManage={canManageUsers} busy={busy} onSave={saveUser} onDetails={viewUserDetails} />)}</tbody></table>{users.length === 0 && <div className="empty">No accounts match this search.</div>}</div></section>}
+        {tab === "vendors" && canVendors && <section className="panel"><div className="panel-head"><div><h2>Vendor applications</h2><p>Only approved applicants receive the vendor role. Decisions are audited and notified.</p></div></div><div className="toolbar"><input className="field" placeholder="Search applicants or businesses…" value={search} onChange={e => setSearch(e.target.value)} /><select className="field" aria-label="Vendor application status" value={vendorStatus} onChange={e => setVendorStatus(e.target.value)}><option value="pending">Pending</option><option value="approved">Approved</option><option value="changes-requested">Changes requested</option><option value="rejected">Rejected</option><option value="all">All statuses</option></select><input className="reason" value={reason} onChange={e => setReason(e.target.value)} aria-label="Decision reason" /></div><div className="table-wrap"><table><thead><tr><th>APPLICANT</th><th>BUSINESS</th><th>APPLICATION</th><th>STATUS</th><th>DECISION</th></tr></thead><tbody>{vendors.map(vendor => <tr key={vendor.id}><td><strong>{vendor.displayName}</strong><small>{vendor.email}</small><small>{vendor.tenantName}</small></td><td><strong>{vendor.businessName}</strong><small>{vendor.website || "No website provided"}</small><small>{vendor.reason}</small></td><td><small>{new Date(vendor.createdAtUtc).toLocaleString()}</small></td><td><span className={"pill " + vendor.status}>{vendor.status}</span></td><td><div className="actions">{canModerate && vendor.status === "pending" && <><button className="btn btn-primary" disabled={busy} onClick={() => decideVendor(vendor, "approved")}>Approve</button><button className="btn" disabled={busy} onClick={() => decideVendor(vendor, "changes-requested")}>Request changes</button><button className="btn btn-danger" disabled={busy} onClick={() => decideVendor(vendor, "rejected")}>Reject</button></>}{canModerate && vendor.status === "approved" && !vendor.isVendorSuspended && <button className="btn btn-danger" disabled={busy} onClick={() => decideVendor(vendor, "suspended")}>Suspend vendor</button>}{canModerate && vendor.status === "approved" && vendor.isVendorSuspended && <button className="btn btn-primary" disabled={busy} onClick={() => decideVendor(vendor, "reactivated")}>Reactivate vendor</button>}</div></td></tr>)}</tbody></table>{vendors.length === 0 && <div className="empty">No vendor applications match this filter.</div>}</div></section>}
+        {tab === "audit" && canAudit && <section className="panel"><div className="panel-head"><div><h2>Recent privileged activity</h2><p>Cross-tenant administration events, actor and target references.</p></div></div><div className="table-wrap"><table><thead><tr><th>WHEN</th><th>ACTION</th><th>TENANT</th><th>ACTOR</th><th>TARGET</th><th>OUTCOME</th></tr></thead><tbody>{audit.map(row => <tr key={row.id}><td>{new Date(row.createdAtUtc).toLocaleString()}</td><td><strong>{row.action}</strong></td><td>{row.tenantId || "Platform"}</td><td>{row.actorUserId || "System"}</td><td>{row.target}</td><td><span className="pill">{row.outcome}</span></td></tr>)}</tbody></table>{audit.length === 0 && <div className="empty">No audit events are available.</div>}</div></section>}
+        <div className="footer-note">Session role context is informational; every administrative operation is independently authorized by the API.</div>
+      </main>
+    </section>
+  </div>;
+}
+function UserTableRow({ user, canManage, busy, onSave, onDetails }: { user: UserRow; canManage: boolean; busy: boolean; onSave: (user: UserRow, role: string, suspended: boolean) => void; onDetails: (user: UserRow) => void }) {
+  const [role, setRole] = useState(user.tenantRole);
+  const [suspended, setSuspended] = useState(user.isSuspended);
+  useEffect(() => { setRole(user.tenantRole); setSuspended(user.isSuspended); }, [user.tenantRole, user.isSuspended]);
+  return <tr><td><strong>{user.displayName}</strong><small>{user.email}</small></td><td>{user.tenantName}</td><td>{canManage ? <select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="tenant-admin">Tenant admin</option><option value="product-publisher">Product publisher</option></select> : <span className="pill">{user.tenantRole}</span>}{user.isVendor && <span className={"pill " + (user.isVendorSuspended ? "suspended" : "active")}>{user.isVendorSuspended ? "vendor suspended" : "vendor"}</span>}</td><td><span className={"pill " + (suspended ? "suspended" : "active")}>{suspended ? "suspended" : "active"}</span>{canManage && <label><input type="checkbox" checked={suspended} onChange={e => setSuspended(e.target.checked)} /> Suspend</label>}</td><td><div className="actions"><button className="btn" onClick={() => onDetails(user)}>Details</button>{canManage && <button className="btn btn-primary" disabled={busy || (role === user.tenantRole && suspended === user.isSuspended)} onClick={() => onSave(user, role, suspended)}>Save</button>}</div></td></tr>;
+}

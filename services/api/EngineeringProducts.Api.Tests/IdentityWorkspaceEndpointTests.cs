@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Workspaces.Api;
 using EngineeringProducts.Api.Workspaces.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -90,10 +91,75 @@ public sealed class IdentityWorkspaceEndpointTests : IClassFixture<TestingWebApp
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private static HttpRequestMessage TenantRequest(HttpMethod method, string path, Guid tenantId)
+    [Fact]
+    public async Task Profile_and_vendor_onboarding_are_persisted_and_scoped_to_the_authenticated_user()
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.AddRange(
+                new PlatformTenant { Id = tenantId, Name = "Vendor Tenant", Slug = $"vendor-{tenantId:N}", CreatedAtUtc = now },
+                new PlatformTenant { Id = otherTenantId, Name = "Other Tenant", Slug = $"other-{otherTenantId:N}", CreatedAtUtc = now });
+            db.Users.AddRange(
+                new PlatformUser { Id = userId, TenantId = tenantId, Email = $"user-{userId:N}@example.test", NormalizedEmail = $"USER-{userId:N}@EXAMPLE.TEST", DisplayName = "Before", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now },
+                new PlatformUser { Id = otherUserId, TenantId = otherTenantId, Email = $"user-{otherUserId:N}@example.test", NormalizedEmail = $"USER-{otherUserId:N}@EXAMPLE.TEST", DisplayName = "Other", PasswordHash = "not-used", TenantRole = "tenant-admin", CreatedAtUtc = now, UpdatedAtUtc = now });
+            await db.SaveChangesAsync();
+        }
+
+        using var profile = TenantRequest(HttpMethod.Put, "/api/identity/profile", tenantId, userId);
+        profile.Content = JsonContent.Create(new { displayName = "Updated Vendor" });
+        using var profileResponse = await _client.SendAsync(profile);
+        Assert.Equal(HttpStatusCode.OK, profileResponse.StatusCode);
+        var account = await profileResponse.Content.ReadFromJsonAsync<AccountResponse>();
+        Assert.NotNull(account);
+        Assert.Equal("Updated Vendor", account.DisplayName);
+        Assert.Equal(userId, account.UserId);
+
+        using var create = TenantRequest(HttpMethod.Post, "/api/identity/vendor-onboarding", tenantId, userId);
+        create.Content = JsonContent.Create(new { businessName = "Example Engineering", website = "https://example.test", reason = "We publish verified engineering tools." });
+        using var created = await _client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var application = await created.Content.ReadFromJsonAsync<VendorOnboardingResponse>();
+        Assert.NotNull(application);
+        Assert.Equal("Example Engineering", application.BusinessName);
+        Assert.Equal("pending", application.Status);
+
+        using var sameUser = TenantRequest(HttpMethod.Get, "/api/identity/vendor-onboarding", tenantId, userId);
+        using var sameUserResponse = await _client.SendAsync(sameUser);
+        Assert.Equal(HttpStatusCode.OK, sameUserResponse.StatusCode);
+        var persisted = await sameUserResponse.Content.ReadFromJsonAsync<VendorOnboardingResponse>();
+        Assert.NotNull(persisted);
+        Assert.Equal(application.Id, persisted.Id);
+        Assert.Equal("https://example.test", persisted.Website);
+
+        using var otherUser = TenantRequest(HttpMethod.Get, "/api/identity/vendor-onboarding", otherTenantId, otherUserId);
+        using var otherUserResponse = await _client.SendAsync(otherUser);
+        Assert.Equal(HttpStatusCode.NoContent, otherUserResponse.StatusCode);
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        Assert.Contains(verifyDb.AuditEvents, x => x.TenantId == tenantId && x.ActorUserId == userId && x.Action == "account.profile-updated");
+        Assert.Contains(verifyDb.AuditEvents, x => x.TenantId == tenantId && x.ActorUserId == userId && x.Action == "vendor.onboarding-requested");
+    }
+
+    [Fact]
+    public async Task Profile_and_vendor_onboarding_endpoints_reject_anonymous_requests()
+    {
+        using var profile = await _client.PutAsync("/api/identity/profile", JsonContent.Create(new { displayName = "Not signed in" }));
+        using var onboarding = await _client.PostAsync("/api/identity/vendor-onboarding", JsonContent.Create(new { businessName = "Example", website = "https://example.test", reason = "A valid reason." }));
+        Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, onboarding.StatusCode);
+    }
+
+    private static HttpRequestMessage TenantRequest(HttpMethod method, string path, Guid tenantId, Guid? subjectId = null)
     {
         var request = new HttpRequestMessage(method, path);
-        request.Headers.Add("X-Test-Subject", Guid.NewGuid().ToString());
+        request.Headers.Add("X-Test-Subject", (subjectId ?? Guid.NewGuid()).ToString());
         request.Headers.Add("X-Test-Tenant", tenantId.ToString());
         request.Headers.Add("X-Test-Roles", "tenant-admin");
         return request;

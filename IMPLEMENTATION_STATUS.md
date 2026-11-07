@@ -5,7 +5,8 @@ Integration branch: `develop`
 Stable branch: `main`
 
 ## Current milestone
-The frontend-first integrated demo is implemented and merged to `develop`; PR-head Playwright and Compose smoke checks pass. Continue from the API/Catalogue/Product Factory foundation toward the broader marketplace and engineering control plane. The merged governing specification is `docs/PROJECT_SPECIFICATION.md`.
+
+Multi-cloud Infrastructure Factory integration merged through [PR #20](https://github.com/Ravi-kumar532/engineering-products-platform/pull/20) into `develop` at `1742c4da3480a9ca4d95e9cea317e622ba9505f1`. The exact tested PR head was `13ece18917e812368b92cc61a13858f7dec36e48`. Prompts 09 User Portal ([PR #18](https://github.com/Ravi-kumar532/engineering-products-platform/pull/18)) and 10 Admin Portal ([PR #19](https://github.com/Ravi-kumar532/engineering-products-platform/pull/19)) are also merged. The governing specification remains `docs/PROJECT_SPECIFICATION.md`.
 
 ## Implemented foundations (repository evidence)
 - [x] ASP.NET Core 10 API, PostgreSQL, EF Core migrations and health endpoints.
@@ -20,6 +21,7 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - [x] Provider-native Terraform network-baseline modules for Azure (VNet/subnets), AWS (VPC/private subnet) and GCP (VPC/subnet), with outputs, typed inputs, provider version constraints and CI fmt/init/validate matrix. No live apply performed.
 - [x] Demo seed workflow that builds a sample package and inserts published product/release/catalogue metadata.
 - [x] Next.js storefront foundation connected to Catalogue API.
+- [ ] User Portal foundation on PR #18: account registration/login/logout using existing Development/Testing identity endpoints, profile update with audit, persisted vendor onboarding request/status, tenant workspace context, responsive account UI and theme control. Exact PR-head CI passed; integration into develop is pending.
 - [x] Searchable engineering portfolio page for DevOps, IaC, ArgoCD, Helm, Monitoring, AIOps, MLOps, LLMOps, DBOps and Product Factory.
 - [x] Responsive motion/graphics styling, CSS reduced-motion handling and mobile layouts.
 - [x] Next.js upgraded from 15.5.9 to 15.5.28 following current upstream security updates.
