@@ -35,6 +35,18 @@ public sealed class PlatformJobWorker(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var staleBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var abandoned = await db.Jobs.Where(x => x.Status == "running" && x.StartedAtUtc < staleBefore)
+            .ToListAsync(cancellationToken);
+        foreach (var job in abandoned)
+        {
+            job.Status = "pending";
+            job.StartedAtUtc = null;
+            job.Error = "Recovered after an interrupted worker execution.";
+        }
+        if (abandoned.Count > 0)
+            await db.SaveChangesAsync(cancellationToken);
+
         var pending = await db.Jobs.AsNoTracking().Where(x => x.Status == "pending")
             .OrderBy(x => x.CreatedAtUtc).Select(x => x.Id).ToListAsync(cancellationToken);
         foreach (var id in pending)
