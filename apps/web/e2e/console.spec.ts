@@ -111,7 +111,7 @@ test("user portal registration, profile, vendor request and session lifecycle wo
       return route.fulfill({ json: account });
     }
     if (path.endsWith("/vendor-onboarding") && method === "GET") {
-      return vendorApplication ? route.fulfill({ json: vendorApplication }) : route.fulfill({ status: 204, body: "" });
+      return vendorApplication ? route.fulfill({ json: vendorApplication }) : route.fulfill({ status: 204 });
     }
     if (path.endsWith("/vendor-onboarding") && method === "POST") {
       const body = await route.request().postDataJSON();
