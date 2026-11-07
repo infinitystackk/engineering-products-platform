@@ -1,6 +1,6 @@
 # Next Steps — Exact Continuation Plan
 
-Last updated: 2026-11-07. The current working tree is on `main`; see `IMPLEMENTATION_STATUS.md` for exact local changes and verification. The historical 2026-11-06 demo report below remains as evidence, not as current environment status.
+Last updated: 2026-11-07. Current repository integration target is `develop` at `874d2e551d635a83cc7a9c84a5631e6055998b42`. Historical local-checkout notes and older demo reports below are retained as evidence, not as current runtime claims. See `IMPLEMENTATION_STATUS.md` and `docs/IMPLEMENTATION_LEDGER.md` for verified status.
 
 ## Active milestone
 
@@ -47,3 +47,15 @@ Local frontend typecheck/build and npm audit passed (0 advisories after the Post
 PR #15 passed its required GitHub Actions checks and was squash-merged into develop (merge commit 51aa914f20f64a1c42ff320a8d500ee698db88e2). PR #16 is being reconciled with that updated develop baseline before its final CI run.
 
 The shared-platform implementation candidate includes the initial Prompts 02–08 slices. Its documented limitations remain: no production OIDC account provisioning, no distributed durable job broker, no live provider adapters, no configurable policy-as-code, no external email/webhook delivery, and no production object storage. Do not mark the phase complete until the exact reconciled PR head passes API, PostgreSQL migration, worker and integrated demo checks.
+
+
+## Prompt 09 execution update — 2026-11-07
+
+- User Portal implementation is on draft PR #18: https://github.com/Ravi-kumar532/engineering-products-platform/pull/18
+- Branch: `feat/user-portal-foundation`; exact verified head: `384fd1411192cfb0beaefdb44539626af886c4ec`.
+- Frontend validation [42365165804](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165804) passed typecheck, production build and 8 Playwright tests.
+- API/Compose validation [42365165817](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42365165817) passed all 75 API tests, clean PostgreSQL migrations, API container smoke, integrated Compose demo smoke and worker validation.
+- User Portal now has account registration/login/logout (Development/Testing only), profile update, persisted vendor onboarding request/status, workspace context, same-origin allowlisted BFF routes, responsive account states and light/dark theme. Vendor request does not grant vendor role.
+- `apps/web` has its own Dockerfile and Compose `web` service; it is the User Portal deployment boundary. Admin Portal remains a separate Prompt 10 application.
+- PR #18 is still draft and not merged. Do not start Prompt 10 until PR #18 is reviewed and integrated.
+- Production OIDC, email verification/recovery, session revocation/refresh and full multi-organization RBAC remain Prompt 17 work.
