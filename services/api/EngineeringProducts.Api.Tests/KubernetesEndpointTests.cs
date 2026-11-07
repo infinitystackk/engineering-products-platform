@@ -105,6 +105,28 @@ public sealed class KubernetesEndpointTests : IClassFixture<TestingWebApplicatio
     }
 
     [Fact]
+    public async Task Cluster_registration_rejects_a_project_owned_by_another_tenant_or_missing()
+    {
+        var tenantId = Guid.NewGuid();
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new PlatformTenant
+            {
+                Id = tenantId, Name = "Project Isolation Tenant", Slug = $"project-isolation-{tenantId:N}",
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", tenantId);
+        request.Content = JsonContent.Create(new CreateKubernetesClusterRequest(
+            "foreign-project-cluster", "https://cluster.example.test:6443", "token-value-for-test", Guid.NewGuid()));
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Cluster_registration_rejects_unallowlisted_endpoint()
     {
         using var request = Authenticated(HttpMethod.Post, "/api/kubernetes/clusters", Guid.NewGuid());
