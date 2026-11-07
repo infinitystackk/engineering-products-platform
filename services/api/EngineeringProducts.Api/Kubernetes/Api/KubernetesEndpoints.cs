@@ -231,6 +231,12 @@ public static class KubernetesEndpoints
                 NamespaceCount = inventory.Namespaces.Count, NodeCount = inventory.Nodes.Count,
                 PodCount = inventory.Pods.Count, DeploymentCount = inventory.Deployments.Count
             };
+            var expiredSnapshots = await db.KubernetesInventorySnapshots
+                .Where(x => x.TenantId == tenantId && x.ClusterId == clusterId)
+                .OrderByDescending(x => x.CapturedAtUtc)
+                .Skip(49)
+                .ToListAsync(token);
+            db.KubernetesInventorySnapshots.RemoveRange(expiredSnapshots);
             db.KubernetesInventorySnapshots.Add(snapshot);
             db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.inventory-read", clusterId.ToString(), "success", now));
             await db.SaveChangesAsync(token);
