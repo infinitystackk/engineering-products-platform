@@ -143,3 +143,11 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 1. Complete the remaining production identity lifecycle and shared-service hardening.
 2. Implement marketplace commerce and the two separately deployable portals in dependency order.
 3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.
+
+## Mandatory 14-product catalogue acceptance — 2026-11-07
+
+- Added `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md` as the detailed mandatory acceptance specification for all 14 engineering product areas.
+- Added `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md` as the conservative baseline audit. Current product workspace routes and sample data are not counted as functional products.
+- The matrix records backend, frontend, data/migrations, integrations, security, tests, demo, deployment, documentation, marketplace publishing and blockers separately for each product.
+- The matrix is an initial remote-source audit from the current repository status/ledger/handover evidence; it does not claim local execution or runtime verification.
+- Next product increment: Kubernetes Management vertical slice, reusing existing tenant, secrets, audit, workflow and approval services. See `NEXT_TASK.md`.
