@@ -98,7 +98,7 @@ public static class KubernetesEndpoints
             x => x.Id == clusterId && x.TenantId == tenantId, token);
         if (cluster is null) return Results.NotFound();
         if (cluster.Status == "disabled") return Results.Conflict(new { error = "The cluster connection is disabled." });
-        if (!await client.IsEndpointAllowed(new Uri(cluster.Endpoint)))
+        if (!client.IsEndpointAllowed(new Uri(cluster.Endpoint)))
             return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The cluster endpoint is not allowlisted.");
         var secret = await db.Secrets.SingleOrDefaultAsync(
             x => x.Id == cluster.CredentialSecretId && x.TenantId == tenantId, token);
@@ -181,7 +181,9 @@ public static class KubernetesEndpoints
             var snapshot = new PlatformKubernetesInventorySnapshot
             {
                 Id = Guid.NewGuid(), TenantId = tenantId, ClusterId = clusterId,
-                InventoryJson = JsonSerializer.Serialize(inventory), CapturedAtUtc = now
+                InventoryJson = JsonSerializer.Serialize(inventory), CapturedAtUtc = now,
+                NamespaceCount = inventory.Namespaces.Count, NodeCount = inventory.Nodes.Count,
+                PodCount = inventory.Pods.Count, DeploymentCount = inventory.Deployments.Count
             };
             db.KubernetesInventorySnapshots.Add(snapshot);
             db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.inventory-read", clusterId.ToString(), "success", now));
@@ -208,16 +210,11 @@ public static class KubernetesEndpoints
         if (!TryTenant(principal, out var tenantId)) return Results.Unauthorized();
         if (!await db.KubernetesClusters.AnyAsync(x => x.Id == clusterId && x.TenantId == tenantId, token))
             return Results.NotFound();
-        var rows = await db.KubernetesInventorySnapshots.AsNoTracking()
+        var snapshots = await db.KubernetesInventorySnapshots.AsNoTracking()
             .Where(x => x.ClusterId == clusterId && x.TenantId == tenantId)
-            .OrderByDescending(x => x.CapturedAtUtc).Take(50)
-            .Select(x => new KubernetesSnapshotResponse(
-                x.Id, x.CapturedAtUtc,
-                JsonDocument.Parse(x.InventoryJson).RootElement.GetProperty("namespaces").GetArrayLength(),
-                JsonDocument.Parse(x.InventoryJson).RootElement.GetProperty("nodes").GetArrayLength(),
-                JsonDocument.Parse(x.InventoryJson).RootElement.GetProperty("pods").GetArrayLength(),
-                JsonDocument.Parse(x.InventoryJson).RootElement.GetProperty("deployments").GetArrayLength()))
-            .ToListAsync(token);
+            .OrderByDescending(x => x.CapturedAtUtc).Take(50).ToListAsync(token);
+        var rows = snapshots.Select(x => new KubernetesSnapshotResponse(
+            x.Id, x.CapturedAtUtc, x.NamespaceCount, x.NodeCount, x.PodCount, x.DeploymentCount));
         return Results.Ok(rows);
     }
 
