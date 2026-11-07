@@ -259,7 +259,7 @@ public static partial class IdentityEndpoints
     {
         var (token, expiry) = sessions.Issue(user);
         context.Response.Cookies.Append(JwtSessionIssuer.CookieName, token, CookieOptions(context, expiry));
-        var account = new AccountResponse(user.Id, user.TenantId, user.Email, user.DisplayName, user.TenantRole, user.CreatedAtUtc);
+        var account = new AccountResponse(user.Id, user.TenantId, user.Email, user.DisplayName, user.TenantRole, user.IsVendor, user.IsVendorSuspended, user.CreatedAtUtc);
         return Results.Json(new SessionResponse(account, expiry), statusCode: status);
     }
 
