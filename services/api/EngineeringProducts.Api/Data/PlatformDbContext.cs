@@ -9,6 +9,7 @@ using EngineeringProducts.Api.Jobs.Domain;
 using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
+using EngineeringProducts.Api.Kubernetes.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -31,6 +32,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<PlatformApprovalRequest> Approvals => Set<PlatformApprovalRequest>();
     public DbSet<PlatformNotification> Notifications => Set<PlatformNotification>();
     public DbSet<PlatformArtifact> Artifacts => Set<PlatformArtifact>();
+    public DbSet<PlatformKubernetesCluster> KubernetesClusters => Set<PlatformKubernetesCluster>();
+    public DbSet<PlatformKubernetesInventorySnapshot> KubernetesInventorySnapshots => Set<PlatformKubernetesInventorySnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -291,6 +294,43 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformKubernetesCluster>(entity =>
+        {
+            entity.ToTable("clusters", "platform_kubernetes", table =>
+                table.HasCheckConstraint("CK_kubernetes_clusters_Status",
+                    "\"Status\" IN ('configured', 'connected', 'connection-failed', 'disabled')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Endpoint).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.KubernetesVersion).HasMaxLength(80);
+            entity.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+            entity.HasIndex(x => x.CredentialSecretId);
+            entity.HasIndex(x => x.ProjectId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlatformKubernetesInventorySnapshot>(entity =>
+        {
+            entity.ToTable("inventory_snapshots", "platform_kubernetes");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.InventoryJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.NamespaceCount).IsRequired();
+            entity.Property(x => x.NodeCount).IsRequired();
+            entity.Property(x => x.PodCount).IsRequired();
+            entity.Property(x => x.DeploymentCount).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ClusterId, x.CapturedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformKubernetesCluster>().WithMany().HasForeignKey(x => x.ClusterId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

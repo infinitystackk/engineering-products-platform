@@ -35,3 +35,31 @@ Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. 
 - Do not merge to `main`.
 - Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
 - Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.
+
+## Current product milestone — Kubernetes Management vertical slice (2026-11-07)
+
+Branch: `feat/kubernetes-cluster-management`
+
+Implemented pending CI verification:
+- Tenant-scoped cluster connection model and inventory snapshot model with additive migration `20261107180000_AddKubernetesManagement`.
+- Tenant-admin API routes for registration, encrypted service-account token storage/rotation, connection test, read-only namespace/node/pod/deployment inventory, snapshot metadata and disabling a platform connection.
+- Generic Kubernetes REST adapter with explicit operator host allowlisting, HTTPS-only origin validation, standard TLS validation, redirects disabled, 12-second client timeout, 2 MiB response cap and 500-item per-kind cap.
+- Audit events and tenant-scoped persistence.
+- User Portal Kubernetes workspace and same-origin BFF routes.
+- Least-privilege ClusterRole/ServiceAccount/ClusterRoleBinding manifest and onboarding documentation.
+- API adapter/integration tests and Playwright workspace journey added; results must be verified by hosted CI before marking the product tested.
+
+### Immediate next action
+
+Open/update the PR, inspect all CI jobs and fix every failure. Do not merge while CI is failing or unverified. After CI passes, verify a real connection to a disposable Kubernetes cluster using the supplied read-only RBAC manifest and a short-lived service-account token; record the cluster/runtime and test evidence. The current Playwright test uses mocked API responses and is not a live-cluster demonstration.
+
+### Remaining Kubernetes work after this slice
+
+- Provider-specific connection setup guidance/adapters for AKS, EKS and GKE; kubeconfig/client-certificate and private CA support with safe trust configuration.
+- Durable credential rotation lifecycle, expiry visibility and connection health monitoring.
+- Paginated inventory, namespace-scoped access modes, resource detail views and historical snapshot retention controls.
+- Approval/policy-controlled write operations only after a separate security review; no cluster mutation in this milestone.
+
+Do not start Helm/GitOps execution until the Kubernetes API contract, CI and a live read-only cluster demonstration are verified. Preserve `main` and `develop`; no production or paid cluster actions.
+- Cluster registrations now optionally associate with an active tenant-owned project; cross-tenant/archived project references are rejected. Snapshot retention is capped at 50 per cluster.
+- Added a local Kind configuration and non-destructive bootstrap script that applies read-only RBAC and issues a one-hour token. The live cluster recipe is documented but has not been executed or verified in this session.

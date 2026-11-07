@@ -325,7 +325,8 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ArtifactStorage:RootPath"] = _artifactRoot,
-                ["Secrets:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+                ["Secrets:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                ["Kubernetes:AllowedHosts:0"] = "cluster.example.test"
             }));
         builder.ConfigureTestServices(services =>
         {
