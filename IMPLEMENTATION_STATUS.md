@@ -151,3 +151,12 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 - The matrix records backend, frontend, data/migrations, integrations, security, tests, demo, deployment, documentation, marketplace publishing and blockers separately for each product.
 - The matrix is an initial remote-source audit from the current repository status/ledger/handover evidence; it does not claim local execution or runtime verification.
 - Next product increment: Kubernetes Management vertical slice, reusing existing tenant, secrets, audit, workflow and approval services. See `NEXT_TASK.md`.
+
+
+## GitHub Actions initialization — current verification blocker (2026-11-08)
+
+- Current refs: `main` `cc6b16e50e390fdc14e7941bbb9a9352df7d8ccd`; `develop` `28c74fa1c5b9c927b08e07d13acda7521d7bc309` (two commits behind main).
+- A separate least-privilege runner smoke workflow was submitted in draft PR #27, head `195454ff057ad5433fbcfe7a7d7239b1dd9fa3bb`. Run [42411922653](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922653), including its retry, created jobs but recorded no steps; log downloads returned HTTP 404 `BlobNotFound`. The API validation run [42411922662](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42411922662) triggered by the same PR showed the same symptom.
+- Older hosted API/frontend runs #42365565269 and #42365565259 had normal step records and retrievable logs. Current evidence does not prove whether the failure is runner assignment, runner initialization or GitHub log/provisioning service behavior.
+- Repository workflow syntax and least-privilege permissions were inspected; no repository-side defect was established. Billing, organization/repository Actions settings, runner groups/capacity, environment protection and service telemetry are inaccessible through the available integration.
+- No CI fix is claimed. All PRs #22, #24, #25, #26 and diagnostic PR #27 remain unmerged; do not merge until required checks execute and pass.
