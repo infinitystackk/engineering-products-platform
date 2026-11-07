@@ -1,5 +1,11 @@
 # Demo Guide — Localhost Development
 
+## Multi-cloud Infrastructure Factory
+
+Open **Infrastructure as Code** in the engineering console at http://localhost:3000/console/products/iac. Select Azure, AWS or Google Cloud, choose an environment and supported region, and enter a project slug plus a private network/subnet CIDR. Generate the network-baseline Terraform ZIP, inspect the file preview and SHA-256 digest, then download the package.
+
+The factory is configuration-only: generation is performed offline by the API. It does not call cloud APIs, run Terraform, create remote state storage, execute a plan, request/execute an approval, apply or destroy resources. The backend file is an example with placeholders; bootstrap and secure the backend separately. Run Terraform CLI validation and a protected plan in an isolated review environment before any real use. Only network-baseline is implemented; other catalogue entries are planned. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
+
 ## Prerequisites
 
 - Git
@@ -27,12 +33,15 @@ The Compose setup consumes:
 - API connection string is constructed from the PostgreSQL variables in Compose.
 - Frontend uses `PLATFORM_API_URL=http://api:8080` inside the demo network.
 
-## Start integrated demo
+## Validate and start integrated demo
 
 ```sh
+make demo-config
 make demo-up
 make demo-ps
 ```
+
+`make demo-config` validates the merged base and demo Compose files before startup. The API and storefront ports bind to loopback by default; set `API_HOST_BIND` or `WEB_HOST_BIND` explicitly only if you intend to expose the demo on another interface.
 
 Expected URLs (intended endpoints; **not confirmed running during handover**):
 - Storefront: http://localhost:3000/
@@ -58,9 +67,12 @@ Other useful commands:
 
 ```sh
 make help
+make setup
 make compose-config
-make db-up
+make demo-config
+make db-up       # starts only PostgreSQL
 make db-ps
+make db-shell    # uses the container's configured database/user
 make api-test
 ```
 

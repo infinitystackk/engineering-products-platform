@@ -324,7 +324,8 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ArtifactStorage:RootPath"] = _artifactRoot
+                ["ArtifactStorage:RootPath"] = _artifactRoot,
+                ["Secrets:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
             }));
         builder.ConfigureTestServices(services =>
         {
@@ -360,6 +361,9 @@ public sealed class TestAuthenticationHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
 
         var claims = new List<Claim> { new("sub", subject) };
+        var tenantId = Request.Headers["X-Test-Tenant"].FirstOrDefault();
+        if (Guid.TryParse(tenantId, out var parsedTenantId))
+            claims.Add(new Claim("tenant_id", parsedTenantId.ToString()));
         claims.AddRange(Request.Headers["X-Test-Roles"]
             .SelectMany(value => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Select(role => new Claim("role", role)));

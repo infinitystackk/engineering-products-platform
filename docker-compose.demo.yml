@@ -35,7 +35,7 @@ services:
     volumes:
       - product_artifacts:/var/lib/engineering-products/artifacts
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${API_HOST_BIND:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -68,12 +68,27 @@ services:
     environment:
       PLATFORM_API_URL: http://api:8080
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${WEB_HOST_BIND:-127.0.0.1}:${WEB_HOST_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_started
       demo-seed:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+
+  admin:
+    profiles: ["demo"]
+    build:
+      context: apps/admin
+      dockerfile: Dockerfile
+    environment:
+      PLATFORM_API_URL: http://api:8080
+    ports:
+      - "${ADMIN_HOST_BIND:-127.0.0.1}:${ADMIN_HOST_PORT:-3001}:3000"
+    depends_on:
+      api:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

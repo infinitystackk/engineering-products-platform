@@ -39,3 +39,46 @@ dotnet run --project services/api/EngineeringProducts.Api
 - `make db-migrate`: apply reviewed migrations explicitly.
 
 Keep transport endpoints thin. Add application use cases and module boundaries as business behavior is introduced.
+
+## Shared platform foundation — implementation candidate
+
+The shared-platform foundation is integrated into develop by PR #16 (commit 874d2e551d635a83cc7a9c84a5631e6055998b42). The following API-backed foundations are available in develop.
+
+### Identity and tenant workspaces
+
+- POST /api/identity/register and POST /api/identity/login are enabled only in Development and Testing. Passwords are hashed with ASP.NET Core's password hasher; successful authentication sets a short-lived HttpOnly session cookie.
+- POST /api/identity/logout, GET /api/identity/me, and GET /api/identity/tenant provide session/account operations.
+- /api/workspaces provides tenant-scoped project and environment create/list/update/archive operations. Project and environment queries derive tenant scope from validated claims; cross-tenant project reads return 404.
+- External bearer JWT validation remains available for Product Factory vendor/publisher roles. The authentication selector prefers an explicit Authorization bearer header over a local session cookie.
+- The local identity flow is a development foundation, not a complete production identity provider. Email verification, password recovery, MFA, refresh-token rotation, server-side session revocation, multi-organization memberships and production OIDC account provisioning remain outstanding.
+
+### Integration and secret vault
+
+- /api/secrets supports tenant-scoped create/list/delete. Secret values are encrypted with AES-256-GCM; list/create responses expose metadata only and there is no secret-reveal endpoint.
+- Configure Secrets:EncryptionKey as a base64-encoded 32-byte key (environment variable SECRETS__ENCRYPTIONKEY / Compose SECRETS_ENCRYPTION_KEY). Generate a local-only key with openssl rand -base64 32; keep it in an ignored .env file or a deployment secret manager. Without a valid key, secret creation returns 503.
+- /api/integrations stores tenant-scoped provider configuration and references a secret-vault record. Providers are allowlisted. Integration status "configured" means metadata and secret reference are stored; it does not claim a live provider connection or successful credential validation.
+- Key rotation, cloud secret-manager adapters, provider-specific OAuth flows and live connection checks remain outstanding.
+
+### Workflows, jobs, approvals, policy and notifications
+
+- /api/workflows stores immutable versioned definitions. The initial v1.0 workflow contract supports a bounded list of notification.create steps.
+- POST /api/workflows/{id}/runs persists and queues a job. The API-hosted worker executes notification steps, persists job status/result, and recovers pending and stale-running jobs on process startup.
+- /api/jobs/{id} returns tenant-scoped execution state. The current queue is in-process and intended for the local single-instance POC; multi-replica execution requires a shared durable broker and atomic job leasing.
+- /api/approvals supports tenant-admin approval requests and decisions. The requester cannot approve their own request; decisions create in-app notifications and audit events.
+- POST /api/policies/evaluate exposes a deterministic baseline policy: unsupported actions are denied and production/destructive operations require approval. This is not yet a configurable policy-as-code engine and does not execute operations.
+- /api/notifications lists notifications for the authenticated subject and supports marking them read. GET /api/audit provides a tenant-admin, tenant-scoped, read-only audit query. Email/webhook delivery adapters and templates remain outstanding.
+
+### Tenant artifact registry
+
+- /api/artifacts supports tenant-admin upload and metadata listing. Uploads are size-bounded, stored under generated private filesystem keys, SHA-256 hashed, and versioned per tenant/name.
+- GET /api/artifacts/{id}/download enforces tenant authorization and verifies the stored SHA-256 before returning the file as an attachment.
+- The current filesystem adapter is local/demo storage. Production private object storage, signed URLs, retention/lifecycle policy, malware scanning and cross-region durability are not implemented.
+
+Apply the additive EF migrations explicitly before using these APIs. The migrations are:
+- 20261107100000_AddPlatformIdentity
+- 20261107120000_AddTenantWorkspaces
+- 20261107150000_AddIntegrationAndSecretVault
+- 20261107160000_AddWorkflowJobsApprovalsNotifications
+- 20261107170000_AddTenantArtifactRegistry
+
+These APIs are integrated into develop. They are a verified local/CI POC, not a production deployment; the limitations above remain applicable.

@@ -133,7 +133,10 @@ public static class ProductFactoryEndpoints
             if (subjectId is null)
                 return Results.Unauthorized();
 
-            var result = await service.PublishAsync(productId, version, subjectId, cancellationToken);
+            var isPublisher = user.IsInRole("product-publisher");
+            var result = await service.PublishAsync(
+                productId, version, subjectId, cancellationToken,
+                vendorOwnerSubjectId: isPublisher ? null : subjectId);
             if (result.NotFound)
                 return Results.NotFound();
             if (result.Conflict)

@@ -8,6 +8,23 @@ using EngineeringProducts.Api.Products.Api;
 using EngineeringProducts.Api.Products.Application;
 using EngineeringProducts.Api.Products.Factory;
 using EngineeringProducts.Api.Products.Storage;
+using EngineeringProducts.Api.Identity.Api;
+using EngineeringProducts.Api.Identity.Application;
+using EngineeringProducts.Api.Identity.Domain;
+using EngineeringProducts.Api.Workspaces.Api;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+using EngineeringProducts.Api.Secrets.Api;
+using EngineeringProducts.Api.Secrets.Application;
+using EngineeringProducts.Api.Integrations.Api;
+using EngineeringProducts.Api.Workflows.Api;
+using EngineeringProducts.Api.Workflows.Application;
+using EngineeringProducts.Api.Jobs.Application;
+using EngineeringProducts.Api.Notifications.Api;
+using EngineeringProducts.Api.Approvals.Api;
+using EngineeringProducts.Api.Artifacts.Api;
+using EngineeringProducts.Api.Artifacts.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,6 +35,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<CatalogueQueryService>();
 builder.Services.AddScoped<ProductPublishingService>();
+builder.Services.AddSingleton<SecretVault>();
+builder.Services.AddSingleton<IPlatformJobQueue, PlatformJobQueue>();
+builder.Services.AddScoped<PlatformJobProcessor>();
+builder.Services.AddHostedService<PlatformJobWorker>();
 
 var packageConfiguration = builder.Configuration.GetSection("ProductPackages");
 var packageDefaults = new ProductPackageInspectionOptions();
@@ -40,10 +61,35 @@ builder.Services.AddSingleton(artifactStorageOptions);
 builder.Services.AddSingleton<IProductArtifactStore>(
     new FileSystemProductArtifactStore(artifactStorageOptions.RootPath));
 
+var registryRoot = builder.Configuration["ArtifactStorage:RegistryRootPath"] ??
+    Path.Combine(artifactStorageOptions.RootPath, "registry");
+builder.Services.AddSingleton<IPlatformArtifactStore>(new FileSystemPlatformArtifactStore(registryRoot));
+
 var authority = builder.Configuration["Authentication:Authority"];
 var audience = builder.Configuration["Authentication:Audience"];
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
+var localSessionsEnabled = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+JwtSessionIssuer? localSessions = null;
+if (localSessionsEnabled)
+{
+    localSessions = new JwtSessionIssuer(builder.Configuration, builder.Environment);
+    builder.Services.AddSingleton(localSessions);
+}
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = "PlatformAuth";
+        options.DefaultChallengeScheme = "PlatformAuth";
+    })
+    .AddPolicyScheme("PlatformAuth", "External bearer or local development session", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+            context.Request.Headers.ContainsKey("Authorization") ||
+            !localSessionsEnabled ||
+            !context.Request.Cookies.ContainsKey(JwtSessionIssuer.CookieName)
+                ? JwtBearerDefaults.AuthenticationScheme
+                : "LocalSession";
+    })
+    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
         options.Authority = authority;
         options.Audience = audience;
@@ -58,12 +104,54 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = SuspendedAccountTokenGuard.ValidateAsync
+        };
     });
+if (localSessions is not null)
+{
+    builder.Services.AddAuthentication()
+        .AddJwtBearer("LocalSession", options =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = localSessions.ValidationParameters;
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    if (context.Request.Cookies.TryGetValue(JwtSessionIssuer.CookieName, out var token))
+                        context.Token = token;
+                    return Task.CompletedTask;
+                },
+                OnTokenValidated = SuspendedAccountTokenGuard.ValidateAsync
+            };
+        });
+}
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ProductAuthorizationPolicies.Vendor, policy =>
         policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("vendor"))
     .AddPolicy(ProductAuthorizationPolicies.Publisher, policy =>
-        policy.RequireAuthenticatedUser().RequireClaim("sub").RequireRole("product-publisher"));
+        policy.RequireAuthenticatedUser().RequireClaim("sub").RequireAssertion(context =>
+            context.User.IsInRole("product-publisher") || context.User.IsInRole("vendor")))
+    .AddPolicy("TenantAdmin", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("tenant-admin"))
+    .AddPolicy("PlatformAdmin", policy =>
+        policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            AdminEndpoints.HasAnyRole(context.User, "support-admin", "product-moderator", "finance-admin", "platform-admin", "super-admin")));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("identity-auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -88,6 +176,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/", () => Results.Ok(new
@@ -107,9 +196,20 @@ app.MapHealthChecks("/health/ready", new()
 }).WithName("Readiness");
 
 app.MapCatalogueEndpoints();
+app.MapVendorCatalogueEndpoints();
 app.MapProductFactoryEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
+app.MapIdentityEndpoints(builder.Environment);
+app.MapAdminEndpoints();
+app.MapAuditEndpoints();
+app.MapWorkspaceEndpoints();
+app.MapSecretEndpoints();
+app.MapIntegrationEndpoints();
+app.MapWorkflowEndpoints();
+app.MapNotificationEndpoints();
+app.MapApprovalEndpoints();
+app.MapArtifactEndpoints();
 
 app.Run();
 

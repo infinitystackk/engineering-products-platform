@@ -30,7 +30,7 @@ jobs:
         run: docker compose config --quiet
 
       - name: Start PostgreSQL and wait for health
-        run: docker compose up -d --wait
+        run: docker compose up -d --wait db
 
       - name: Verify PostgreSQL readiness
         run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
@@ -50,6 +50,7 @@ jobs:
         run: |
           docker run --detach --name engineering-products-api-ci --network host \
             --env ConnectionStrings__Postgres \
+            --env ASPNETCORE_ENVIRONMENT=Development \
             engineering-products-api:ci
 
       - name: Smoke test API endpoints
@@ -81,6 +82,12 @@ jobs:
       POSTGRES_DB: engineering_products
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ci-only-not-a-secret
+      API_HOST_BIND: 127.0.0.1
+      API_HOST_PORT: 18080
+      WEB_HOST_BIND: 127.0.0.1
+      WEB_HOST_PORT: 13000
+      ADMIN_HOST_BIND: 127.0.0.1
+      ADMIN_HOST_PORT: 13001
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -109,7 +116,7 @@ jobs:
           echo "Checkpoint 1/5: wait for API database readiness"
           api_ready=false
           for attempt in {1..30}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:8080/health/ready > /tmp/api-ready.json; then
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:18080/health/ready > /tmp/api-ready.json; then
               api_ready=true
               break
             fi
@@ -120,16 +127,30 @@ jobs:
           fi
           cat /tmp/api-ready.json
 
+          echo "Checkpoint 1b/6: wait for the Admin Portal frontend"
+          admin_ready=false
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:13001/ > /tmp/admin.html; then
+              admin_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$admin_ready" != true ]; then
+            diagnose "Admin Portal did not become healthy within 60 seconds"
+          fi
+          grep -q "Engineering Platform" /tmp/admin.html
+
           echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
+            "http://127.0.0.1:18080/api/catalogue/products" > /tmp/catalogue-all.json; then
             diagnose "Unfiltered catalogue API request failed"
           fi
           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
             diagnose "Unfiltered catalogue API response is missing the seeded sample product"
           fi
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
+            "http://127.0.0.1:18080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
             diagnose "Category-filtered catalogue API request failed"
           fi
           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
@@ -145,7 +166,7 @@ jobs:
           echo "Checkpoint 4/6: verify storefront server-rendered product"
           storefront_ready=false
           for attempt in {1..24}; do
-            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
+            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/ > /tmp/storefront.html &&
               grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
               storefront_ready=true
               break
@@ -159,12 +180,12 @@ jobs:
           fi
 
           echo "Checkpoint 5/6: verify console and all nine product workspaces"
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/console > /tmp/console.html ||
             diagnose "Console route returned a non-success response"
           grep -q "Operational pulse" /tmp/console.html ||
             diagnose "Console route did not render the expected dashboard content"
 
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/console/products > /tmp/product-catalogue.html ||
             diagnose "Product catalogue route returned a non-success response"
           grep -q "Engineering products" /tmp/product-catalogue.html ||
             diagnose "Product catalogue route did not render its heading"
@@ -172,12 +193,16 @@ jobs:
             diagnose "Product catalogue search control is missing its accessible label"
 
           for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
-            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
+            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:13000/console/products/$slug" > "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug returned a non-success response"
-            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
+            workspace_marker="Included in this workspace"
+            if [ "$slug" = "iac" ]; then
+              workspace_marker="Safe generation mode"
+            fi
+            grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
           done
-          curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
+          curl --fail --silent http://127.0.0.1:18080/health/live > /dev/null ||
             diagnose "API liveness endpoint failed"
 
           echo "Checkpoint 6/6: all integrated demo smoke assertions passed"

@@ -159,9 +159,12 @@ public sealed class ProductPublishingService(
         Guid productId,
         string version,
         string publisherSubjectId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? vendorOwnerSubjectId = null)
     {
-        var product = await dbContext.Products.SingleOrDefaultAsync(item => item.Id == productId, cancellationToken);
+        var product = await dbContext.Products.SingleOrDefaultAsync(
+            item => item.Id == productId && (vendorOwnerSubjectId == null || item.OwnerSubjectId == vendorOwnerSubjectId),
+            cancellationToken);
         if (product is null)
             return new(null, [], NotFound: true);
 
@@ -204,6 +207,7 @@ public sealed class ProductPublishingService(
         var listing = await dbContext.CatalogueListings.SingleOrDefaultAsync(
             item => item.ProductId == productId,
             cancellationToken);
+        var isOfficial = string.IsNullOrWhiteSpace(product.OwnerSubjectId);
         if (listing is null)
         {
             dbContext.CatalogueListings.Add(new CatalogueListing
@@ -212,17 +216,26 @@ public sealed class ProductPublishingService(
                 ProductId = productId,
                 Category = manifest.Category,
                 Summary = manifest.Description,
-                IsPublished = true,
+                IsPublished = isOfficial,
+                ListingType = isOfficial ? "official" : "third-party",
+                SubmissionStatus = isOfficial ? "approved" : "draft",
+                VendorSubjectId = product.OwnerSubjectId,
                 SortOrder = 0,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             });
         }
-        else
+        else if (listing.ListingType == "official")
         {
             listing.Category = manifest.Category;
             listing.Summary = manifest.Description;
+            listing.SubmissionStatus = "approved";
             listing.IsPublished = true;
+            listing.UpdatedAtUtc = now;
+        }
+        else
+        {
+            // A technical release does not bypass moderator review of a third-party listing.
             listing.UpdatedAtUtc = now;
         }
 
