@@ -75,7 +75,9 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         var applicant = await verifyDb.Users.FindAsync(userId);
         var approval = await verifyDb.Approvals.FindAsync(approvalId);
         Assert.NotNull(applicant);
-        Assert.Equal("vendor", applicant.TenantRole);
+        Assert.Equal("tenant-admin", applicant.TenantRole);
+        Assert.True(applicant.IsVendor);
+        Assert.False(applicant.IsVendorSuspended);
         Assert.False(applicant.IsSuspended);
         Assert.Equal("approved", approval!.Status);
         Assert.Contains(verifyDb.AuditEvents, x => x.Action == "admin.vendor-approved" && x.ActorUserId != null);
