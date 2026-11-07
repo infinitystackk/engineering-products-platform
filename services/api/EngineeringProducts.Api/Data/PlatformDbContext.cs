@@ -170,6 +170,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.ConfigurationJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Provider, x.Name }).IsUnique();
+            entity.HasIndex(x => x.CredentialSecretId);
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PlatformSecret>().WithMany().HasForeignKey(x => x.CredentialSecretId)
