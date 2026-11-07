@@ -143,3 +143,11 @@ Integrated from branch `feat/shared-platform-foundation-review` by PR #16 squash
 1. Complete the remaining production identity lifecycle and shared-service hardening.
 2. Implement marketplace commerce and the two separately deployable portals in dependency order.
 3. Continue the fourteen engineering products through real workflows, infrastructure, deployment, security, monitoring, tests and recovery.
+
+## Kubernetes Management — first functional vertical slice (2026-11-07)
+
+- Added tenant-scoped cluster registration/list/disable, service-account credential encryption and rotation, connection test, live read-only inventory and snapshot metadata APIs.
+- Added generic Kubernetes REST client for `/version`, namespaces, nodes, pods and deployments; host allowlisting, HTTPS/TLS validation, redirect blocking, bounded response size and per-resource item limits.
+- Added additive EF migration `20261107180000_AddKubernetesManagement`, model snapshot, audit events and tenant-scoped persistence.
+- Added User Portal workspace, same-origin BFF, read-only RBAC manifest, API onboarding docs and API/Playwright tests.
+- Status: implementation submitted for CI verification; no hosted CI result or live-cluster demonstration is claimed yet. Provider-specific AKS/EKS/GKE setup, kubeconfig/client certificates, private CA support and all write operations remain outstanding.
