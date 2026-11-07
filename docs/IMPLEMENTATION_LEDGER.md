@@ -22,7 +22,7 @@ The integrated baseline contains:
 - Next.js storefront/catalogue and a nine-workspace engineering console. The workspace dashboards largely remain demo/sample experiences, not operational product implementations.
 - Docker Compose integrated demo, GitHub Actions validation, Azure DevOps validation/deployment-gate template, and PowerShell module/tests.
 
-**Important separation:** PR #10 (`codex/multicloud-infra-factory`) remains open and draft against `develop`. Its identity/session, tenant workspace, console workspace integration and API-backed IaC configuration generator are not part of the audited `develop` commit. PR #10 is 17 commits ahead and 2 behind `develop`, with a diverged comparison; it must be reconciled and reviewed before those features are treated as integrated.
+**Important separation:** PR #10 (`codex/multicloud-infra-factory`) remains open and draft against `develop`. Its identity/session, tenant workspace, console workspace integration and API-backed IaC configuration generator are not part of the audited `develop` commit. PR #10 is 17 commits ahead and 6 behind current `develop`, with a diverged comparison; it must be reconciled and reviewed before those features are treated as integrated.
 
 PR #11, which adds the Product Factory authenticated publishing path, was merged into `develop` at the audited commit.
 
@@ -157,7 +157,7 @@ Remote refs visible during this audit:
 - `feature/product-publishing` is the source branch recorded for merged PR #11.
 
 Pull requests:
-- [PR #10](https://github.com/Ravi-kumar532/engineering-products-platform/pull/10) is open and draft, head `codex/multicloud-infra-factory`, base `develop`. It contains 17 commits ahead and is 2 commits behind `develop`; compare reports **diverged**. Do not treat it as merged or assume it can be fast-forwarded without reconciliation.
+- [PR #10](https://github.com/Ravi-kumar532/engineering-products-platform/pull/10) is open and draft, head `codex/multicloud-infra-factory`, base `develop`. It contains 17 commits ahead and is 6 commits behind current `develop`; compare reports **diverged**. Do not treat it as merged or assume it can be fast-forwarded without reconciliation.
 - [PR #11](https://github.com/Ravi-kumar532/engineering-products-platform/pull/11) is merged into `develop`.
 - [PR #13](https://github.com/Ravi-kumar532/engineering-products-platform/pull/13) was merged into `develop` at `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345` after both workflow runs passed all three jobs. The merge contains configurable Compose host ports; default local ports remain unchanged.
 
@@ -216,10 +216,10 @@ This section records the follow-up recovery work. It does not change the audited
 
 - PR: [#10](https://github.com/Ravi-kumar532/engineering-products-platform/pull/10), base `develop`, head `codex/multicloud-infra-factory`.
 - Head commit: `14dde9383957d51c4d47b412bc27abf197a6c1b1`; current `develop`: `6a185d20b944d3a291c6f9d478632be55857dc08`.
-- GitHub compare reports `diverged`, 17 commits ahead / 2 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. The two newer develop-side commits are the Product Factory publishing integration from PR #11 (source commit `8e1d2c2fddcf2919c2972005eb436b2330efcd7d`) and its merge into develop.
+- GitHub compare reports `diverged`, 17 commits ahead / 2 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. The six develop-side commits since the merge base include the Product Factory publishing integration from PR #11 (source commit `8e1d2c2fddcf2919c2972005eb436b2330efcd7d` and merge into develop), plus PR #13's three feature commits and merge commit.
 - PR #10's original hosted checks on its own head passed: API/PostgreSQL [42291521011](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291521011) and [42291527985](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527985), frontend [42291527916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527916), and Terraform validation [42291527922](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42291527922). These are pre-reconciliation checks, not evidence for a merged tree.
 - PR #10 adds first-party Development-only identity/session endpoints, JWT session issuer, tenant/workspace entities/APIs, two EF migrations, account UI/BFF, persisted workspace UI, and offline Azure/AWS/GCP network package generation.
-- The current develop tree includes the Product Factory changes that are not present in the PR #10 merge base. Shared files requiring deliberate integration include `Program.cs`, `PlatformDbContext.cs`, `PlatformDbContextModelSnapshot.cs`, `EngineeringProducts.Api.csproj`, `ApiEndpointTests.cs`, `apps/web/app/page.tsx`, `apps/web/app/globals.css`, `apps/web/e2e/console.spec.ts`, `docker-compose.demo.yml`, `.github/workflows/compose-validation.yml`, `services/api/README.md`, and the status/continuation docs.
+- The current develop tree includes the Product Factory changes that are not present in the PR #10 merge base. Shared files requiring deliberate integration include `Program.cs`, `PlatformDbContext.cs`, `PlatformDbContextModelSnapshot.cs`, `EngineeringProducts.Api.csproj`, `ApiEndpointTests.cs`, `apps/web/app/page.tsx`, `apps/web/app/globals.css`, `apps/web/e2e/console.spec.ts`, `docker-compose.demo.yml`, `.github/workflows/compose-validation.yml`, `services/api/README.md`, and the status/continuation docs. PR #10's `Program.cs` version does not register the current Product Factory publishing service/artifact store and would replace the JWT issuer/audience configuration with its local cookie-session issuer unless intentionally composed. Its `PlatformDbContext` version omits Product Factory release check constraints, artifact storage/evidence columns and the corresponding model details now present on develop. These are semantic integration conflicts, not just text conflicts.
 - Critical integration concerns: preserve PR #11's product-release constraints and package-inspection/storage DI when adding PR #10's identity/session DI; merge EF model/snapshot state rather than replacing it; retain product publishing migration and verify ordering of PR #10's identity/workspace migrations (the identity migration currently shares a timestamp prefix with the Product Factory migration); combine API endpoint tests; and retain the latest PR #13 host-port smoke-test behavior when reconciling Compose/workflow changes.
 - PR #10's existing CI runs validate only the old feature head. No reconciled combined tree has been built or tested.
 - No local Git checkout is mounted in this session. A safe three-way merge/rebase with code-level conflict resolution and local .NET/Node/Docker verification cannot be performed here. No commits, refs, or PR #10 files were changed; no force-push, reset, clean or merge was attempted.
@@ -227,7 +227,7 @@ This section records the follow-up recovery work. It does not change the audited
 ### Recovery decision
 
 - PR #13: both workflow runs for head `8f3714384f6b099f37123011f984f45040b11382` completed successfully across all three jobs. PR #13 was merged to develop at `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`.
-- PR #10: reconciliation remains blocked. After PR #13, current `develop` is `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`; its divergence must be re-evaluated against this head before any future reconciliation. Preserve the existing branch and PR; do not merge it into develop or treat its feature work as integrated.
+- PR #10: reconciliation remains blocked. Current compare against `develop` reports 17 commits ahead / 6 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`, and GitHub `mergeable_state: dirty`. Current `develop` is `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`. Preserve the existing branch and PR; do not merge it into develop or treat its feature work as integrated.
 - PR #11 and PR #12 remain preserved. No changes were made to `main`.
 - Prompt 00 is not complete. PR #13 is resolved and integrated; PR #10 reconciliation and its combined-tree validation remain outstanding. Prompt 01 and unrelated product development remain out of scope.
 
@@ -237,3 +237,8 @@ This section records the follow-up recovery work. It does not change the audited
 - PR #13 merged successfully; merge commit: `bd0b70c2f63f688c4bed887cb7f7b6617fcf2345`.
 - `develop` now points to that merge commit. PR #11 remains merged. PR #12 remains open/draft and its ledger branch is preserved.
 - PR #10 head remains `14dde9383957d51c4d47b412bc27abf197a6c1b1`; no PR #10 commits or refs were changed.
+
+
+### Updated PR #10 divergence after PR #13
+
+The current GitHub comparison after the PR #13 merge is still `diverged`: 17 ahead / 6 behind, merge base `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. GitHub reports `mergeable_state: dirty`. PR #10's original CI was green on its old head (API/PostgreSQL including migrations, API tests and container smoke; frontend typecheck/build/Playwright; Azure/AWS/GCP Terraform module formatting/init/validate). No result exists for the combined current-develop + PR #10 tree.
