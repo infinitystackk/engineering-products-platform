@@ -26,7 +26,18 @@ This is a configuration-generation slice, not a production provisioning system. 
 
 ## Next task
 
-Resume the user's remaining roadmap at Prompt 19 — Complete Admin Operations. First inspect the current specification, roadmap text and merged Admin Portal implementation; map each requirement to existing code and tests, then implement only missing work. Do not rebuild Prompts 09–10 or repeat the IaC factory slice.
+Continue Prompt 19 — Complete Admin Operations. The current branch `feat/admin-operations` adds a role-protected, read-only Operations workspace and API inventory for database connectivity, persisted worker job states, integration metadata and artifact record counts. Secret material and integration configuration are not exposed. Backup state is explicitly unknown; no backup provider is integrated.
+
+This is only the first operational visibility slice, not Prompt 19 completion. Remaining work, in dependency order:
+1. Product and catalogue administration beyond existing vendor/listing moderation: lifecycle/configuration, version/release review and safe disable/restore.
+2. Marketplace order/refund ledger and sandbox payment reconciliation with signed webhook verification, idempotency and immutable audit evidence; do not activate live payments.
+3. Finance-admin payout review/approval with separation of duties, immutable payout ledger and no automatic transfer execution.
+4. Integration lifecycle: provider connection tests, credential rotation/revocation and audit; keep secret values in the vault.
+5. Worker controls only after a durable queue, atomic leases, retry policy, cancellation and idempotency are implemented.
+6. Backup schedules, retention, restore verification, database/storage capacity and health reporting backed by actual configured infrastructure.
+7. Complete Admin Portal workflows, API authorization matrix, automated API/Playwright coverage, integrated demo and docs; only mark complete after CI passes on the exact PR head.
+
+Do not rebuild the existing User/Admin Portal foundations or repeat the IaC factory work. Keep PR #24 Kubernetes work separate until its CI and live Kind gates are satisfied; do not claim Kubernetes is integrated from its open PR.
 
 ## Safety and execution
 
