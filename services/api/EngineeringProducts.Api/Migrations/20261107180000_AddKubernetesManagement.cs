@@ -21,6 +21,7 @@ public sealed class AddKubernetesManagement : Migration
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 TenantId = table.Column<Guid>(type: "uuid", nullable: false),
                 CredentialSecretId = table.Column<Guid>(type: "uuid", nullable: false),
+                ProjectId = table.Column<Guid>(type: "uuid", nullable: true),
                 Name = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
                 Endpoint = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                 Status = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
@@ -37,6 +38,9 @@ public sealed class AddKubernetesManagement : Migration
                     principalColumn: "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_clusters_secrets_CredentialSecretId", x => x.CredentialSecretId,
                     principalSchema: "platform_secrets", principalTable: "secrets",
+                    principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_clusters_projects_ProjectId", x => x.ProjectId,
+                    principalSchema: "platform_workspace", principalTable: "projects",
                     principalColumn: "Id", onDelete: ReferentialAction.Restrict);
                 table.CheckConstraint("CK_kubernetes_clusters_Status",
                     "\"Status\" IN ('configured', 'connected', 'connection-failed', 'disabled')");
@@ -72,6 +76,8 @@ public sealed class AddKubernetesManagement : Migration
             new[] { "TenantId", "Name" }, schema: "platform_kubernetes", unique: true);
         migrationBuilder.CreateIndex("IX_clusters_CredentialSecretId", "clusters",
             "CredentialSecretId", schema: "platform_kubernetes");
+        migrationBuilder.CreateIndex("IX_clusters_ProjectId", "clusters",
+            "ProjectId", schema: "platform_kubernetes");
         migrationBuilder.CreateIndex("IX_inventory_snapshots_TenantId_ClusterId_CapturedAtUtc", "inventory_snapshots",
             new[] { "TenantId", "ClusterId", "CapturedAtUtc" }, schema: "platform_kubernetes");
         migrationBuilder.CreateIndex("IX_inventory_snapshots_ClusterId", "inventory_snapshots",
