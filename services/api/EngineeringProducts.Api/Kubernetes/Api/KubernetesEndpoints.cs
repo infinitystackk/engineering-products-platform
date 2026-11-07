@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EngineeringProducts.Api.Kubernetes.Api;
 
 public sealed record CreateKubernetesClusterRequest(string Name, string Endpoint, string BearerToken);
+public sealed record RotateKubernetesCredentialRequest(string BearerToken);
 public sealed record KubernetesClusterResponse(
     Guid Id, string Name, string Endpoint, string Status, string? KubernetesVersion,
     DateTimeOffset? LastConnectedAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
@@ -24,6 +25,7 @@ public static class KubernetesEndpoints
             .RequireAuthorization(policy => policy.RequireRole("tenant-admin"));
         group.MapGet("/clusters", ListAsync);
         group.MapPost("/clusters", CreateAsync);
+        group.MapPost("/clusters/{clusterId:guid}/credentials", RotateCredentialAsync);
         group.MapPost("/clusters/{clusterId:guid}/connection-test", TestConnectionAsync);
         group.MapGet("/clusters/{clusterId:guid}/inventory", InventoryAsync);
         group.MapGet("/clusters/{clusterId:guid}/snapshots", ListSnapshotsAsync);
@@ -55,7 +57,7 @@ public static class KubernetesEndpoints
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Provide a cluster name (1-120 characters)."] });
         if (!Uri.TryCreate(request.Endpoint?.Trim(), UriKind.Absolute, out var endpoint) ||
-            !client.IsEndpointAllowed(endpoint))
+            endpoint.AbsoluteUri.Length > 500 || !client.IsEndpointAllowed(endpoint))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["endpoint"] = ["Use an HTTPS Kubernetes API endpoint on port 443 or 6443 whose hostname is allowlisted by the platform operator."] });
         if (string.IsNullOrWhiteSpace(request.BearerToken) || request.BearerToken.Length > 8192 ||
             request.BearerToken.Any(char.IsControl))
@@ -87,6 +89,35 @@ public static class KubernetesEndpoints
         db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.registered", clusterId.ToString(), "success", now));
         await db.SaveChangesAsync(token);
         return Results.Created($"/api/kubernetes/clusters/{clusterId}", ToResponse(cluster));
+    }
+
+    private static async Task<IResult> RotateCredentialAsync(
+        Guid clusterId, RotateKubernetesCredentialRequest request, ClaimsPrincipal principal,
+        PlatformDbContext db, SecretVault vault, CancellationToken token)
+    {
+        if (!TryTenant(principal, out var tenantId)) return Results.Unauthorized();
+        if (string.IsNullOrWhiteSpace(request.BearerToken) || request.BearerToken.Length > 8192 ||
+            request.BearerToken.Any(char.IsControl))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["bearerToken"] = ["Provide a valid bearer token (maximum 8192 characters)."] });
+        if (!vault.IsConfigured)
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Secret encryption is not configured.");
+        var cluster = await db.KubernetesClusters.SingleOrDefaultAsync(
+            x => x.Id == clusterId && x.TenantId == tenantId, token);
+        if (cluster is null) return Results.NotFound();
+        var secret = await db.Secrets.SingleOrDefaultAsync(
+            x => x.Id == cluster.CredentialSecretId && x.TenantId == tenantId, token);
+        if (secret is null) return Results.Problem(statusCode: 503, title: "The cluster credential is unavailable.");
+        var envelope = vault.Protect(tenantId, secret.Id, request.BearerToken);
+        secret.Ciphertext = envelope.Ciphertext;
+        secret.Nonce = envelope.Nonce;
+        secret.AuthenticationTag = envelope.AuthenticationTag;
+        secret.KeyVersion = envelope.KeyVersion;
+        secret.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        cluster.Status = "configured";
+        cluster.UpdatedAtUtc = secret.UpdatedAtUtc;
+        db.AuditEvents.Add(Audit(principal, tenantId, "kubernetes.cluster.credential-rotated", clusterId.ToString(), "success", cluster.UpdatedAtUtc));
+        await db.SaveChangesAsync(token);
+        return Results.Ok(ToResponse(cluster));
     }
 
     private static async Task<IResult> TestConnectionAsync(
