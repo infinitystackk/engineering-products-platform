@@ -8,6 +8,8 @@ function isAllowed(segments: string[], method: string) {
   if (segments.length === 1 && segments[0] === "users") return method === "GET";
   if (segments.length === 2 && segments[0] === "users" && idPattern.test(segments[1])) return method === "GET" || method === "PUT";
   if (segments.length === 1 && segments[0] === "vendors") return method === "GET";
+  if (segments.length === 1 && segments[0] === "listings") return method === "GET";
+  if (segments.length === 3 && segments[0] === "listings" && idPattern.test(segments[1]) && segments[2] === "decision") return method === "POST";
   if (segments.length === 3 && segments[0] === "vendors" && idPattern.test(segments[1]) && segments[2] === "decision") return method === "POST";
   if (segments.length === 1 && segments[0] === "audit") return method === "GET";
   return false;
