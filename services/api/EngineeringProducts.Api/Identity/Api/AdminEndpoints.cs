@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Identity.Api;
 
-public sealed record AdminDashboardResponse(int Users, int Tenants, int PendingVendorApplications, int PublishedProducts, int SuspendedUsers, DateTimeOffset GeneratedAtUtc);
+public sealed record AdminDashboardResponse(int Users, int Tenants, int PendingVendorApplications, int PublishedProducts, int SuspendedUsers, string ApiStatus, string DatabaseStatus, DateTimeOffset GeneratedAtUtc);
 public sealed record AdminUserResponse(Guid Id, Guid TenantId, string TenantName, string Email, string DisplayName, string TenantRole, bool IsSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended);
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
@@ -61,6 +61,8 @@ public static class AdminEndpoints
             await db.Approvals.CountAsync(x => x.Action == "vendor.onboarding" && x.Status == "pending", token),
             await db.Products.CountAsync(x => x.LifecycleStatus == "published", token),
             await db.Users.CountAsync(x => x.IsSuspended, token),
+            "healthy",
+            "connected",
             DateTimeOffset.UtcNow);
         return Results.Ok(result);
     }
