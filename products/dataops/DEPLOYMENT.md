@@ -57,8 +57,8 @@ Set TF_VAR_oidc_issuer, TF_VAR_oidc_subject and TF_VAR_oidc_audience to the exac
 
 Configure service connections:
 - Azure: an Azure Resource Manager service connection using Microsoft Entra workload identity federation. Limit its subscription/resource-group scope.
-- AWS: an AWS Toolkit service connection using Azure DevOps workload identity federation (legacy vstoken.dev.azure.com issuer) with audience api://AzureADTokenExchange; do not use access keys.
-- GCP: an Azure Resource Manager workload identity federation service connection used only to obtain the Azure DevOps ID token for Google Workload Identity Federation. The Google provider must trust the exact issuer, service-connection subject and fixed Azure DevOps audience fb60f99c-7a34-4190-8149-302f77469936. The pipeline maps the service-connection suffix after /sc/ to Google's subject field. Reduce/remove unnecessary Azure role assignments on this connection.
+- AWS: an AWS Toolkit service connection using Azure DevOps workload identity federation (legacy vstoken.dev.azure.com issuer) with audience api://AzureADTokenExchange; do not use access keys. Microsoft deprecated this issuer on July 1, 2026 and plans to retire it on July 1, 2027. Use an existing legacy connection only as a migration bridge; migrate this path before retirement.
+- GCP: an Azure Resource Manager service connection using the current Microsoft Entra issuer, used only to obtain the Azure DevOps ID token for Google Workload Identity Federation. The Google provider must trust the exact issuer, immutable service-connection subject and fixed audience fb60f99c-7a34-4190-8149-302f77469936. The pipeline maps the service-connection suffix after /sc/ to Google's subject field. Reduce/remove unnecessary Azure role assignments on this connection.
 
 Create Azure DevOps Environments named dataops-development, dataops-test, dataops-staging and dataops-production. Add approvals/checks to staging and production; in particular, require human approval for dataops-production. The deployment job is bound to the selected environment, so its checks gate plan/apply.
 
