@@ -216,6 +216,11 @@ static async Task<ProcessResult> RunTerraformAsync(
     start.Environment["TF_IN_AUTOMATION"] = "1";
     start.Environment["TF_INPUT"] = "0";
     start.Environment["TF_DATA_DIR"] = Path.Combine(workingDirectory, ".terraform-data");
+    foreach (var name in new[] { "HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROXY", "no_proxy", "CHECKPOINT_DISABLE" })
+    {
+        var value = Environment.GetEnvironmentVariable(name);
+        if (!string.IsNullOrWhiteSpace(value)) start.Environment[name] = value;
+    }
 
     using var process = new Process { StartInfo = start };
     if (!process.Start()) throw new InvalidOperationException("Terraform process could not be started.");
