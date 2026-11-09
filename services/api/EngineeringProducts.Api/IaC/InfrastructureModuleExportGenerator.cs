@@ -152,6 +152,35 @@ public static class InfrastructureModuleExportGenerator
             files["terraform-iac/README.md"] = $"# {project} · {provider} · {environment}\n\nExported {ids.Count} selected Terraform modules from the pinned source repository.\n\nModules: {string.Join(", ", ids)}\n\nReview module inputs in bootstrap/environments/{environment}/parameters.tfvars and replace placeholders. Configure remote state separately using bootstrap/backend.hcl.example. Configure short-lived provider identity outside this package. The export API does not run Terraform, create state storage, or deploy resources.\n";
             files["terraform-iac/bootstrap/README.md"] = $"# Bootstrap\n\nSelected {ids.Count} modules. Review and populate environments/{environment}/parameters.tfvars, then configure backend.hcl.example with your existing remote state backend. From this directory run terraform init -backend-config=backend.hcl.example, terraform fmt -check -recursive, and terraform validate. Before planning, set every module input in environments/{environment}/parameters.tfvars and run terraform plan -var-file=environments/{environment}/parameters.tfvars. The API did not run these commands. No credentials or cloud resources are included.\n";
 
+            // Full-provider export: retain the source repository's real root composition,
+            // typed inputs, provider/backend/version files, environment examples and module tree.
+            // This is intentionally additional to the generated review wrapper above.
+            var providerRoot = Path.GetFullPath(Path.Combine(source, "providers", provider!));
+            var moduleRoot = Path.Combine(providerRoot, "module");
+            var providerModuleIds = Directory.Exists(moduleRoot)
+                ? Directory.GetDirectories(moduleRoot).Select(Path.GetFileName).Where(x => x is not null).Cast<string>().ToHashSet(StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            if (ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
+            {
+                foreach (var sourceFile in Directory.EnumerateFiles(providerRoot, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    if ((File.GetAttributes(sourceFile) & FileAttributes.ReparsePoint) != 0)
+                    { errors.Add($"Provider source contains a symbolic link: {Path.GetRelativePath(providerRoot, sourceFile)}."); continue; }
+                    if (new FileInfo(sourceFile).Length > 1024 * 1024)
+                    { errors.Add($"Provider source file exceeds 1 MiB: {Path.GetRelativePath(providerRoot, sourceFile)}."); continue; }
+                    var relative = Path.GetRelativePath(providerRoot, sourceFile).Replace(Path.DirectorySeparatorChar, '/');
+                    if (relative.Split('/').Any(x => x is "." or "..")) continue;
+                    files[$"terraform-iac/provider-source/providers/{provider}/{relative}"] = File.ReadAllText(sourceFile, Encoding.UTF8);
+                }
+                files["terraform-iac/PROVIDER-SOURCE.md"] =
+                    "# Original provider source composition\n\n" +
+                    "The complete original provider root is preserved under `provider-source/providers/" + provider + "`. " +
+                    "It includes the provider root composition, typed variables, provider/backend/version configuration, environment examples, and all module source directories. " +
+                    "Run Terraform from that provider directory after reviewing and supplying environment values and configuring the backend. " +
+                    "The generated `bootstrap/` directory is a separate review scaffold and does not replace this source composition.\n\n" +
+                    "Pinned source revision: 9edf5fb13b0fcd230f8dad406320202f513da6c6\n";
+            }
+            if (errors.Count > 0) return new(false, errors, null);
             var archive = CreateZip(files);
             var package = new InfrastructureModuleExportPackage($"{project}-{environment}-{provider}-terraform-iac", provider!, environment!, ids, Convert.ToHexString(SHA256.HashData(archive)).ToLowerInvariant(), archive.LongLength, files, Convert.ToBase64String(archive), "not-run", "not-deployed", false);
             return new(true, [], package);
