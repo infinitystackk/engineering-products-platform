@@ -390,7 +390,7 @@ export default function InfrastructureFactory() {
 
     <section className="ep-panel iac-capabilities" id="iac-source-export">
       <div className="ep-panel-head"><div><span className="ep-eyebrow">AUTHENTICATED FULL SOURCE EXPORT · {catalogueConnected ? "PINNED SOURCE" : "CATALOGUE OFFLINE"}</span><h2>{selectedProvider.name} provider source</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Source catalogue connected" : "API offline"}</span></div>
-      <p>Select all provider modules for the complete provider root, environment examples and module implementations. Partial selection exports only the selected module directories.
+      <p>Select all provider modules for the complete provider root, environment examples and module implementations. Partial selection exports only the selected module directories.</p>
       <div className="ep-action-row">
         <span className="ep-helper">{selectedModuleIds.length} of {selectedProvider.modules.length} modules selected</span>
         <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds(selectedProvider.modules.map((module) => module.id))}>Select all provider modules</button>
