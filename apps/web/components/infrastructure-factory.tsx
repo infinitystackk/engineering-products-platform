@@ -103,6 +103,20 @@ export default function InfrastructureFactory() {
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
   const [validationJob, setValidationJob] = useState<InfrastructureValidationJob | null>(null);
+  const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
+  const [moduleExport, setModuleExport] = useState<{
+    configurationId: string;
+    moduleIds: string[];
+    packageSha256: string;
+    packageBytes: number;
+    files: Record<string, string>;
+    packageBase64: string;
+    terraformValidation: string;
+    applyStatus: string;
+    applyEnabled: boolean;
+  } | null>(null);
+  const [exportingModules, setExportingModules] = useState(false);
+  const [moduleExportError, setModuleExportError] = useState("");
   const selectedProvider = catalogue.providers.find((item) => item.id === provider) ?? fallbackCatalogue.providers[0];
   const fileNames = useMemo(() => packageResult ? Object.keys(packageResult.files).sort() : [], [packageResult]);
 
@@ -230,6 +244,9 @@ export default function InfrastructureFactory() {
 
   const chooseProvider = (next: ProviderId) => {
     setProvider(next);
+    setSelectedModuleIds([]);
+    setModuleExport(null);
+    setModuleExportError("");
     const nextProvider = catalogue.providers.find((item) => item.id === next);
     if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
     setPackageResult(null);
@@ -271,6 +288,48 @@ export default function InfrastructureFactory() {
     const anchor = document.createElement("a");
     anchor.href = blobUrl;
     anchor.download = `${packageResult.configurationId}.zip`;
+    anchor.click();
+    URL.revokeObjectURL(blobUrl);
+  };
+
+  const exportSelectedModules = async () => {
+    if (selectedModuleIds.length === 0) return;
+    setExportingModules(true);
+    setModuleExportError("");
+    setModuleExport(null);
+    try {
+      const response = await fetch("/api/iac/modules/export", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          schemaVersion: "1.0",
+          provider,
+          environment,
+          projectName,
+          region,
+          selectedModules: selectedModuleIds,
+        }),
+      });
+      const data = await response.json() as typeof moduleExport & { errors?: string[] };
+      if (!response.ok || !data || !("packageBase64" in data) || !data.packageBase64) {
+        setModuleExportError(data?.errors?.join(" ") || "Selected Terraform modules could not be exported.");
+        return;
+      }
+      setModuleExport(data);
+    } catch (error) {
+      setModuleExportError(error instanceof Error ? error.message : "Infrastructure module export is unavailable.");
+    } finally {
+      setExportingModules(false);
+    }
+  };
+
+  const downloadModuleExport = () => {
+    if (!moduleExport) return;
+    const bytes = Uint8Array.from(atob(moduleExport.packageBase64), (character) => character.charCodeAt(0));
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    const anchor = document.createElement("a");
+    anchor.href = blobUrl;
+    anchor.download = `${moduleExport.configurationId}.zip`;
     anchor.click();
     URL.revokeObjectURL(blobUrl);
   };
@@ -385,6 +444,7 @@ export default function InfrastructureFactory() {
         <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds([])}>Clear</button>
         <button className="ep-primary" type="button" onClick={exportSelectedModules} disabled={exportingModules || selectedModuleIds.length === 0}>{exportingModules ? "Preparing ZIP…" : "Export selected modules"} ↓</button>
       </div>
+      {moduleExportError && <div className="iac-errors" role="alert">{moduleExportError}</div>}
       <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}>
         <label className="iac-module-select"><input type="checkbox" checked={selectedModuleIds.includes(module.id)} onChange={(event) => setSelectedModuleIds((current) => event.target.checked ? [...current, module.id] : current.filter((id) => id !== module.id))}/><span><strong>{module.name}</strong><small>{module.category}{module.terraformModulePath ? ` · ${module.terraformModulePath}` : ""}</small></span></label>
         <span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? (module.validationStatus === "passed" ? "Validated" : "Source integrated · validation pending") : "Planned"}</span>
