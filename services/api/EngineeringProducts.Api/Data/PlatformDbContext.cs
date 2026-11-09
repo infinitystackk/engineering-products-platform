@@ -54,7 +54,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         {
             entity.ToTable("products", "product_registry", table =>
                 table.HasCheckConstraint("CK_products_LifecycleStatus", "\"LifecycleStatus\" IN ('draft', 'published')"));
-            entity.HasKey(x => x.Id).HasName("PK_dataops_pipeline_runs");
+            entity.HasKey(x => x.Id);
             entity.Property(x => x.Slug).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(4000).IsRequired();
@@ -258,7 +258,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.ResultJson).HasColumnType("jsonb");
             entity.Property(x => x.Error).HasMaxLength(1000);
             entity.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_tenants_TenantId");
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PlatformWorkflowDefinition>().WithMany().HasForeignKey(x => x.WorkflowDefinitionId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -438,8 +438,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.EnvironmentId, x.Name }).IsUnique();
             entity.HasIndex(x => new { x.ProjectId, x.EnvironmentId });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_projects_ProjectId");
-            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId");
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DataOpsPipelineRun>(entity =>
@@ -459,10 +459,11 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique().HasDatabaseName("IX_dataops_pipeline_runs_TenantId_IdempotencyKey");
             entity.HasIndex(x => new { x.Status, x.NextAttemptAtUtc, x.CreatedAtUtc }).HasDatabaseName("IX_dataops_pipeline_runs_Status_NextAttemptAtUtc_CreatedAtUtc");
             entity.HasIndex(x => new { x.PipelineVersionId, x.CreatedAtUtc }).HasDatabaseName("IX_dataops_pipeline_runs_PipelineVersionId_CreatedAtUtc");
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasKey(x => x.Id).HasName("PK_dataops_pipeline_runs");
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_tenants_TenantId");
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_projects_ProjectId");
             entity.HasOne<DataOpsPipelineVersion>().WithMany().HasForeignKey(x => x.PipelineVersionId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_pipeline_versions_PipelineVersionId");
-            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId");
         });
 
 

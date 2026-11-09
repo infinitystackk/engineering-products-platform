@@ -484,20 +484,6 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("model_versions", "platform_mlops", table =>
                 table.HasCheckConstraint("CK_mlops_model_versions_Version", "\"Version\" > 0"));
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
-            entity.Property(x => x.TenantId).HasColumnType("uuid");
-            entity.Property(x => x.ProjectId).HasColumnType("uuid");
-            entity.Property(x => x.ArtifactId).HasColumnType("uuid");
-            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
-            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
-            entity.Property(x => x.Version).HasColumnType("integer");
-            entity.Property(x => x.Framework).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
-            entity.Property(x => x.Task).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
-            entity.Property(x => x.ModelFormat).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
-            entity.Property(x => x.ArtifactSha256).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
-            entity.Property(x => x.MetadataJson).IsRequired().HasColumnType("jsonb");
-            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Framework).HasMaxLength(24).IsRequired();
@@ -517,17 +503,6 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("evaluations", "platform_mlops", table =>
                 table.HasCheckConstraint("CK_mlops_evaluations_Status", "\"Status\" IN ('recorded')"));
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
-            entity.Property(x => x.TenantId).HasColumnType("uuid");
-            entity.Property(x => x.ProjectId).HasColumnType("uuid");
-            entity.Property(x => x.ModelVersionId).HasColumnType("uuid");
-            entity.Property(x => x.ReportArtifactId).HasColumnType("uuid");
-            entity.Property(x => x.DatasetFingerprint).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
-            entity.Property(x => x.Evaluator).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
-            entity.Property(x => x.MetricsJson).IsRequired().HasColumnType("jsonb");
-            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
-            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.DatasetFingerprint).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Evaluator).HasMaxLength(120).IsRequired();
             entity.Property(x => x.MetricsJson).HasColumnType("jsonb").IsRequired();
@@ -547,15 +522,6 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("CK_mlops_promotions_Status", "\"Status\" IN ('promoted')");
             });
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
-            entity.Property(x => x.TenantId).HasColumnType("uuid");
-            entity.Property(x => x.ProjectId).HasColumnType("uuid");
-            entity.Property(x => x.ModelVersionId).HasColumnType("uuid");
-            entity.Property(x => x.EnvironmentId).HasColumnType("uuid");
-            entity.Property(x => x.Stage).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
-            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
-            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.Stage).HasMaxLength(24).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
@@ -567,6 +533,40 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<DataOpsPipelineRun>(entity =>
+        {
+            entity.ToTable("pipeline_runs", "platform_dataops", table =>
+            {
+                table.HasCheckConstraint("CK_dataops_pipeline_runs_Status", "\"Status\" IN ('queued', 'running', 'succeeded', 'failed', 'cancel_requested', 'cancelled')");
+                table.HasCheckConstraint("CK_dataops_pipeline_runs_Attempts", "\"Attempts\" >= 0");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.PipelineVersionId).HasColumnType("uuid");
+            entity.Property(x => x.EnvironmentId).HasColumnType("uuid");
+            entity.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Attempts).HasColumnType("integer");
+            entity.Property(x => x.RowsRead).HasColumnType("bigint");
+            entity.Property(x => x.RowsWritten).HasColumnType("bigint");
+            entity.Property(x => x.QualityResultsJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.Property(x => x.Error).HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.StartedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.CompletedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.NextAttemptAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id).HasName("PK_dataops_pipeline_runs");
+            entity.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique().HasDatabaseName("IX_dataops_pipeline_runs_TenantId_IdempotencyKey");
+            entity.HasIndex(x => new { x.Status, x.NextAttemptAtUtc, x.CreatedAtUtc }).HasDatabaseName("IX_dataops_pipeline_runs_Status_NextAttemptAtUtc_CreatedAtUtc");
+            entity.HasIndex(x => new { x.PipelineVersionId, x.CreatedAtUtc }).HasDatabaseName("IX_dataops_pipeline_runs_PipelineVersionId_CreatedAtUtc");
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_tenants_TenantId").IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_projects_ProjectId").IsRequired();
+            entity.HasOne<DataOpsPipelineVersion>().WithMany().HasForeignKey(x => x.PipelineVersionId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_pipeline_versions_PipelineVersionId").IsRequired();
+            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId").IsRequired();
+        });
 
-            }
+    }
 }
