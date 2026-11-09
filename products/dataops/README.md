@@ -1,45 +1,45 @@
 # DataOps
 
-Status: **Foundation in progress**. This product is not production-ready and does not yet execute data workloads or provision cloud resources.
+Status: **Foundation in progress**. The repository now includes versioned pipeline definitions and a tenant-scoped deployment-target registry. It is not yet a complete or production-ready data platform.
 
-## Implemented vertical slice
+## Implemented API-backed foundation
 
-- Tenant-admin protected API under `/api/dataops`.
-- Pipeline version records scoped to a tenant and an existing platform project.
-- Immutable versions keyed by tenant, project, slug and version.
-- JSONB definition storage with SHA-256 definition fingerprint.
-- Initial schema supports batch pipelines across Azure, AWS and GCP.
-- Definition validation for source and destination connector references, transformation steps and quality rule types.
-- Inline credentials are rejected. Source and destination secret references must resolve to the current tenant's encrypted platform secret vault.
-- Creation is audited through the shared platform audit stream.
-- API-backed Next.js workspace can create a DataOps project, manage tenant secret references, validate a pipeline definition, save immutable versions and browse the latest version per pipeline.
+- Tenant-admin protected pipeline API under `/api/dataops/pipelines`.
+- Immutable pipeline versions scoped to tenant and project, with JSONB definitions and SHA-256 fingerprints.
+- Batch definition validation for Azure, AWS and GCP; inline credentials rejected.
+- Source/destination secret references must resolve to the tenant's encrypted platform vault.
+- Shared audit events for pipeline version creation.
+- Tenant-scoped deployment target registry under `/api/dataops/deployment-targets`.
+- Deployment targets bind an active project environment to Azure/AWS/GCP and GitHub Actions/Azure DevOps.
+- Exact OIDC issuer/subject/audience metadata is validated; wildcard subjects are rejected and cloud credentials are never stored.
+- Remote-state backend selection is provider-specific (S3, Azure Blob, GCS). State keys are generated server-side and scoped by tenant/project/provider/environment.
+- Production environments are marked as requiring approval. This registry does not perform deployments or bypass the shared approval workflow.
 
-## API contract
-
-- `POST /api/dataops/pipelines/validate` — validate a definition without persisting it.
-- `POST /api/dataops/pipelines` — create an immutable pipeline version.
-- `GET /api/dataops/pipelines?projectId={guid}` — list versions in a tenant-owned project.
-- `GET /api/dataops/pipelines/{pipelineVersionId}` — retrieve metadata and the JSON definition.
-
-Definition schema v1:
+## Pipeline definition schema v1
 
 - `schemaVersion`: `1.0`
 - `provider`: `azure`, `aws`, or `gcp`
-- `pipelineType`: `batch` (streaming is not yet supported)
+- `pipelineType`: `batch`
 - `source` and `destination`: connector, dataset and tenant secret reference
 - `transformations`: up to 50 typed steps (`sql`, `dbt`, `python`, `filter`, `join`, `aggregate`)
 - `qualityRules`: up to 100 typed rules (`not-null`, `unique`, `accepted-values`, `range`, `freshness`, `row-count`)
 
-## Not implemented yet
+## Deployment target API
 
-- Connector execution engine and real source/destination adapters.
-- Durable pipeline run/task state, scheduler, retries, idempotency and cancellation.
-- Data contract registry, schema compatibility and executable quality-rule engine.
-- Artifact packaging, provenance and environment promotion.
-- Azure/AWS/GCP deployment modules and isolated remote state integration.
-- GitHub Actions and Azure DevOps reusable deployment templates.
-- OIDC federation for each cloud and CI provider.
-- Prometheus instrumentation, Grafana dashboards and alert rules.
-- Lineage/catalogue, governance, SLOs and operational runbooks.
+- `POST /api/dataops/deployment-targets` — create a deployment target.
+- `GET /api/dataops/deployment-targets?projectId={guid}` — list active targets in a tenant-owned project.
 
-No connector data is read, no SQL/Python/dbt is executed, no pipeline is scheduled, and no cloud resources are created by the current vertical slice. These boundaries are intentional until provider adapters, approval gates and isolated execution workers are implemented and validated.
+A target request contains project/environment IDs, cloud provider, CI provider, exact OIDC issuer, subject and audience. The service derives the state backend and a collision-resistant state key. OIDC trust must still be configured in the cloud account by its owner. This registry does not exchange tokens, provision state storage, create IAM roles, run Terraform, or deploy workloads.
+
+## Remaining work before DataOps is complete
+
+- Real source/destination connector adapters and an isolated durable execution worker.
+- Durable run/task history, scheduler, retry policy, cancellation and idempotency.
+- Executable transformation and data-quality engines; contracts, lineage and catalogue.
+- Provider-specific infrastructure modules and state bootstrap/locking/recovery.
+- Generated and executed GitHub Actions/Azure DevOps templates using cloud-owner-configured OIDC trust.
+- Shared approval integration and controlled deploy/rollback lifecycle.
+- Prometheus metrics, Grafana dashboards, actionable alerts and runbooks.
+- Automated integration, security, load, disaster-recovery and end-to-end tests.
+
+No pipeline data is currently read or moved and no cloud resources are provisioned by these APIs.

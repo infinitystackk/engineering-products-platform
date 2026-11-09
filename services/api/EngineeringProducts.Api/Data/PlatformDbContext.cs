@@ -39,6 +39,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<InfrastructureWorkspace> InfrastructureWorkspaces => Set<InfrastructureWorkspace>();
     public DbSet<InfrastructureExecutionJob> InfrastructureExecutionJobs => Set<InfrastructureExecutionJob>();
     public DbSet<DataOpsPipelineVersion> DataOpsPipelineVersions => Set<DataOpsPipelineVersion>();
+    public DbSet<DataOpsDeploymentTarget> DataOpsDeploymentTargets => Set<DataOpsDeploymentTarget>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -408,6 +409,32 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.ProjectId, x.Slug, x.Version });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_tenants_TenantId");
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_projects_ProjectId");
+        });
+
+        modelBuilder.Entity<DataOpsDeploymentTarget>(entity =>
+        {
+            entity.ToTable("deployment_targets", "platform_dataops", table =>
+            {
+                table.HasCheckConstraint("CK_dataops_deployment_targets_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
+                table.HasCheckConstraint("CK_dataops_deployment_targets_CiProvider", "\"CiProvider\" IN ('github-actions', 'azure-devops')");
+                table.HasCheckConstraint("CK_dataops_deployment_targets_StateBackend", "\"StateBackend\" IN ('s3', 'azure-blob', 'gcs')");
+                table.HasCheckConstraint("CK_dataops_deployment_targets_Status", "\"Status\" IN ('active', 'disabled')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Provider).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CiProvider).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.OidcIssuer).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.OidcSubject).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.OidcAudience).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.StateBackend).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.StateKey).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.EnvironmentId, x.Name }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.EnvironmentId });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         base.OnModelCreating(modelBuilder);
