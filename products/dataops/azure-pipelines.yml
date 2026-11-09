@@ -1,0 +1,172 @@
+trigger: none
+pr: none
+
+parameters:
+  - name: provider
+    displayName: Target cloud
+    type: string
+    default: azure
+    values:
+      - azure
+      - aws
+      - gcp
+  - name: environment
+    displayName: Protected environment
+    type: string
+    default: development
+    values:
+      - development
+      - test
+      - staging
+      - production
+  - name: operation
+    displayName: Terraform operation
+    type: string
+    default: plan
+    values:
+      - plan
+      - apply
+
+variables:
+  - group: dataops-${{ parameters.environment }}
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Validate
+    displayName: Validate DataOps Terraform
+    jobs:
+      - job: ValidateProviderRoot
+        steps:
+          - task: TerraformInstaller@1
+            displayName: Install Terraform 1.10.5
+            inputs:
+              terraformVersion: 1.10.5
+
+          - bash: |
+              set -euo pipefail
+              case "$PROVIDER" in
+                aws) root="infrastructure/terraform/dataops/providers/aws" ;;
+                azure) root="infrastructure/terraform/dataops/providers/azure" ;;
+                gcp) root="infrastructure/terraform/dataops/providers/gcp" ;;
+                *) exit 2 ;;
+              esac
+              terraform fmt -check "$root"
+              terraform -chdir="$root" init -backend=false -input=false
+              terraform -chdir="$root" validate -no-color
+            displayName: Format, initialize and validate selected cloud root
+            env:
+              PROVIDER: ${{ parameters.provider }}
+
+  - stage: Deploy
+    displayName: Plan or apply DataOps foundation
+    dependsOn: Validate
+    condition: succeeded()
+    jobs:
+      - deployment: DataOpsTerraform
+        displayName: "${{ parameters.operation }} / ${{ parameters.provider }}"
+        environment: dataops-${{ parameters.environment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: TerraformInstaller@1
+                  displayName: Install Terraform 1.10.5
+                  inputs:
+                    terraformVersion: 1.10.5
+
+                - ${{ if eq(parameters.provider, 'azure') }}:
+                    - task: AzureCLI@2
+                      displayName: Authenticate and deploy Azure DataOps foundation with OIDC
+                      inputs:
+                        connectedServiceNameARM: $(DATAOPS_AZURE_SERVICE_CONNECTION)
+                        addSpnToEnvironment: true
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          set -euo pipefail
+                          export ARM_USE_CLI=true
+                          bash products/dataops/scripts/terraform-deploy.sh azure "${{ parameters.operation }}"
+                      env:
+                        DATAOPS_STATE_KEY: $(DATAOPS_STATE_KEY)
+                        DATAOPS_AZURE_STATE_RESOURCE_GROUP: $(DATAOPS_AZURE_STATE_RESOURCE_GROUP)
+                        DATAOPS_AZURE_STATE_ACCOUNT: $(DATAOPS_AZURE_STATE_ACCOUNT)
+                        DATAOPS_AZURE_STATE_CONTAINER: $(DATAOPS_AZURE_STATE_CONTAINER)
+                        TF_VAR_resource_group_name: $(TF_VAR_resource_group_name)
+                        TF_VAR_location: $(TF_VAR_location)
+                        TF_VAR_storage_account_name: $(TF_VAR_storage_account_name)
+                        TF_VAR_data_factory_name: $(TF_VAR_data_factory_name)
+                        TF_VAR_container_name: $(TF_VAR_container_name)
+                        TF_VAR_identity_name: $(TF_VAR_identity_name)
+                        TF_VAR_oidc_issuer: $(TF_VAR_oidc_issuer)
+                        TF_VAR_oidc_subject: $(TF_VAR_oidc_subject)
+                        TF_VAR_oidc_audience: $(TF_VAR_oidc_audience)
+
+                - ${{ if eq(parameters.provider, 'aws') }}:
+                    - task: AWSShellScript@1
+                      displayName: Authenticate and deploy AWS DataOps foundation with OIDC
+                      inputs:
+                        awsCredentials: $(DATAOPS_AWS_SERVICE_CONNECTION)
+                        regionName: $(DATAOPS_AWS_REGION)
+                        scriptType: inline
+                        inlineScript: |
+                          set -euo pipefail
+                          bash products/dataops/scripts/terraform-deploy.sh aws "${{ parameters.operation }}"
+                      env:
+                        DATAOPS_STATE_KEY: $(DATAOPS_STATE_KEY)
+                        DATAOPS_AWS_STATE_BUCKET: $(DATAOPS_AWS_STATE_BUCKET)
+                        DATAOPS_AWS_REGION: $(DATAOPS_AWS_REGION)
+                        TF_VAR_region: $(TF_VAR_region)
+                        TF_VAR_bucket_name: $(TF_VAR_bucket_name)
+                        TF_VAR_glue_database_name: $(TF_VAR_glue_database_name)
+                        TF_VAR_oidc_provider_arn: $(TF_VAR_oidc_provider_arn)
+                        TF_VAR_oidc_issuer: $(TF_VAR_oidc_issuer)
+                        TF_VAR_oidc_subject: $(TF_VAR_oidc_subject)
+                        TF_VAR_oidc_audience: $(TF_VAR_oidc_audience)
+
+                - ${{ if eq(parameters.provider, 'gcp') }}:
+                    - task: AzureCLI@2
+                      displayName: Exchange Azure DevOps OIDC token for Google Cloud credentials
+                      inputs:
+                        connectedServiceNameARM: $(DATAOPS_GCP_OIDC_SERVICE_CONNECTION)
+                        addSpnToEnvironment: true
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          set -euo pipefail
+                          token_file="$(Pipeline.Workspace)/.workload_identity.jwt"
+                          export GOOGLE_APPLICATION_CREDENTIALS="$(Pipeline.Workspace)/.workload_identity.wlconfig"
+                          printf '%s' "$idToken" > "$token_file"
+                          cat > "$GOOGLE_APPLICATION_CREDENTIALS" <<EOF
+                          {
+                            "type": "external_account",
+                            "audience": "//iam.googleapis.com/projects/$(DATAOPS_GCP_POOL_PROJECT_NUMBER)/locations/global/workloadIdentityPools/$(DATAOPS_GCP_WIF_POOL)/providers/$(DATAOPS_GCP_WIF_PROVIDER_ID)",
+                            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+                            "token_url": "https://sts.googleapis.com/v1/token",
+                            "credential_source": {
+                              "file": "$token_file"
+                            },
+                            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/$(DATAOPS_GCP_SERVICE_ACCOUNT_EMAIL):generateAccessToken"
+                          }
+                          EOF
+                          bash products/dataops/scripts/terraform-deploy.sh gcp "${{ parameters.operation }}"
+                      env:
+                        DATAOPS_STATE_KEY: $(DATAOPS_STATE_KEY)
+                        DATAOPS_GCP_STATE_BUCKET: $(DATAOPS_GCP_STATE_BUCKET)
+                        DATAOPS_GCP_POOL_PROJECT_NUMBER: $(DATAOPS_GCP_POOL_PROJECT_NUMBER)
+                        DATAOPS_GCP_WIF_POOL: $(DATAOPS_GCP_WIF_POOL)
+                        DATAOPS_GCP_WIF_PROVIDER_ID: $(DATAOPS_GCP_WIF_PROVIDER_ID)
+                        DATAOPS_GCP_SERVICE_ACCOUNT_EMAIL: $(DATAOPS_GCP_SERVICE_ACCOUNT_EMAIL)
+                        TF_VAR_project_id: $(TF_VAR_project_id)
+                        TF_VAR_region: $(TF_VAR_region)
+                        TF_VAR_bucket_name: $(TF_VAR_bucket_name)
+                        TF_VAR_dataset_id: $(TF_VAR_dataset_id)
+                        TF_VAR_workload_identity_pool_id: $(TF_VAR_workload_identity_pool_id)
+                        TF_VAR_workload_identity_provider_id: $(TF_VAR_workload_identity_provider_id)
+                        TF_VAR_service_account_id: $(TF_VAR_service_account_id)
+                        TF_VAR_oidc_issuer: $(TF_VAR_oidc_issuer)
+                        TF_VAR_oidc_subject: $(TF_VAR_oidc_subject)
+                        TF_VAR_oidc_audience: $(TF_VAR_oidc_audience)
