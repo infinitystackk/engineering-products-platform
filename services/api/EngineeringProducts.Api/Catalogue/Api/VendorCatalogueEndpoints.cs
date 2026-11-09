@@ -206,7 +206,7 @@ public static class VendorCatalogueEndpoints
         var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug && x.IsPublic, token);
         if (profile is null) return Results.NotFound();
         var rows = await db.CatalogueListings.AsNoTracking()
-            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == profile.VendorSubjectId && x.IsPublished && x.SubmissionStatus == "approved")
+            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == profile.VendorSubjectId && x.IsPublished && x.SubmissionStatus == "approved" && x.PricingModel == "free" && (x.PriceAmount == null || x.PriceAmount == 0))
             .Join(db.Products.AsNoTracking(), listing => listing.ProductId, product => product.Id, (listing, product) => new { listing, product })
             .Where(x => x.product.LifecycleStatus == "published")
             .ToListAsync(token);
