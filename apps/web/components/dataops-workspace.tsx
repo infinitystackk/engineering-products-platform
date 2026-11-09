@@ -7,13 +7,14 @@ type SecretMeta = { id: string; name: string; keyVersion: number };
 type Pipeline = { id: string; projectId: string; slug: string; name: string; version: number; provider: string; pipelineType: string; definitionSha256: string; validationStatus: string; createdAtUtc: string };
 type Environment = { id: string; projectId: string; slug: string; name: string; tier: string; status: string };
 type DeploymentTarget = { id: string; projectId: string; environmentId: string; name: string; provider: string; ciProvider: string; stateBackend: string; stateKey: string; requireApproval: boolean };
+type PipelineRun = { id: string; pipelineVersionId: string; environmentId: string; status: string; attempts: number; rowsRead: number; rowsWritten: number; qualityResultsJson: string; error?: string | null; createdAtUtc: string; startedAtUtc?: string | null; completedAtUtc?: string | null };
 type ApiError = { title?: string; errors?: Record<string, string[]>; error?: string };
 
 const sampleDefinition = (provider: string, sourceSecret: string, targetSecret: string) => JSON.stringify({
   schemaVersion: "1.0", provider, pipelineType: "batch",
   source: { connector: "postgres", dataset: "sales.orders", secretRef: sourceSecret },
   transformations: [{ id: "normalize-orders", type: "sql", query: "select * from source" }],
-  destination: { connector: provider === "azure" ? "azure-sql" : provider === "aws" ? "redshift" : "bigquery", dataset: "analytics.orders", secretRef: targetSecret },
+  destination: { connector: "postgres", dataset: "analytics.orders", secretRef: targetSecret },
   qualityRules: [{ id: "order-id-required", type: "not-null", column: "order_id" }, { id: "order-id-unique", type: "unique", column: "order_id" }]
 }, null, 2);
 
@@ -30,6 +31,8 @@ export default function DataOpsWorkspace() {
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [deploymentTargets, setDeploymentTargets] = useState<DeploymentTarget[]>([]);
+  const [selectedPipelineId, setSelectedPipelineId] = useState("");
+  const [pipelineRuns, setPipelineRuns] = useState<PipelineRun[]>([]);
   const [environmentId, setEnvironmentId] = useState("");
   const [targetName, setTargetName] = useState("data-platform-dev");
   const [targetProvider, setTargetProvider] = useState("azure");
@@ -89,7 +92,9 @@ export default function DataOpsWorkspace() {
     if (!selectedProject) { setPipelines([]); return; }
     const response = await fetch(`/api/dataops/pipelines?projectId=${encodeURIComponent(selectedProject)}`, { cache: "no-store" });
     if (!response.ok) throw new Error(await readError(response));
-    setPipelines(await response.json() as Pipeline[]);
+    const items = await response.json() as Pipeline[];
+    setPipelines(items);
+    setSelectedPipelineId(current => current && items.some(x => x.id === current) ? current : items[0]?.id ?? "");
   }, []);
 
   useEffect(() => {
@@ -121,6 +126,15 @@ export default function DataOpsWorkspace() {
       ? "api://AzureADTokenExchange"
       : "//iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER");
   }, [targetProvider]);
+  useEffect(() => {
+    if (!selectedPipelineId) { setPipelineRuns([]); return; }
+    fetch("/api/dataops/pipelines/" + selectedPipelineId + "/runs", { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error(await readError(response));
+        setPipelineRuns(await response.json() as PipelineRun[]);
+      })
+      .catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load pipeline runs."));
+  }, [selectedPipelineId]);
   useEffect(() => { setDefinition(sampleDefinition(provider, sourceSecret, targetSecret)); }, [provider, sourceSecret, targetSecret]);
 
   const latestByPipeline = useMemo(() => {
@@ -182,6 +196,37 @@ export default function DataOpsWorkspace() {
     finally { setBusy(false); }
   };
 
+  const createPipelineRun = async () => {
+    if (!selectedPipelineId || !environmentId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/dataops/pipelines/" + selectedPipelineId + "/runs", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ environmentId, idempotencyKey: crypto.randomUUID() })
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const run = await response.json() as PipelineRun;
+      const refreshed = await fetch("/api/dataops/pipelines/" + selectedPipelineId + "/runs", { cache: "no-store" });
+      if (refreshed.ok) setPipelineRuns(await refreshed.json() as PipelineRun[]);
+      setMessage("Pipeline run " + run.id.slice(0, 8) + " queued. The isolated worker will execute supported PostgreSQL connector pipelines.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pipeline run could not be queued."); }
+    finally { setBusy(false); }
+  };
+
+  const runAction = async (runId: string, action: "cancel" | "retry") => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/dataops/runs/" + runId + "/" + action, { method: "POST" });
+      if (!response.ok) throw new Error(await readError(response));
+      if (selectedPipelineId) {
+        const refreshed = await fetch("/api/dataops/pipelines/" + selectedPipelineId + "/runs", { cache: "no-store" });
+        if (refreshed.ok) setPipelineRuns(await refreshed.json() as PipelineRun[]);
+      }
+      setMessage("Pipeline run " + action + " request accepted.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pipeline run action failed."); }
+    finally { setBusy(false); }
+  };
+
   const createDeploymentTarget = async () => {
     if (!projectId || !environmentId) return;
     setBusy(true); setError(""); setMessage("");
@@ -222,6 +267,19 @@ export default function DataOpsWorkspace() {
         <div className="ep-panel-footer"><span>Credentials are rejected in the definition; use platform-managed secret references.</span><div className="ep-actions"><button className="ep-secondary" disabled={busy} onClick={validate}>Validate definition</button><button className="ep-primary" disabled={busy || !projectId} onClick={createVersion}>{busy ? "Saving…" : "Save immutable version"} ↗</button></div></div>
       </section>
 
+      <section className="ep-panel">
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">BATCH EXECUTION</span><h2>Pipeline runs</h2></div><span className="ep-badge">{pipelineRuns.length} recent runs</span></div>
+        <div className="ep-form-grid">
+          <label className="ep-field">Pipeline<select className="ep-inline-input" value={selectedPipelineId} onChange={e => setSelectedPipelineId(e.target.value)}><option value="">Select a pipeline version</option>{latestByPipeline.map(item => <option key={item.id} value={item.id}>{item.name} v{item.version}</option>)}</select></label>
+          <label className="ep-field">Target environment<select className="ep-inline-input" value={environmentId} onChange={e => setEnvironmentId(e.target.value)}><option value="">Select environment</option>{environments.map(env => <option key={env.id} value={env.id}>{env.name} ({env.tier})</option>)}</select></label>
+        </div>
+        <div className="ep-panel-footer"><span>PostgreSQL-compatible source and destination adapters only. Production execution is blocked pending approval integration.</span><button className="ep-primary" disabled={busy || !selectedPipelineId || !environmentId} onClick={createPipelineRun}>Queue pipeline run ↗</button></div>
+        <div className="ep-table-wrap"><table className="ep-table"><thead><tr><th>RUN</th><th>STATUS</th><th>ATTEMPTS</th><th>ROWS READ / WRITTEN</th><th>CREATED</th><th>ACTION</th></tr></thead><tbody>
+          {pipelineRuns.map(run => <tr key={run.id}><td><code>{run.id.slice(0, 8)}</code></td><td><span className="ep-badge">{run.status}</span></td><td>{run.attempts}</td><td>{run.rowsRead.toLocaleString()} / {run.rowsWritten.toLocaleString()}</td><td>{new Date(run.createdAtUtc).toLocaleString()}</td><td>{run.status === "running" || run.status === "queued" ? <button className="ep-text-button" disabled={busy} onClick={() => runAction(run.id, "cancel")}>Cancel</button> : run.status === "failed" ? <button className="ep-text-button" disabled={busy} onClick={() => runAction(run.id, "retry")}>Retry</button> : "—"}</td></tr>)}
+          {!pipelineRuns.length && <tr><td colSpan={6}>No pipeline runs yet.</td></tr>}
+        </tbody></table></div>
+        {pipelineRuns.some(run => run.error) && <div className="ep-capabilities">{pipelineRuns.filter(run => run.error).slice(0, 3).map(run => <span key={run.id}>{run.id.slice(0, 8)}: {run.error}</span>)}</div>}
+      </section>
       <section className="ep-panel">
         <div className="ep-panel-head"><div><span className="ep-eyebrow">MULTI-ENVIRONMENT DELIVERY</span><h2>Cloud deployment targets</h2></div><span className="ep-badge">{deploymentTargets.length} targets</span></div>
         <p>Register exact CI workload identity claims and isolated remote-state namespaces. This does not create cloud roles, state storage or deployments.</p>
