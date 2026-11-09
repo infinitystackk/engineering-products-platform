@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 type Project = { id: string; name: string; slug: string };
 type SecretMeta = { id: string; name: string; keyVersion: number };
 type Pipeline = { id: string; projectId: string; slug: string; name: string; version: number; provider: string; pipelineType: string; definitionSha256: string; validationStatus: string; createdAtUtc: string };
+type Environment = { id: string; projectId: string; slug: string; name: string; tier: string; status: string };
+type DeploymentTarget = { id: string; projectId: string; environmentId: string; name: string; provider: string; ciProvider: string; stateBackend: string; stateKey: string; requireApproval: boolean };
 type ApiError = { title?: string; errors?: Record<string, string[]>; error?: string };
 
 const sampleDefinition = (provider: string, sourceSecret: string, targetSecret: string) => JSON.stringify({
@@ -26,6 +28,15 @@ export default function DataOpsWorkspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
+  const [environments, setEnvironments] = useState<Environment[]>([]);
+  const [deploymentTargets, setDeploymentTargets] = useState<DeploymentTarget[]>([]);
+  const [environmentId, setEnvironmentId] = useState("");
+  const [targetName, setTargetName] = useState("data-platform-dev");
+  const [targetProvider, setTargetProvider] = useState("azure");
+  const [ciProvider, setCiProvider] = useState("github-actions");
+  const [oidcIssuer, setOidcIssuer] = useState("https://token.actions.githubusercontent.com");
+  const [oidcSubject, setOidcSubject] = useState("repo:owner/repository:environment:dev");
+  const [oidcAudience, setOidcAudience] = useState("api://AzureADTokenExchange");
   const [secrets, setSecrets] = useState<SecretMeta[]>([]);
   const [newSecretName, setNewSecretName] = useState("");
   const [newSecretValue, setNewSecretValue] = useState("");
@@ -58,6 +69,22 @@ export default function DataOpsWorkspace() {
     setTargetSecret(current => current || items[1]?.name || items[0]?.name || "");
   }, []);
 
+  const loadEnvironments = useCallback(async (selectedProject: string) => {
+    if (!selectedProject) { setEnvironments([]); setEnvironmentId(""); return; }
+    const response = await fetch("/api/workspaces/projects/" + encodeURIComponent(selectedProject) + "/environments", { cache: "no-store" });
+    if (!response.ok) throw new Error(await readError(response));
+    const items = await response.json() as Environment[];
+    setEnvironments(items.filter(x => x.status === "active"));
+    setEnvironmentId(current => current && items.some(x => x.id === current && x.status === "active") ? current : items.find(x => x.status === "active")?.id ?? "");
+  }, []);
+
+  const loadDeploymentTargets = useCallback(async (selectedProject: string) => {
+    if (!selectedProject) { setDeploymentTargets([]); return; }
+    const response = await fetch("/api/dataops/deployment-targets?projectId=" + encodeURIComponent(selectedProject), { cache: "no-store" });
+    if (!response.ok) throw new Error(await readError(response));
+    setDeploymentTargets(await response.json() as DeploymentTarget[]);
+  }, []);
+
   const loadPipelines = useCallback(async (selectedProject: string) => {
     if (!selectedProject) { setPipelines([]); return; }
     const response = await fetch(`/api/dataops/pipelines?projectId=${encodeURIComponent(selectedProject)}`, { cache: "no-store" });
@@ -75,7 +102,11 @@ export default function DataOpsWorkspace() {
     return () => { active = false; };
   }, [loadProjects, loadSecrets]);
 
-  useEffect(() => { if (projectId) loadPipelines(projectId).catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load pipelines.")); }, [projectId, loadPipelines]);
+  useEffect(() => {
+    if (!projectId) return;
+    Promise.all([loadPipelines(projectId), loadEnvironments(projectId), loadDeploymentTargets(projectId)])
+      .catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load DataOps project resources."));
+  }, [projectId, loadPipelines, loadEnvironments, loadDeploymentTargets]);
   useEffect(() => { setDefinition(sampleDefinition(provider, sourceSecret, targetSecret)); }, [provider, sourceSecret, targetSecret]);
 
   const latestByPipeline = useMemo(() => {
@@ -137,6 +168,21 @@ export default function DataOpsWorkspace() {
     finally { setBusy(false); }
   };
 
+  const createDeploymentTarget = async () => {
+    if (!projectId || !environmentId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/dataops/deployment-targets", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId, environmentId, name: targetName, provider: targetProvider, ciProvider, oidcIssuer, oidcSubject, oidcAudience })
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      await loadDeploymentTargets(projectId);
+      setMessage("Deployment target registered. Configure matching cloud trust before enabling CI deployment.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Deployment target could not be created."); }
+    finally { setBusy(false); }
+  };
+
   return <div className="ep-content">
     <div className="ep-welcome"><div><div className="ep-eyebrow"><i/> DATAOPS / PIPELINE ENGINEERING</div><h1>DataOps workspace<span className="ep-green">.</span></h1><p>Build versioned batch pipelines across Azure, AWS and GCP. This first slice persists validated definitions; runtime execution and cloud deployment are not enabled yet.</p></div><span className="ep-badge">API-backed foundation</span></div>
     {error && <div className="ep-panel" role="alert"><strong>Request issue</strong><p>{error}</p></div>}
@@ -160,6 +206,25 @@ export default function DataOpsWorkspace() {
         </div>
         <label className="ep-field">Pipeline definition JSON<textarea className="ep-textarea" rows={18} spellCheck={false} value={definition} onChange={e => setDefinition(e.target.value)} /></label>
         <div className="ep-panel-footer"><span>Credentials are rejected in the definition; use platform-managed secret references.</span><div className="ep-actions"><button className="ep-secondary" disabled={busy} onClick={validate}>Validate definition</button><button className="ep-primary" disabled={busy || !projectId} onClick={createVersion}>{busy ? "Saving…" : "Save immutable version"} ↗</button></div></div>
+      </section>
+
+      <section className="ep-panel">
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">MULTI-ENVIRONMENT DELIVERY</span><h2>Cloud deployment targets</h2></div><span className="ep-badge">{deploymentTargets.length} targets</span></div>
+        <p>Register exact CI workload identity claims and isolated remote-state namespaces. This does not create cloud roles, state storage or deployments.</p>
+        <div className="ep-table-wrap"><table className="ep-table"><thead><tr><th>TARGET</th><th>ENVIRONMENT</th><th>CLOUD</th><th>CI PROVIDER</th><th>STATE</th><th>GATE</th></tr></thead><tbody>
+          {deploymentTargets.map(target => <tr key={target.id}><td>{target.name}</td><td>{environments.find(x => x.id === target.environmentId)?.name ?? target.environmentId.slice(0, 8)}</td><td>{target.provider.toUpperCase()}</td><td>{target.ciProvider}</td><td>{target.stateBackend}</td><td>{target.requireApproval ? <span className="ep-badge warning">Approval required</span> : <span className="ep-badge success">Standard</span>}</td></tr>)}
+          {!deploymentTargets.length && <tr><td colSpan={6}>No deployment targets registered for this project.</td></tr>}
+        </tbody></table></div>
+        <div className="ep-form-grid">
+          <label className="ep-field">Target name<input className="ep-inline-input" value={targetName} onChange={e => setTargetName(e.target.value)} /></label>
+          <label className="ep-field">Environment<select className="ep-inline-input" value={environmentId} onChange={e => setEnvironmentId(e.target.value)}><option value="">Select environment</option>{environments.map(env => <option key={env.id} value={env.id}>{env.name} ({env.tier})</option>)}</select></label>
+          <label className="ep-field">Cloud provider<select className="ep-inline-input" value={targetProvider} onChange={e => setTargetProvider(e.target.value)}><option value="azure">Azure</option><option value="aws">AWS</option><option value="gcp">Google Cloud</option></select></label>
+          <label className="ep-field">CI provider<select className="ep-inline-input" value={ciProvider} onChange={e => setCiProvider(e.target.value)}><option value="github-actions">GitHub Actions</option><option value="azure-devops">Azure DevOps</option></select></label>
+          <label className="ep-field">OIDC issuer<input className="ep-inline-input" value={oidcIssuer} onChange={e => setOidcIssuer(e.target.value)} /></label>
+          <label className="ep-field">OIDC subject (no wildcards)<input className="ep-inline-input" value={oidcSubject} onChange={e => setOidcSubject(e.target.value)} /></label>
+          <label className="ep-field">OIDC audience<input className="ep-inline-input" value={oidcAudience} onChange={e => setOidcAudience(e.target.value)} /></label>
+        </div>
+        <div className="ep-panel-footer"><span>Production environments require approval metadata; cloud trust and remote-state bootstrap remain owner-configured.</span><button className="ep-primary" disabled={busy || !projectId || !environmentId || !targetName.trim()} onClick={createDeploymentTarget}>Register deployment target ↗</button></div>
       </section>
     </>}
     <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">SECRET VAULT</span><h2>Tenant connector credentials</h2></div><span className="ep-badge">{secrets.length} secret references</span></div><p>Credentials are encrypted by the platform secret vault. Pipeline definitions store only secret names; raw values are never copied into pipeline JSON.</p><div className="ep-form-grid"><label className="ep-field">New secret name<input className="ep-inline-input" value={newSecretName} onChange={e => setNewSecretName(e.target.value)} placeholder="warehouse-source" /></label><label className="ep-field">Secret value<input className="ep-inline-input" type="password" autoComplete="new-password" value={newSecretValue} onChange={e => setNewSecretValue(e.target.value)} placeholder="Credential value" /></label></div><div className="ep-panel-footer"><span>Values are sent only to the encrypted secret API.</span><button className="ep-secondary" disabled={busy || !newSecretName.trim() || !newSecretValue} onClick={createSecret}>Create encrypted secret</button></div></section>

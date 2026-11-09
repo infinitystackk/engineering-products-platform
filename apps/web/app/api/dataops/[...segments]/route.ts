@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ segments: string[] }> };
 function isAllowed(segments: string[], method: string) {
+  if (segments[0] === "deployment-targets") return segments.length === 1 && (method === "GET" || method === "POST");
   if (segments[0] !== "pipelines") return false;
   if (segments.length === 1) return method === "GET" || method === "POST";
   if (segments.length === 2 && segments[1] === "validate") return method === "POST";
