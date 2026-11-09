@@ -46,6 +46,12 @@ public sealed class AddMarketplaceEntitlements : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "IX_entitlements_ProductReleaseId",
+            schema: "marketplace",
+            table: "entitlements",
+            column: "ProductReleaseId");
+
+        migrationBuilder.CreateIndex(
             name: "IX_entitlements_BuyerSubjectId_AcquiredAtUtc",
             schema: "marketplace",
             table: "entitlements",
