@@ -26,7 +26,7 @@ public sealed record PublicVendorProfileResponse(string Slug, string BusinessNam
 public static class VendorCatalogueEndpoints
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly string[] PricingModels = ["free", "one-time", "subscription", "quote"];
+    private static readonly string[] PricingModels = ["free"];
 
     public static IEndpointRouteBuilder MapVendorCatalogueEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -257,14 +257,13 @@ public static class VendorCatalogueEndpoints
         if (request.DocumentationUrls is null || request.DocumentationUrls.Length > 20 || request.DocumentationUrls.Any(x => !IsHttpsUrl(x))) Add("documentationUrls", "Documentation must contain at most 20 HTTPS URLs.");
         if (request.SupportedPlatforms is null || request.SupportedPlatforms.Length > 20 || request.SupportedPlatforms.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 80)) Add("supportedPlatforms", "Provide at most 20 supported platform values.");
         if (request.Dependencies is null || request.Dependencies.Length > 30 || request.Dependencies.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 120)) Add("dependencies", "Provide at most 30 dependency values.");
-        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "Pricing model must be free, one-time, subscription or quote.");
+        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "The Enginexa MVP accepts free listings only; paid pricing is disabled.");
         if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
         if (string.IsNullOrWhiteSpace(request.LicenseName) || request.LicenseName.Trim().Length > 120) Add("licenseName", "License name is required and must not exceed 120 characters.");
         if (request.LicenseTermsUrl is not null && !IsHttpsUrl(request.LicenseTermsUrl)) Add("licenseTermsUrl", "License terms URL must be HTTPS.");
         if (request.ReleaseNotes is null || request.ReleaseNotes.Length > 4000) Add("releaseNotes", "Release notes must not exceed 4000 characters.");
-        if (request.PricingModel?.Trim().Equals("free", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is > 0) Add("priceAmount", "Free listings cannot have a positive price.");
-        if (request.PricingModel?.Trim().Equals("quote", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is not null) Add("priceAmount", "Quote-based listings must not set a fixed amount.");
+        if (request.PriceAmount is > 0) Add("priceAmount", "Paid pricing is disabled for the Enginexa MVP; free listings cannot have a positive price.");
         return errors;
     }
 
