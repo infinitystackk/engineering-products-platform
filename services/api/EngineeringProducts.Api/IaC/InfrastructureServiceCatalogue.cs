@@ -8,37 +8,63 @@ public static class InfrastructureServiceCatalogue
     [
         Provider("azure", "Microsoft Azure", "Azure Storage backend with Entra ID/OIDC", ["eastus", "eastus2", "centralus", "northeurope", "westeurope"],
         [
-            ("network-baseline", "Virtual network and private subnet", "networking", "implemented-validation-only", "azurerm_virtual_network + azurerm_subnet"),
-            ("resource-group", "Resource group", "foundation", "planned", ""),
-            ("app-service", "App Service", "compute", "planned", ""),
-            ("functions", "Azure Functions", "compute", "planned", ""),
-            ("aks-acr", "AKS and ACR", "containers", "planned", ""),
-            ("sql-storage", "Azure SQL and Storage", "data", "planned", ""),
-            ("key-vault", "Key Vault and App Configuration", "security", "planned", ""),
-            ("service-bus-event-grid", "Service Bus and Event Grid", "messaging", "planned", ""),
-            ("azure-monitor", "Azure Monitor and diagnostics", "monitoring", "planned", "")
+            ("acr", "Azure Container Registry", "containers"),
+            ("aks", "Azure Kubernetes Service", "containers"),
+            ("app_configuration", "App Configuration", "configuration"),
+            ("app_service", "App Service plan", "compute"),
+            ("event_grid", "Event Grid", "messaging"),
+            ("function_app", "Azure Functions", "compute"),
+            ("key_vault", "Key Vault", "security"),
+            ("logic_app", "Logic Apps", "integration"),
+            ("managed_identity", "User-assigned managed identity", "identity"),
+            ("monitoring", "Azure Monitor and managed Prometheus/Grafana", "monitoring"),
+            ("private_endpoint", "Private Endpoint", "networking"),
+            ("resource_group", "Resource Group", "foundation"),
+            ("service_bus", "Service Bus", "messaging"),
+            ("sql_database", "Azure SQL Database", "data"),
+            ("sql_server", "Azure SQL Server", "data"),
+            ("storage_account", "Storage Account", "storage"),
+            ("subnet", "Subnet", "networking"),
+            ("vnet", "Virtual Network", "networking"),
+            ("web_app", "Web App", "compute")
         ]),
         Provider("aws", "Amazon Web Services", "S3 backend with encryption and native lockfiles", ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
         [
-            ("network-baseline", "VPC and private subnet", "networking", "implemented-validation-only", "aws_vpc + aws_subnet"),
-            ("ec2-alb-asg", "EC2, load balancer and scaling", "compute", "planned", ""),
-            ("lambda", "Lambda", "compute", "planned", ""),
-            ("ecs-eks-ecr", "ECS, EKS and ECR", "containers", "planned", ""),
-            ("rds-s3", "RDS and S3", "data", "planned", ""),
-            ("kms-secrets-manager", "KMS and Secrets Manager", "security", "planned", ""),
-            ("sqs-sns-eventbridge", "SQS, SNS and EventBridge", "messaging", "planned", ""),
-            ("cloudwatch-config", "CloudWatch and AWS Config", "monitoring", "planned", "")
+            ("app_runner", "AWS App Runner", "compute"),
+            ("appconfig", "AWS AppConfig", "configuration"),
+            ("ecr", "Elastic Container Registry", "containers"),
+            ("eks", "Elastic Kubernetes Service", "containers"),
+            ("elastic_beanstalk", "Elastic Beanstalk", "compute"),
+            ("eventbridge", "EventBridge", "messaging"),
+            ("lambda", "AWS Lambda", "compute"),
+            ("monitoring", "CloudWatch and managed Prometheus/Grafana", "monitoring"),
+            ("rds_mysql", "RDS for MySQL", "data"),
+            ("rds_sql_server", "RDS for SQL Server", "data"),
+            ("resource_groups", "Resource Groups (tag-based)", "foundation"),
+            ("s3_bucket", "S3 Bucket", "storage"),
+            ("sqs_sns", "SQS and SNS", "messaging"),
+            ("step_functions", "Step Functions", "integration"),
+            ("subnet", "Subnet", "networking"),
+            ("vpc", "Virtual Private Cloud", "networking")
         ]),
         Provider("gcp", "Google Cloud Platform", "GCS backend with object versioning and backend locking", ["us-central1", "us-east1", "europe-west1", "asia-southeast1"],
         [
-            ("network-baseline", "VPC and private subnet", "networking", "implemented-validation-only", "google_compute_network + google_compute_subnetwork"),
-            ("compute-engine", "Compute Engine", "compute", "planned", ""),
-            ("cloud-run-functions", "Cloud Run and Cloud Functions", "compute", "planned", ""),
-            ("gke-artifact-registry", "GKE and Artifact Registry", "containers", "planned", ""),
-            ("cloud-sql-storage", "Cloud SQL and Cloud Storage", "data", "planned", ""),
-            ("secret-manager-kms", "Secret Manager and Cloud KMS", "security", "planned", ""),
-            ("pubsub-eventarc", "Pub/Sub and Eventarc", "messaging", "planned", ""),
-            ("cloud-monitoring", "Cloud Monitoring and Logging", "monitoring", "planned", "")
+            ("app_engine", "App Engine", "compute"),
+            ("artifact_registry", "Artifact Registry", "containers"),
+            ("cloud_functions", "Cloud Functions", "compute"),
+            ("cloud_run", "Cloud Run", "compute"),
+            ("cloud_sql", "Cloud SQL", "data"),
+            ("cloud_sql_database", "Cloud SQL Database", "data"),
+            ("cloud_storage", "Cloud Storage", "storage"),
+            ("eventarc", "Eventarc", "messaging"),
+            ("firestore", "Firestore", "data"),
+            ("gke", "Google Kubernetes Engine", "containers"),
+            ("monitoring", "Cloud Monitoring and managed Prometheus/Grafana", "monitoring"),
+            ("project", "Google Cloud Project", "foundation"),
+            ("pubsub", "Pub/Sub", "messaging"),
+            ("subnet", "Subnet", "networking"),
+            ("vpc", "Virtual Private Cloud", "networking"),
+            ("workflows", "Workflows", "integration")
         ])
     ];
 
@@ -72,7 +98,7 @@ public static class InfrastructureServiceCatalogue
     };
 
     private static object Provider(string id, string name, string backend, string[] regions,
-        (string Id, string Name, string Category, string Maturity, string Resources)[] modules) => new
+        (string Id, string Name, string Category)[] modules) => new
     {
         id,
         name,
@@ -83,11 +109,9 @@ public static class InfrastructureServiceCatalogue
             id = module.Id,
             name = module.Name,
             category = module.Category,
-            maturity = module.Maturity,
-            resourceReference = module.Resources,
-            terraformModulePath = module.Maturity == "implemented-validation-only"
-                ? $"infrastructure/terraform/providers/{id}/network-baseline"
-                : null
+            maturity = "implemented-validation-only",
+            validationStatus = "pending-ci",
+            terraformModulePath = $"infrastructure/terraform/multi-cloud/providers/{id}/module/{module.Id}"
         })
     };
 }

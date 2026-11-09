@@ -8,7 +8,7 @@ type ModuleCapability = {
   name: string;
   category: string;
   maturity: "implemented-validation-only" | "planned";
-  resourceReference?: string;
+  validationStatus?: "pending-ci" | "passed" | "failed";
   terraformModulePath?: string | null;
 };
 type ProviderCapability = {
@@ -379,7 +379,7 @@ export default function InfrastructureFactory() {
 
     <section className="ep-panel iac-capabilities">
       <div className="ep-panel-head"><div><span className="ep-eyebrow">SERVICE CATALOGUE · {catalogueConnected ? "API DATA" : "LOCAL CAPABILITY SUMMARY"}</span><h2>{selectedProvider.name} capabilities</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Connected" : "API offline"}</span></div>
-      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}><span><strong>{module.name}</strong><small>{module.category}{module.resourceReference ? ` · ${module.resourceReference}` : ""}</small></span><span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? "Implemented · validation-only" : "Planned"}</span></article>) : <article><span><strong>Network baseline</strong><small>Native VNet / VPC / VPC Network + private subnet module</small></span><span className="ep-badge success">Implemented · validation-only</span></article>}</div>
+      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}><span><strong>{module.name}</strong><small>{module.category}{module.terraformModulePath ? ` · ${module.terraformModulePath}` : ""}</small></span><span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? (module.validationStatus === "passed" ? "Validated" : "Source integrated · validation pending") : "Planned"}</span></article>) : <article><span><strong>Network baseline</strong><small>Native VNet / VPC / VPC Network + private subnet module</small></span><span className="ep-badge success">Implemented · validation-only</span></article>}</div>
       <p className="ep-disclaimer">Only network-baseline has a Terraform module today. Other services are roadmap entries, not deployable modules. {catalogueConnected ? "The catalogue API supplies the detailed provider capability map." : "Connect the API to load the full provider catalogue."}</p>
     </section>
 
