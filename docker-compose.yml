@@ -43,8 +43,8 @@ services:
 
   api:
     build:
-      context: services/api/EngineeringProducts.Api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/api/EngineeringProducts.Api/Dockerfile
     depends_on:
       db:
         condition: service_healthy
@@ -58,6 +58,7 @@ services:
       Authentication__Audience: ${OIDC_AUDIENCE:-}
       Secrets__EncryptionKey: ${SECRETS_ENCRYPTION_KEY:-}
       ArtifactStorage__RootPath: /var/lib/engineering-products/artifacts
+      IaC__SourceRoot: /opt/terraform-iac
       AllowedHosts: localhost;127.0.0.1;api;host.docker.internal
     volumes:
       - product_artifacts:/var/lib/engineering-products/artifacts
