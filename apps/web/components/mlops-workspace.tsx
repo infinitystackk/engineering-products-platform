@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 
 type Project = { id: string; name: string; slug: string };
 type Environment = { id: string; name: string; tier: string; status: string };
-type Artifact = { id: string; name: string; version: string; sha256: string; byteLength: number };
 type Model = { id: string; projectId: string; artifactId: string; slug: string; name: string; version: number; framework: string; task: string; modelFormat: string; artifactSha256: string; createdAtUtc: string };
 type Evaluation = { id: string; modelVersionId: string; reportArtifactId: string; datasetFingerprint: string; evaluator: string; metricsJson: string; status: string; createdAtUtc: string };
 type Promotion = { id: string; modelVersionId: string; environmentId: string; stage: string; status: string; createdAtUtc: string };
@@ -21,7 +20,6 @@ export default function MLOpsWorkspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [models, setModels] = useState<Model[]>([]);
   const [selectedModelId, setSelectedModelId] = useState("");
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
@@ -52,11 +50,6 @@ export default function MLOpsWorkspace() {
     setProjectId(current => current && items.some(x => x.id === current) ? current : items[0]?.id ?? "");
   }, []);
 
-  const loadArtifacts = useCallback(async () => {
-    const response = await fetch("/api/artifacts", { cache: "no-store" });
-    if (!response.ok) throw new Error(await readError(response));
-    setArtifacts(await response.json() as Artifact[]);
-  }, []);
 
   const loadModels = useCallback(async (selectedProject: string) => {
     if (!selectedProject) { setModels([]); setSelectedModelId(""); return; }
@@ -91,7 +84,7 @@ export default function MLOpsWorkspace() {
   useEffect(() => {
     let active = true;
     (async () => {
-      try { await Promise.all([loadProjects(), loadArtifacts()]); }
+      try { await loadProjects(); }
       catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Unable to load MLOps resources."); }
       finally { if (active) setLoading(false); }
     })();
@@ -143,7 +136,7 @@ export default function MLOpsWorkspace() {
       if (!response.ok) throw new Error(await readError(response));
       setMessage("Immutable model version registered. Artifact SHA-256: " + artifact.sha256);
       setModelFile(null);
-      await Promise.all([loadModels(projectId), loadArtifacts()]);
+      await loadModels(projectId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to register model."); }
     finally { setBusy(false); }
   };
@@ -160,7 +153,7 @@ export default function MLOpsWorkspace() {
       if (!response.ok) throw new Error(await readError(response));
       setMessage("Evaluation evidence recorded and linked to the immutable report artifact. Metrics are evidence only, not independently recomputed by this service.");
       setReportFile(null);
-      await Promise.all([loadModelEvidence(selectedModelId), loadArtifacts()]);
+      await loadModelEvidence(selectedModelId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to record evaluation."); }
     finally { setBusy(false); }
   };

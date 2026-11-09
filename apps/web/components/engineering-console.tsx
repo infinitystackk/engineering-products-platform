@@ -3,6 +3,7 @@
 import InfrastructureFactory from "@/components/infrastructure-factory";
 import KubernetesWorkspace from "@/components/kubernetes-workspace";
 import DataOpsWorkspace from "@/components/dataops-workspace";
+import MLOpsWorkspace from "@/components/mlops-workspace";
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -81,6 +82,7 @@ export default function EngineeringConsole() {
     if(current.id==="iac")return <InfrastructureFactory/>;
     if(current.id==="kubernetes")return <KubernetesWorkspace/>;
     if(current.id==="dataops")return <DataOpsWorkspace/>;
+    if(current.id==="mlops")return <MLOpsWorkspace/>;
     const demoRows:Record<ProductId,string[][]>={
       dataops:[["daily-orders · v1","Azure","Validated","Batch"],["customer-360 · v3","AWS","Validated","Batch"],["inventory-sync · v1","GCP","Draft","Batch"]],
       mlops:[["fraud-detection-v3","Production","98.2%","2h ago"],["demand-forecast-v2","Staging","94.8%","Yesterday"],["churn-classifier-v1","Archived","91.4%","Oct 29"]],
