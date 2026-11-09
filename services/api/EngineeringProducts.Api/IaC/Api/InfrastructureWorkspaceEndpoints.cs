@@ -6,6 +6,7 @@ using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.IaC.Domain;
 using EngineeringProducts.Api.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
 namespace EngineeringProducts.Api.IaC.Api;
@@ -43,8 +44,10 @@ public static class InfrastructureWorkspaceEndpoints
 
         group.MapGet("", ListAsync).WithName("ListInfrastructureWorkspaces");
         group.MapGet("/{workspaceId:guid}", GetAsync).WithName("GetInfrastructureWorkspace");
-        group.MapPost("", CreateAsync).WithName("CreateInfrastructureWorkspace");
-        group.MapPut("/{workspaceId:guid}", UpdateAsync).WithName("UpdateInfrastructureWorkspace");
+        group.MapPost("", CreateAsync).WithName("CreateInfrastructureWorkspace")
+            .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
+        group.MapPut("/{workspaceId:guid}", UpdateAsync).WithName("UpdateInfrastructureWorkspace")
+            .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
         group.MapPost("/{workspaceId:guid}/archive", ArchiveAsync).WithName("ArchiveInfrastructureWorkspace");
         return endpoints;
     }
@@ -56,8 +59,6 @@ public static class InfrastructureWorkspaceEndpoints
         var workspaces = await db.InfrastructureWorkspaces.AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.Status == "active")
             .OrderBy(x => x.Name)
-            .Select(x => new WorkspaceProjection(x.Id, x.ProjectId, x.Name, x.Provider, x.Environment,
-                x.Region, x.PackageSha256, x.Status, x.ConfigurationJson, x.CreatedAtUtc, x.UpdatedAtUtc))
             .ToListAsync(token);
         return Results.Ok(workspaces.Select(ToResponse));
     }
