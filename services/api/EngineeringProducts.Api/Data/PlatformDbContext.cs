@@ -175,7 +175,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.Status, x.Name });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId");
         });
 
         modelBuilder.Entity<PlatformEnvironment>(entity =>
@@ -189,7 +189,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.ProjectId, x.Slug }).IsUnique();
             entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
 
@@ -234,7 +234,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DefinitionJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId");
         });
 
         modelBuilder.Entity<PlatformJob>(entity =>
@@ -354,7 +354,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_workspaces_WorkspaceId");
         });
 
         modelBuilder.Entity<InfrastructureWorkspace>(entity =>
