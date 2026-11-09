@@ -56,11 +56,8 @@ public static class InfrastructureWorkspaceEndpoints
         var workspaces = await db.InfrastructureWorkspaces.AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.Status == "active")
             .OrderBy(x => x.Name)
-            .Select(x => new
-            {
-                x.Id, x.ProjectId, x.Name, x.Provider, x.Environment, x.Region,
-                x.PackageSha256, x.Status, x.ConfigurationJson, x.CreatedAtUtc, x.UpdatedAtUtc
-            })
+            .Select(x => new WorkspaceProjection(x.Id, x.ProjectId, x.Name, x.Provider, x.Environment,
+                x.Region, x.PackageSha256, x.Status, x.ConfigurationJson, x.CreatedAtUtc, x.UpdatedAtUtc))
             .ToListAsync(token);
         return Results.Ok(workspaces.Select(ToResponse));
     }
