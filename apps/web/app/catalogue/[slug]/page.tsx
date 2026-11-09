@@ -1,3 +1,5 @@
+import MarketplaceAcquireButton from "@/components/marketplace-acquire-button";
+
 export const dynamic = "force-dynamic";
 
 type ProductDetail = {
@@ -7,6 +9,7 @@ type ProductDetail = {
   category: string;
   version: string;
   publishedAtUtc: string;
+  pricingModel: string;
 };
 
 async function getProduct(slug: string): Promise<ProductDetail | null> {
@@ -69,11 +72,16 @@ export default async function CatalogueProductPage({ params }: { params: Promise
             <strong>{publishedDate}</strong>
           </div>
           <div className="summary-card">
-            <span>Slug</span>
-            <strong>{product.slug}</strong>
+            <span>Access</span>
+            <strong>Free</strong>
           </div>
         </div>
 
+        <div className="detail-panel">
+          <h2>Acquire this solution</h2>
+          <p>This MVP is free-only. Acquiring adds the exact published release to your buyer library.</p>
+          <MarketplaceAcquireButton slug={product.slug} />
+        </div>
         <div className="detail-panel">
           <h2>Release information</h2>
           <ul>
