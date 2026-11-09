@@ -50,6 +50,9 @@ public sealed class AddInfrastructureExecutionJobs : Migration
             new[] { "Status", "CreatedAtUtc" }, schema: "platform_iac");
         migrationBuilder.CreateIndex("IX_execution_jobs_WorkspaceId", "execution_jobs",
             "WorkspaceId", schema: "platform_iac");
+        migrationBuilder.CreateIndex("IX_execution_jobs_WorkspaceId_Operation", "execution_jobs",
+            new[] { "WorkspaceId", "Operation" }, schema: "platform_iac", unique: true,
+            filter: "\"Status\" IN ('pending', 'running')");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder) =>
