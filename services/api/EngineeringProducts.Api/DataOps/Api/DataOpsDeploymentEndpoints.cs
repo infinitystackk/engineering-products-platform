@@ -68,7 +68,7 @@ public static partial class DataOpsDeploymentEndpoints
             ci is not ("github-actions" or "azure-devops") ||
             string.IsNullOrWhiteSpace(issuer) || issuer.Length > 500 ||
             string.IsNullOrWhiteSpace(oidcSubject) || oidcSubject.Length > 500 ||
-            oidcSubject.Contains('*', StringComparison.Ordinal) ||
+            oidcSubject.Contains('*') ||
             string.IsNullOrWhiteSpace(audience) || audience.Length > 500)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["target"] = ["Provide a name, supported cloud and CI provider, exact OIDC issuer/subject and audience. Wildcard subjects are not allowed."]
