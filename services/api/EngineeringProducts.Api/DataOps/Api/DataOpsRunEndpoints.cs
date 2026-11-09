@@ -95,8 +95,8 @@ public static class DataOpsRunEndpoints
         var runs = await db.DataOpsPipelineRuns.AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.PipelineVersionId == pipelineVersionId)
             .OrderByDescending(x => x.CreatedAtUtc).Take(100)
-            .Select(x => ToResponse(x)).ToListAsync(token);
-        return Results.Ok(runs);
+            .ToListAsync(token);
+        return Results.Ok(runs.Select(ToResponse));
     }
 
     private static async Task<IResult> GetAsync(
