@@ -122,10 +122,11 @@ export default function DataOpsWorkspace() {
     }
   }, [ciProvider]);
   useEffect(() => {
-    setOidcAudience(targetProvider === "aws" ? "sts.amazonaws.com" : targetProvider === "azure"
-      ? "api://AzureADTokenExchange"
-      : "//iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER");
-  }, [targetProvider]);
+    setOidcAudience(targetProvider === "aws" ? "sts.amazonaws.com" :
+      ciProvider === "azure-devops" ? "api://AzureADTokenExchange" :
+      targetProvider === "azure" ? "api://AzureADTokenExchange" :
+      "//iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER");
+  }, [targetProvider, ciProvider]);
   useEffect(() => {
     if (!selectedPipelineId) { setPipelineRuns([]); return; }
     fetch("/api/dataops/pipelines/" + selectedPipelineId + "/runs", { cache: "no-store" })

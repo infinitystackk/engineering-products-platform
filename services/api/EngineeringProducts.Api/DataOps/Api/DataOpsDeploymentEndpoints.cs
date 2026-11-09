@@ -86,7 +86,7 @@ public static partial class DataOpsDeploymentEndpoints
                provider == "azure" ? audience == "api://AzureADTokenExchange" :
                audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal))
             : MicrosoftEntraIssuer.IsMatch(issuer)
-                ? provider == "azure" && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "api://AzureADTokenExchange"
+                ? (provider == "azure" || provider == "gcp") && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "api://AzureADTokenExchange"
                 : AzureDevOpsLegacyIssuer.IsMatch(issuer) && AzureDevOpsLegacySubject.IsMatch(oidcSubject) &&
                   (provider == "aws" ? audience == "sts.amazonaws.com" :
                    provider == "azure" ? audience == "api://AzureADTokenExchange" :
