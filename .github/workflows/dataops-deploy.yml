@@ -42,7 +42,6 @@ jobs:
       TF_VAR_oidc_issuer: ${{ vars.DATAOPS_OIDC_ISSUER }}
       TF_VAR_oidc_subject: ${{ vars.DATAOPS_OIDC_SUBJECT }}
       TF_VAR_oidc_audience: ${{ vars.DATAOPS_OIDC_AUDIENCE }}
-      TF_VAR_region: ${{ vars.DATAOPS_AWS_REGION }}
       TF_VAR_glue_database_name: ${{ vars.DATAOPS_AWS_GLUE_DATABASE_NAME }}
       TF_VAR_oidc_provider_arn: ${{ vars.DATAOPS_AWS_OIDC_PROVIDER_ARN }}
       TF_VAR_resource_group_name: ${{ vars.DATAOPS_AZURE_RESOURCE_GROUP }}
@@ -134,6 +133,8 @@ jobs:
               ;;
             gcp)
               root="infrastructure/terraform/dataops/providers/gcp"
+              echo "TF_VAR_region=$GCP_REGION" >> "$GITHUB_ENV"
+              echo "TF_VAR_bucket_name=$GCP_BUCKET_NAME" >> "$GITHUB_ENV"
               prefix="${DATAOPS_STATE_KEY%/terraform.tfstate}"
               terraform init -input=false \
                 -backend-config="bucket=$GCP_STATE_BUCKET" \
