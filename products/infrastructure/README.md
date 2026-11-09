@@ -41,3 +41,5 @@ The following remain unimplemented or unverified:
 - End-to-end local Compose/browser demonstration and cloud-provider sandbox verification.
 
 The existing generator remains configuration-only. No Terraform command, cloud API, apply/destroy, production deployment or paid cloud resource is invoked. Never treat a saved workspace or generated package as deployed infrastructure.
+
+The frontend contract test in `apps/web/e2e/console.spec.ts` covers the save/load/update/archive interaction against a deterministic mocked BFF response. It verifies the UI contract only; API persistence and authorization are covered separately by the API endpoint tests, which still require a successful CI or local test run.
