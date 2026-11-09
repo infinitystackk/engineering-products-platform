@@ -410,3 +410,35 @@ Branch: `feat/admin-operations`; not merged into `develop`.
 - Added audited listing visibility disable/restore for approved third-party catalogue entries. Restoration checks published product lifecycle, published release existence, and active vendor/account/profile state.
 - Listing moderation status remains distinct from public visibility; no release or artifact is deleted or revoked by this action.
 - API and Playwright tests added but not yet run. PR #25 remains unmerged and must pass CI before integration.
+
+
+## Infrastructure & Cloud Engineering — persisted workspace management increment (feature branch only, 2026-11-09)
+
+Branch: `feature/infrastructure-workspaces-develop`; not merged into `develop` or `main`.
+
+- Added a tenant-owned `InfrastructureWorkspace` persistence model and additive PostgreSQL migration in schema `platform_iac`, including provider/status constraints, tenant/project foreign keys and tenant/name/status uniqueness.
+- Added tenant-admin-only create/list/read/update/archive APIs. Saving or updating a workspace reuses the existing Azure/AWS/GCP network-baseline generator for validation and SHA-256 package integrity evidence.
+- Workspace actions emit audit events; project association is accepted only when the project belongs to the authenticated tenant and is active. Cross-tenant reads return not found.
+- Added authenticated same-origin Next.js BFF routing and Infrastructure Factory controls to save, load, update and archive persisted workspace configurations.
+- Added API tests for persistence, tenant isolation, invalid CIDR rejection, foreign-project rejection, archive behavior and role authorization.
+- Added product documentation and updated the completion matrix. This is persisted configuration management only; it does not execute Terraform or provision cloud resources.
+- GitHub Actions run [42621745555](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42621745555) failed with all three jobs showing no recorded steps and no logs URL. This is not evidence of a source-code test failure, and it is not a successful validation result. The branch's compile, migration, API tests, frontend build/Playwright and local integrated demo remain unverified.
+- Remaining Infrastructure scope includes Terraform CLI execution and isolated workers, durable jobs, provider identity/OIDC, state bootstrap/locking/recovery, plan artifact and policy/approval gates, guarded apply/destroy, inventory, drift, cost, lifecycle, first-party marketplace publishing and purchase flows.
+
+- Added a Playwright contract test for the Infrastructure Factory workspace save/load/update/archive UI flow using deterministic mocked BFF responses; this does not replace API/database integration testing.
+
+
+## Infrastructure & Cloud Engineering — durable Terraform validation worker increment (feature branch only, 2026-11-09)
+
+- Added a PostgreSQL-backed `platform_iac.execution_jobs` table and tenant-scoped API to enqueue, list and inspect validation jobs for saved Infrastructure workspaces.
+- Job claiming uses PostgreSQL `FOR UPDATE SKIP LOCKED`; multiple worker replicas cannot claim the same pending row. Startup recovery requeues interrupted jobs once and fails repeatedly interrupted jobs. Maximum attempts: two.
+- Added a separate .NET 10 worker container with Terraform CLI 1.10.5. It verifies the package SHA-256, restricts extracted file names to the generator's allowlist, applies archive/file-size limits and executes `terraform fmt -check -recursive`, `terraform init -backend=false` and `terraform validate`.
+- Compose hardening: non-root UID 10001, read-only root filesystem, no-new-privileges, all Linux capabilities dropped, bounded PIDs/CPU/memory, and ephemeral tmpfs work directories. The worker receives no cloud provider credentials. Terraform Registry access is currently required for provider plugin initialization.
+- Added UI validation action/status polling and API/Playwright contract tests. The Playwright test uses mocked BFF responses and is not evidence that a live worker has executed.
+- Scope is deliberately validation-only. No plan, apply, destroy, cloud API provisioning or remote state operation is implemented.
+- Not verified: worker image build, .NET compile, migration execution, provider download, Terraform fmt/init/validate, API tests, Playwright, or integrated Compose demonstration. Hosted GitHub Actions initialization failures still block trustworthy automated evidence.
+- Remaining hardening before production: provider lockfile/checksum pinning, Terraform Registry egress allowlisting, cancellation/manual requeue, durable execution logs, plan artifact storage, policy checks, approval gates and OIDC provider identity.
+
+
+- Added a dedicated Squid registry proxy service. The worker is attached only to an internal Compose network shared with PostgreSQL and the proxy; it has no direct internet route. The proxy permits HTTPS CONNECT only to `registry.terraform.io` and `releases.hashicorp.com`. Terraform receives only the proxy/checkpoint environment variables; database credentials are not passed to the Terraform subprocess.
+- CI now builds the worker and proxy images, parses the Squid configuration, and checks that both containers start in the integrated Compose demo. These CI assertions remain unverified because runner jobs continue to fail before steps initialize.
