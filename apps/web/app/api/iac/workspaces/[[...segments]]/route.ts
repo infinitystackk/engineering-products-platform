@@ -8,7 +8,11 @@ function isAllowed(segments: string[], method: string) {
   if (segments.length === 0) return method === "GET" || method === "POST";
   if (!idPattern.test(segments[0])) return false;
   if (segments.length === 1) return method === "GET" || method === "PUT";
-  return segments.length === 2 && segments[1] === "archive" && method === "POST";
+  if (segments.length === 2 && segments[1] === "archive") return method === "POST";
+  if (segments.length === 2 && segments[1] === "jobs") return method === "GET";
+  if (segments.length === 3 && segments[1] === "jobs" && segments[2] === "validate") return method === "POST";
+  if (segments.length === 3 && segments[1] === "jobs" && idPattern.test(segments[2])) return method === "GET";
+  return false;
 }
 
 async function proxy(request: Request, context: RouteContext) {
