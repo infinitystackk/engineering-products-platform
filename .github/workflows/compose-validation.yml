@@ -49,6 +49,11 @@ jobs:
       - name: Build isolated Terraform worker container
         run: docker build --tag engineering-products-infrastructure-worker:ci --file services/infrastructure/EngineeringProducts.Infrastructure.Worker/Dockerfile .
 
+      - name: Build and parse allowlisted registry proxy
+        run: |
+          docker build --tag engineering-products-iac-registry-proxy:ci --file services/infrastructure/registry-proxy/Dockerfile services/infrastructure/registry-proxy
+          docker run --rm --entrypoint squid engineering-products-iac-registry-proxy:ci -k parse -f /etc/squid/squid.conf
+
       - name: Start API container
         run: |
           docker run --detach --name engineering-products-api-ci --network host \
@@ -224,7 +229,21 @@ jobs:
           docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs infrastructure-worker | grep -q "Infrastructure worker started" ||
             diagnose "Infrastructure validation worker did not report successful startup"
 
-          echo "Checkpoint 7/7: all integrated demo smoke assertions passed"
+          echo "Checkpoint 7/8: verify constrained Terraform Registry proxy is running"
+          proxy_running=false
+          for attempt in {1..15}; do
+            if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running iac-registry-proxy | grep -q iac-registry-proxy; then
+              proxy_running=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$proxy_running" != true ]; then
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs iac-registry-proxy || true
+            diagnose "Terraform Registry allowlist proxy did not remain running"
+          fi
+
+          echo "Checkpoint 8/8: all integrated demo smoke assertions passed"
       - name: Collect demo logs on failure
         if: failure()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
