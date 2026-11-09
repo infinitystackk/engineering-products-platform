@@ -50,6 +50,10 @@ The first worker intentionally does not claim support for SQL Server, Redshift, 
 
 Provider roots are under `infrastructure/terraform/dataops/providers/{aws,azure,gcp}`. They create an encrypted/versioned data lake and catalog foundation, and configure a provider-specific workload identity. AWS requires an existing OIDC provider; Azure and GCP create federated identity trust resources. The roots use S3, Azure Blob and GCS Terraform backends respectively. Bootstrap those backends separately and use the API-generated state key. No Terraform plan or apply is launched by the DataOps API.
 
+## CI/CD deployment
+
+GitHub Actions and Azure DevOps Terraform deployment workflows are included. Both support plan/apply for AWS, Azure and GCP with OIDC bootstrap identities, cloud-native remote-state backends and protected environment gates. Configure the CI variables, service connections, backend bootstrap and approvals using [DEPLOYMENT.md](DEPLOYMENT.md). No CI workflow is executed automatically by the DataOps API.
+
 ## Observability
 
 The worker exposes Prometheus metrics on its internal port 9090. Compose provisions Prometheus and Grafana, with a DataOps operations dashboard and alert rules. Alertmanager delivery is not configured. Worker counters are process-local; PostgreSQL run history remains durable.
