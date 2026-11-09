@@ -1,4 +1,4 @@
-export type ProductId = "mlops" | "aiops" | "dbops" | "llmops" | "devops" | "argocd" | "helm" | "monitoring" | "iac" | "kubernetes";
+export type ProductId = "mlops" | "aiops" | "dbops" | "llmops" | "devops" | "argocd" | "helm" | "monitoring" | "iac" | "kubernetes" | "dataops";
 
 export type ProductDefinition = {
   id: ProductId; name: string; group: string; glyph: string; tagline: string;
@@ -6,6 +6,7 @@ export type ProductDefinition = {
 };
 
 export const products: ProductDefinition[] = [
+  { id:"dataops",name:"DataOps",group:"AI & Data",glyph:"▥",tagline:"Data pipeline lifecycle",description:"Version batch data pipelines, validate connector and quality contracts, and prepare multi-cloud delivery.",accent:"#78c9b7",capabilities:["Pipeline registry","Data contracts","Quality rules","Azure / AWS / GCP"] },
   { id:"mlops",name:"MLOps",group:"AI & Data",glyph:"⌬",tagline:"Model lifecycle",description:"Track experiments, govern model versions and move evaluated models into deployment.",accent:"#b69cff",capabilities:["Model registry","Experiment tracking","Training pipelines","Drift monitoring"] },
   { id:"aiops",name:"AIOps",group:"Operations",glyph:"✳",tagline:"Intelligent operations",description:"Correlate operational signals, investigate incidents and coordinate safe remediation.",accent:"#f5a66b",capabilities:["Incident correlation","Anomaly detection","Root cause analysis","Remediation"] },
   { id:"dbops",name:"DBOps",group:"Data",glyph:"▤",tagline:"Database operations",description:"Understand database health, query performance, backup posture and capacity.",accent:"#72c9c1",capabilities:["Database inventory","Query insights","Backup operations","Capacity planning"] },
