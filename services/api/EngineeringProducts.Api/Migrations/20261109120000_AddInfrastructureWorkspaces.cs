@@ -45,9 +45,9 @@ public sealed class AddInfrastructureWorkspaces : Migration
                 table.CheckConstraint("CK_iac_workspaces_Status", "\"Status\" IN ('active', 'archived')");
             });
 
-        migrationBuilder.CreateIndex("IX_iac_workspaces_TenantId_Name_Status", "workspaces",
+        migrationBuilder.CreateIndex("IX_workspaces_TenantId_Name_Status", "workspaces",
             new[] { "TenantId", "Name", "Status" }, schema: "platform_iac", unique: true);
-        migrationBuilder.CreateIndex("IX_iac_workspaces_ProjectId", "workspaces",
+        migrationBuilder.CreateIndex("IX_workspaces_ProjectId", "workspaces",
             "ProjectId", schema: "platform_iac");
     }
 
