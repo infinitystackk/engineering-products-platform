@@ -6,7 +6,8 @@ public sealed record DataOpsPipelineValidationResult(bool IsValid, IReadOnlyList
 public static class DataOpsPipelineDefinitionValidator
 {
     private static readonly HashSet<string> Providers = ["azure", "aws", "gcp"];
-    private static readonly HashSet<string> Transformations = ["sql", "dbt", "python", "filter", "join", "aggregate"];
+    private static readonly HashSet<string> Connectors = ["postgres", "azure-postgresql", "aws-rds-postgresql", "gcp-cloudsql-postgresql"];
+    private static readonly HashSet<string> Transformations = ["sql"];
     private static readonly HashSet<string> QualityRules = ["not-null", "unique", "accepted-values", "range", "freshness", "row-count"];
     public static DataOpsPipelineValidationResult Validate(string json)
     {
@@ -25,11 +26,15 @@ public static class DataOpsPipelineDefinitionValidator
             if (pipelineType != "batch") errors.Add("Only batch pipelines are supported in the initial DataOps release.");
             ValidateConnector(root, "source", errors);
             ValidateConnector(root, "destination", errors);
-            ValidateArray(root, "transformations", 50, errors, (item, index) =>
+            ValidateArray(root, "transformations", 1, errors, (item, index) =>
             {
                 if (!Transformations.Contains((ReadString(item, "type") ?? "").ToLowerInvariant()))
-                    errors.Add($"transformations[{index}].type must be one of: {string.Join(", ", Transformations)}.");
+                    errors.Add($"transformations[{index}].type must be sql for the current PostgreSQL execution adapter.");
                 if (string.IsNullOrWhiteSpace(ReadString(item, "id"))) errors.Add($"transformations[{index}].id is required.");
+                var query = ReadString(item, "query");
+                if (string.IsNullOrWhiteSpace(query) || query.Length > 10000 || query.Contains(';') ||
+                    !Regex.IsMatch(query, @"^\s*(SELECT|WITH)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    errors.Add($"transformations[{index}].query must be a single read-only SELECT or WITH query of at most 10,000 characters.");
             });
             ValidateArray(root, "qualityRules", 100, errors, (item, index) =>
             {
@@ -56,7 +61,9 @@ public static class DataOpsPipelineDefinitionValidator
     {
         if (!root.TryGetProperty(name, out var connector) || connector.ValueKind != JsonValueKind.Object)
         { errors.Add($"{name} must be an object."); return; }
-        if (string.IsNullOrWhiteSpace(ReadString(connector, "connector"))) errors.Add($"{name}.connector is required.");
+        var connectorName = (ReadString(connector, "connector") ?? "").ToLowerInvariant();
+        if (!Connectors.Contains(connectorName))
+            errors.Add($"{name}.connector must be one of: {string.Join(", ", Connectors)}.");
         if (string.IsNullOrWhiteSpace(ReadString(connector, "dataset"))) errors.Add($"{name}.dataset is required.");
         if (string.IsNullOrWhiteSpace(ReadString(connector, "secretRef")))
             errors.Add($"{name}.secretRef must reference a platform-managed secret; credentials must not be embedded.");
