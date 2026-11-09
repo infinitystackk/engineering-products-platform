@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Project = { id: string; name: string; slug: string };
+type SecretMeta = { id: string; name: string; keyVersion: number };
 type Pipeline = { id: string; projectId: string; slug: string; name: string; version: number; provider: string; pipelineType: string; definitionSha256: string; validationStatus: string; createdAtUtc: string };
 type ApiError = { title?: string; errors?: Record<string, string[]>; error?: string };
 
@@ -25,12 +26,15 @@ export default function DataOpsWorkspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
+  const [secrets, setSecrets] = useState<SecretMeta[]>([]);
+  const [newSecretName, setNewSecretName] = useState("");
+  const [newSecretValue, setNewSecretValue] = useState("");
   const [slug, setSlug] = useState("daily-orders");
   const [name, setName] = useState("Daily orders");
   const [version, setVersion] = useState("1");
   const [provider, setProvider] = useState("azure");
-  const [sourceSecret, setSourceSecret] = useState("sales-source");
-  const [targetSecret, setTargetSecret] = useState("analytics-target");
+  const [sourceSecret, setSourceSecret] = useState("");
+  const [targetSecret, setTargetSecret] = useState("");
   const [definition, setDefinition] = useState(sampleDefinition("azure", "sales-source", "analytics-target"));
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,6 +49,15 @@ export default function DataOpsWorkspace() {
     setProjectId(current => current && items.some(x => x.id === current) ? current : items[0]?.id ?? "");
   }, []);
 
+  const loadSecrets = useCallback(async () => {
+    const response = await fetch("/api/secrets/", { cache: "no-store" });
+    if (!response.ok) throw new Error(await readError(response));
+    const items = await response.json() as SecretMeta[];
+    setSecrets(items);
+    setSourceSecret(current => current || items[0]?.name || "");
+    setTargetSecret(current => current || items[1]?.name || items[0]?.name || "");
+  }, []);
+
   const loadPipelines = useCallback(async (selectedProject: string) => {
     if (!selectedProject) { setPipelines([]); return; }
     const response = await fetch(`/api/dataops/pipelines?projectId=${encodeURIComponent(selectedProject)}`, { cache: "no-store" });
@@ -55,12 +68,12 @@ export default function DataOpsWorkspace() {
   useEffect(() => {
     let active = true;
     (async () => {
-      try { await loadProjects(); }
+      try { await Promise.all([loadProjects(), loadSecrets()]); }
       catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Unable to load projects."); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [loadProjects]);
+  }, [loadProjects, loadSecrets]);
 
   useEffect(() => { if (projectId) loadPipelines(projectId).catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load pipelines.")); }, [projectId, loadPipelines]);
   useEffect(() => { setDefinition(sampleDefinition(provider, sourceSecret, targetSecret)); }, [provider, sourceSecret, targetSecret]);
@@ -82,6 +95,21 @@ export default function DataOpsWorkspace() {
       await loadProjects();
       setMessage("DataOps project created.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Project creation failed."); }
+    finally { setBusy(false); }
+  };
+
+  const createSecret = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/secrets/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: newSecretName, value: newSecretValue }) });
+      if (!response.ok) throw new Error(await readError(response));
+      const created = await response.json() as SecretMeta;
+      await loadSecrets();
+      setSourceSecret(current => current || created.name);
+      setTargetSecret(current => current || created.name);
+      setNewSecretName(""); setNewSecretValue("");
+      setMessage(`Encrypted tenant secret '${created.name}' created.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Secret could not be created."); }
     finally { setBusy(false); }
   };
 
@@ -127,14 +155,14 @@ export default function DataOpsWorkspace() {
           <label className="ep-field">Slug<input className="ep-inline-input" value={slug} onChange={e => setSlug(e.target.value)} /></label>
           <label className="ep-field">Version<input className="ep-inline-input" type="number" min="1" max="100000" value={version} onChange={e => setVersion(e.target.value)} /></label>
           <label className="ep-field">Cloud provider<select className="ep-inline-input" value={provider} onChange={e => setProvider(e.target.value)}><option value="azure">Azure</option><option value="aws">AWS</option><option value="gcp">Google Cloud</option></select></label>
-          <label className="ep-field">Source secret reference<input className="ep-inline-input" value={sourceSecret} onChange={e => setSourceSecret(e.target.value)} /></label>
-          <label className="ep-field">Destination secret reference<input className="ep-inline-input" value={targetSecret} onChange={e => setTargetSecret(e.target.value)} /></label>
+          <label className="ep-field">Source secret reference<select className="ep-inline-input" value={sourceSecret} onChange={e => setSourceSecret(e.target.value)}><option value="">Select a tenant secret</option>{secrets.map(secret => <option key={secret.id} value={secret.name}>{secret.name}</option>)}</select></label>
+          <label className="ep-field">Destination secret reference<select className="ep-inline-input" value={targetSecret} onChange={e => setTargetSecret(e.target.value)}><option value="">Select a tenant secret</option>{secrets.map(secret => <option key={secret.id} value={secret.name}>{secret.name}</option>)}</select></label>
         </div>
         <label className="ep-field">Pipeline definition JSON<textarea className="ep-textarea" rows={18} spellCheck={false} value={definition} onChange={e => setDefinition(e.target.value)} /></label>
         <div className="ep-panel-footer"><span>Credentials are rejected in the definition; use platform-managed secret references.</span><div className="ep-actions"><button className="ep-secondary" disabled={busy} onClick={validate}>Validate definition</button><button className="ep-primary" disabled={busy || !projectId} onClick={createVersion}>{busy ? "Saving…" : "Save immutable version"} ↗</button></div></div>
       </section>
     </>}
-    <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">SECRET BINDINGS</span><h2>Tenant secret references</h2></div></div><p>Pipeline creation verifies both references exist in the current tenant's encrypted secret vault. Create or rotate values through the platform Secrets workspace; raw credentials are never stored in a pipeline definition.</p></section>
+    <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">SECRET VAULT</span><h2>Tenant connector credentials</h2></div><span className="ep-badge">{secrets.length} secret references</span></div><p>Credentials are encrypted by the platform secret vault. Pipeline definitions store only secret names; raw values are never copied into pipeline JSON.</p><div className="ep-form-grid"><label className="ep-field">New secret name<input className="ep-inline-input" value={newSecretName} onChange={e => setNewSecretName(e.target.value)} placeholder="warehouse-source" /></label><label className="ep-field">Secret value<input className="ep-inline-input" type="password" autoComplete="new-password" value={newSecretValue} onChange={e => setNewSecretValue(e.target.value)} placeholder="Credential value" /></label></div><div className="ep-panel-footer"><span>Values are sent only to the encrypted secret API.</span><button className="ep-secondary" disabled={busy || !newSecretName.trim() || !newSecretValue} onClick={createSecret}>Create encrypted secret</button></div></section>
     <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">DELIVERY ROADMAP</span><h2>Next capabilities</h2></div></div><div className="ep-capabilities"><span>Data contracts</span><span>Quality execution</span><span>Immutable artifacts</span><span>OIDC deployments</span><span>GitHub Actions</span><span>Azure DevOps</span><span>Prometheus</span><span>Grafana</span></div><p>Provider execution adapters, durable pipeline runs, isolated Terraform state and production approvals are separate implementation stages; this workspace does not simulate those operations.</p></section>
   </div>;
 }
