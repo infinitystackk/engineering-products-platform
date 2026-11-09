@@ -101,6 +101,10 @@ public sealed class InfrastructureWorkspaceEndpointTests : IClassFixture<Testing
         Assert.Equal("pending", job.Status);
         Assert.Equal(0, job.Attempts);
 
+        using var duplicate = Authenticated(HttpMethod.Post,
+            $"/api/iac/workspaces/{workspace.Id}/jobs/validate", tenantId);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(duplicate)).StatusCode);
+
         using var get = Authenticated(HttpMethod.Get,
             $"/api/iac/workspaces/{workspace.Id}/jobs/{job.Id}", tenantId);
         var fetched = await _client.SendAsync(get);
