@@ -29,7 +29,31 @@ public static class InfrastructureEndpoints
         .WithName("GenerateInfrastructureConfiguration")
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
-        endpoints.MapPost("/api/iac/modules/export", (JsonElement request, IConfiguration configuration) =>
+        endpoints.MapPost("/api/iac/modules/demo-export", (JsonElement request, IConfiguration configuration) =>
+        {
+            var sourceRoot = configuration["IaC:SourceRoot"];
+            var result = InfrastructureModuleExportGenerator.Generate(
+                request.GetRawText(), sourceRoot, maxSelectedModules: 3, includeProviderSource: false);
+            return result.IsValid
+                ? Results.Ok(result.Package)
+                : Results.BadRequest(new { errors = result.Errors });
+        })
+        .WithName("ExportInfrastructureDemoModules")
+        .RequireAuthorization()
+        .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
+
+        endpoints.MapPost("/api/iac/modules/export", () =>
+            Results.Json(new
+            {
+                code = "purchase_required",
+                errors = new[] { "The full provider template requires a verified purchase. Checkout is not yet configured." }
+            }, statusCode: StatusCodes.Status402PaymentRequired))
+        .WithName("ExportPaidInfrastructureModules")
+        .RequireAuthorization()
+        .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
+
+        /* DISABLED_UNPAID_EXPORT
+        endpoints.MapPost("/api/iac/modules/legacy-export", (JsonElement request, IConfiguration configuration) =>
         {
             var sourceRoot = configuration["IaC:SourceRoot"];
             var result = InfrastructureModuleExportGenerator.Generate(request.GetRawText(), sourceRoot);
@@ -40,6 +64,7 @@ public static class InfrastructureEndpoints
         .WithName("ExportInfrastructureModules")
         .RequireAuthorization()
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
+        */
 
         return endpoints;
     }

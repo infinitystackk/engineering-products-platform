@@ -17,7 +17,7 @@ public static class InfrastructureModuleExportGenerator
     private static readonly HashSet<string> Providers = ["azure", "aws", "gcp"];
     private static readonly HashSet<string> Environments = ["dev", "test", "staging", "production"];
 
-    public static InfrastructureModuleExportResult Generate(string json, string? sourceRoot)
+    public static InfrastructureModuleExportResult Generate(string json, string? sourceRoot, int maxSelectedModules = 19, bool includeProviderSource = true)
     {
         var errors = new List<string>();
         JsonDocument document;
@@ -55,7 +55,8 @@ public static class InfrastructureModuleExportGenerator
                 else ids.Add(id);
             }
             if (ids.Count == 0) errors.Add("Select at least one module to export.");
-            if (ids.Count > 19) errors.Add("An export may contain at most 19 modules for one provider.");
+            if (maxSelectedModules < 1 || maxSelectedModules > 19) throw new ArgumentOutOfRangeException(nameof(maxSelectedModules));
+            if (ids.Count > maxSelectedModules) errors.Add($"An export may contain at most {maxSelectedModules} modules for one provider.");
             if (errors.Count > 0) return new(false, errors, null);
             if (string.IsNullOrWhiteSpace(sourceRoot) || !Directory.Exists(sourceRoot))
                 return new(false, ["The pinned Terraform source is not mounted in the API runtime. Initialize the submodule and rebuild the API image."], null);
@@ -160,7 +161,7 @@ public static class InfrastructureModuleExportGenerator
             var providerModuleIds = Directory.Exists(moduleRoot)
                 ? Directory.GetDirectories(moduleRoot).Select(Path.GetFileName).Where(x => x is not null).Cast<string>().ToHashSet(StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
-            if (ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
+            if (includeProviderSource && ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
             {
                 foreach (var sourceFile in Directory.EnumerateFiles(providerRoot, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
                 {
