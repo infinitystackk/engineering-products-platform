@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function MarketplaceAcquireButton({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [acquired, setAcquired] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/marketplace/library", { cache: "no-store" })
+      .then(async response => response.ok ? await response.json() as Array<{ slug: string; status: string }> : [])
+      .then(items => { if (active && items.some(item => item.slug === slug && item.status === "active")) setAcquired(true); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [slug]);
 
   async function acquire() {
     setBusy(true);
