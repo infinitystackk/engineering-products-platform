@@ -3,6 +3,7 @@ using System.Text.Json;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.IaC.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace EngineeringProducts.Api.IaC.Api;
 
@@ -94,7 +95,14 @@ public static class InfrastructureExecutionEndpoints
             Outcome = "succeeded",
             CreatedAtUtc = job.CreatedAtUtc
         });
-        await db.SaveChangesAsync(token);
+        try
+        {
+            await db.SaveChangesAsync(token);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Results.Conflict(new { error = "A validation job is already queued or running for this workspace." });
+        }
 
         return Results.Accepted(
             $"/api/iac/workspaces/{workspaceId}/jobs/{job.Id}",
