@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Products.Domain;
+using EngineeringProducts.Api.Products.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -82,6 +83,44 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         var owner = await _client.SendAsync(ownerRequest);
         Assert.Equal(HttpStatusCode.OK, owner.StatusCode);
         Assert.Single((await owner.Content.ReadFromJsonAsync<List<LibraryPayload>>())!);
+    }
+
+
+    [Fact]
+    public async Task Download_requires_an_active_entitlement_for_the_exact_release()
+    {
+        var slug = await SeedPublishedProductAsync("free");
+        Guid releaseId;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            releaseId = await db.ProductReleases
+                .Where(x => x.Product.Slug == slug)
+                .Select(x => x.Id)
+                .SingleAsync();
+        }
+
+        using var deniedRequest = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/marketplace/releases/{releaseId}/download", "buyer-without-entitlement");
+        var denied = await _client.SendAsync(deniedRequest);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+
+        using var acquireRequest = AuthenticatedRequest(
+            HttpMethod.Post, $"/api/marketplace/products/{slug}/acquire", "buyer-download-owner");
+        Assert.Equal(HttpStatusCode.Created, (await _client.SendAsync(acquireRequest)).StatusCode);
+
+        var storage = _factory.Services.GetRequiredService<ProductArtifactStorageOptions>();
+        var publishedDirectory = Path.Combine(storage.RootPath, "published");
+        Directory.CreateDirectory(publishedDirectory);
+        var expectedBytes = System.Text.Encoding.UTF8.GetBytes("private-release-test-bytes");
+        await File.WriteAllBytesAsync(Path.Combine(publishedDirectory, $"{releaseId:N}.zip"), expectedBytes);
+
+        using var ownerRequest = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/marketplace/releases/{releaseId}/download", "buyer-download-owner");
+        var allowed = await _client.SendAsync(ownerRequest);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(expectedBytes, await allowed.Content.ReadAsByteArrayAsync());
+        Assert.Equal("private, no-store", allowed.Headers.CacheControl?.ToString());
     }
 
     private async Task<string> SeedPublishedProductAsync(string pricingModel, decimal? priceAmount = null)
