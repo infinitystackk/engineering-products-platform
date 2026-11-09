@@ -122,7 +122,7 @@ export default function DataOpsWorkspace() {
     }
   }, [ciProvider]);
   useEffect(() => {
-    setOidcAudience(targetProvider === "aws" ? "sts.amazonaws.com" :
+    setOidcAudience(targetProvider === "aws" ? (ciProvider === "azure-devops" ? "api://AzureADTokenExchange" : "sts.amazonaws.com") :
       ciProvider === "azure-devops" && targetProvider === "gcp" ? "fb60f99c-7a34-4190-8149-302f77469936" :
       ciProvider === "azure-devops" && targetProvider === "azure" ? "api://AzureADTokenExchange" :
       targetProvider === "azure" ? "api://AzureADTokenExchange" :
