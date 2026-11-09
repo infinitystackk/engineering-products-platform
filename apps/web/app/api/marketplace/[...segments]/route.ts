@@ -37,7 +37,7 @@ async function proxy(request: Request, context: RouteContext) {
     if (disposition) responseHeaders.set("content-disposition", disposition);
     const pragma = upstream.headers.get("pragma");
     if (pragma) responseHeaders.set("pragma", pragma);
-    return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: "Marketplace API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
   }
