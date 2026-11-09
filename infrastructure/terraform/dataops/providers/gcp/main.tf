@@ -1,5 +1,11 @@
 data "google_project" "current" {}
 
+locals {
+  ci_subject = can(regex("/sc/", var.oidc_subject))
+    ? split("/sc/", var.oidc_subject)[1]
+    : var.oidc_subject
+}
+
 resource "google_storage_bucket" "data_lake" {
   name                        = var.bucket_name
   location                    = var.region
@@ -30,8 +36,8 @@ resource "google_iam_workload_identity_pool_provider" "ci" {
   workload_identity_pool_provider_id = var.workload_identity_provider_id
   display_name                       = "DataOps CI OIDC provider"
   attribute_mapping = {
-    "google.subject"      = "assertion.sub"
-    "attribute.ci_subject" = "assertion.sub"
+    "google.subject"       = "local.ci_subject"
+    "attribute.ci_subject" = "local.ci_subject"
   }
   attribute_condition = "assertion.sub == '${var.oidc_subject}'"
   oidc {
@@ -48,7 +54,7 @@ resource "google_service_account" "dataops_ci" {
 resource "google_service_account_iam_member" "workload_identity" {
   service_account_id = google_service_account.dataops_ci.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/projects/${data.google_project.current.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.dataops.workload_identity_pool_id}/attribute.ci_subject/${urlencode(var.oidc_subject)}"
+  member             = "principalSet://iam.googleapis.com/projects/${data.google_project.current.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.dataops.workload_identity_pool_id}/attribute.ci_subject/${urlencode(local.ci_subject)}"
 }
 
 resource "google_storage_bucket_iam_member" "data_lake" {
