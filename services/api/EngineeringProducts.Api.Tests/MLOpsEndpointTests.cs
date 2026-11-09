@@ -66,6 +66,8 @@ public sealed class MLOpsEndpointTests : IClassFixture<TestingWebApplicationFact
         });
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(request)).StatusCode);
         Assert.False(MLOpsModelValidator.Validate("pytorch", "classification", "pytorch", """{"password":"no"}""").IsValid);
+        Assert.False(MLOpsModelValidator.Validate("pytorch", "classification", "joblib", "{}").IsValid);
+        Assert.False(MLOpsModelValidator.Validate("pytorch", "classification", "pytorch", """{"nested":[[{"api_key":"no"}]]}""").IsValid);
     }
 
     [Fact]

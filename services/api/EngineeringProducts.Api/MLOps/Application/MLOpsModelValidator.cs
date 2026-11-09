@@ -20,6 +20,18 @@ public static partial class MLOpsModelValidator
         if (!Frameworks.Contains(framework)) errors.Add($"framework must be one of: {string.Join(", ", Frameworks)}.");
         if (!Tasks.Contains(task)) errors.Add($"task must be one of: {string.Join(", ", Tasks)}.");
         if (!Formats.Contains(format)) errors.Add($"modelFormat must be one of: {string.Join(", ", Formats)}.");
+        var compatibleFormats = framework switch
+        {
+            "pytorch" => new[] { "pytorch", "safetensors", "onnx" },
+            "tensorflow" => new[] { "tensorflow-savedmodel", "onnx" },
+            "scikit-learn" => new[] { "joblib", "onnx" },
+            "xgboost" => new[] { "xgboost-json", "onnx" },
+            "onnx" => new[] { "onnx" },
+            "custom" => new[] { "custom" },
+            _ => Array.Empty<string>()
+        };
+        if (Formats.Contains(format) && !compatibleFormats.Contains(format, StringComparer.Ordinal))
+            errors.Add($"modelFormat '{format}' is not compatible with framework '{framework}'.");
         if (string.IsNullOrWhiteSpace(metadataJson) || metadataJson.Length > 16 * 1024)
             errors.Add("metadataJson is required and must not exceed 16 KiB.");
         else
@@ -52,7 +64,8 @@ public static partial class MLOpsModelValidator
                 var index = 0;
                 foreach (var item in property.Value.EnumerateArray())
                 {
-                    if (item.ValueKind == JsonValueKind.Object) RejectSensitiveKeys(item, $"{path}.{property.Name}[{index}]", errors);
+                    if (item.ValueKind == JsonValueKind.Object || item.ValueKind == JsonValueKind.Array)
+                        RejectSensitiveKeys(item, $"{path}.{property.Name}[{index}]", errors);
                     index++;
                 }
             }
