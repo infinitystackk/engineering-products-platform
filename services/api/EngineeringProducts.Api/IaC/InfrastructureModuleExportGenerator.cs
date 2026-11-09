@@ -106,7 +106,7 @@ public static class InfrastructureModuleExportGenerator
                             variables.AppendLine("  default  = null");
                             variables.AppendLine("}");
                             variables.AppendLine();
-                            tfvars.AppendLine($"# {rootName} = <set required value for module {provider}/{id}, input {variableName}>");
+                            tfvars.AppendLine($"{rootName} = null # Set the required value for module {provider}/{id}, input {variableName}.");
                         }
                         main.AppendLine($"  {variableName} = var.{rootName}");
                     }
@@ -150,7 +150,7 @@ public static class InfrastructureModuleExportGenerator
             files[$"terraform-iac/bootstrap/environments/{environment}/parameters.tfvars"] =
                 $"project_name = \"{project}\"\nenvironment = \"{environment}\"\nregion = \"{region}\"\nproject_id = \"REPLACE_WITH_EXISTING_PROJECT_ID\"\n\n{tfvars}";
             files["terraform-iac/README.md"] = $"# {project} · {provider} · {environment}\n\nExported {ids.Count} selected Terraform modules from the pinned source repository.\n\nModules: {string.Join(", ", ids)}\n\nReview module inputs in bootstrap/environments/{environment}/parameters.tfvars and replace placeholders. Configure remote state separately using bootstrap/backend.hcl.example. Configure short-lived provider identity outside this package. The export API does not run Terraform, create state storage, or deploy resources.\n";
-            files["terraform-iac/bootstrap/README.md"] = $"# Bootstrap\n\nSelected {ids.Count} modules. Review and populate environments/{environment}/parameters.tfvars, then configure backend.hcl.example with your existing remote state backend. From this directory run terraform init -backend-config=backend.hcl.example, terraform fmt -check -recursive, and terraform validate. The API did not run these commands. No credentials or cloud resources are included.\n";
+            files["terraform-iac/bootstrap/README.md"] = $"# Bootstrap\n\nSelected {ids.Count} modules. Review and populate environments/{environment}/parameters.tfvars, then configure backend.hcl.example with your existing remote state backend. From this directory run terraform init -backend-config=backend.hcl.example, terraform fmt -check -recursive, and terraform validate. Before planning, set every module input in environments/{environment}/parameters.tfvars and run terraform plan -var-file=environments/{environment}/parameters.tfvars. The API did not run these commands. No credentials or cloud resources are included.\n";
 
             var archive = CreateZip(files);
             var package = new InfrastructureModuleExportPackage($"{project}-{environment}-{provider}-terraform-iac", provider!, environment!, ids, Convert.ToHexString(SHA256.HashData(archive)).ToLowerInvariant(), archive.LongLength, files, Convert.ToBase64String(archive), "not-run", "not-deployed", false);
