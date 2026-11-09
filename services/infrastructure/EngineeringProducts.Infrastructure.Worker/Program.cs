@@ -176,7 +176,7 @@ static async Task ExtractGeneratedPackageAsync(byte[] archive, string destinatio
     {
         token.ThrowIfCancellationRequested();
         if (!allowed.Contains(entry.FullName) || entry.FullName.Contains("..", StringComparison.Ordinal) ||
-            entry.FullName.StartsWith('/', StringComparison.Ordinal) || entry.FullName.Contains('\\'))
+            entry.FullName.StartsWith("/", StringComparison.Ordinal) || entry.FullName.Contains('\\'))
             throw new InvalidOperationException("Terraform package contains an unexpected path.");
         if (entry.Length > 512 * 1024) throw new InvalidOperationException("Terraform package file exceeds the allowed size.");
         totalBytes += entry.Length;
