@@ -12,6 +12,7 @@ using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
 using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
+using EngineeringProducts.Api.DataOps.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -389,6 +390,35 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformKubernetesCluster>().WithMany().HasForeignKey(x => x.ClusterId).OnDelete(DeleteBehavior.Restrict).IsRequired();
         });
 
+
+        modelBuilder.Entity<DataOpsPipelineVersion>(entity =>
+        {
+            entity.ToTable("pipeline_versions", "platform_dataops", table =>
+            {
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_PipelineType", "\"PipelineType\" IN ('batch')");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_ValidationStatus", "\"ValidationStatus\" IN ('validated')");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Version).HasColumnType("integer");
+            entity.Property(x => x.Provider).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.PipelineType).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.DefinitionJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.DefinitionSha256).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.ValidationStatus).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.Slug, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Slug, x.Version });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_tenants_TenantId").IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_projects_ProjectId").IsRequired();
+        });
 
         modelBuilder.Entity<InfrastructureExecutionJob>(entity =>
         {

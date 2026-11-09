@@ -11,6 +11,7 @@ using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
 using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
+using EngineeringProducts.Api.DataOps.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -37,6 +38,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<PlatformKubernetesInventorySnapshot> KubernetesInventorySnapshots => Set<PlatformKubernetesInventorySnapshot>();
     public DbSet<InfrastructureWorkspace> InfrastructureWorkspaces => Set<InfrastructureWorkspace>();
     public DbSet<InfrastructureExecutionJob> InfrastructureExecutionJobs => Set<InfrastructureExecutionJob>();
+    public DbSet<DataOpsPipelineVersion> DataOpsPipelineVersions => Set<DataOpsPipelineVersion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -382,6 +384,30 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
                 .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId");
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
                 .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
+        });
+
+        modelBuilder.Entity<DataOpsPipelineVersion>(entity =>
+        {
+            entity.ToTable("pipeline_versions", "platform_dataops", table =>
+            {
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_PipelineType", "\"PipelineType\" IN ('batch')");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_dataops_pipeline_versions_ValidationStatus", "\"ValidationStatus\" IN ('validated')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Provider).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.PipelineType).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.DefinitionJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.DefinitionSha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ValidationStatus).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.Slug, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Slug, x.Version });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_tenants_TenantId");
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_versions_projects_ProjectId");
         });
 
         base.OnModelCreating(modelBuilder);
