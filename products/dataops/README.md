@@ -31,11 +31,24 @@ Status: **Foundation in progress**. The repository now includes versioned pipeli
 
 A target request contains project/environment IDs, cloud provider, CI provider, exact OIDC issuer, subject and audience. The service derives the state backend and a collision-resistant state key. OIDC trust must still be configured in the cloud account by its owner. This registry does not exchange tokens, provision state storage, create IAM roles, run Terraform, or deploy workloads.
 
+## Pipeline run lifecycle and first execution adapter
+
+- Pipeline runs are persisted with tenant/project/pipeline/environment identity, idempotency key, attempts, row counts, quality results and lifecycle timestamps.
+- Tenant admins can queue, list, inspect, cancel and retry runs through the DataOps API.
+- A separate hardened DataOps worker claims queued runs using PostgreSQL row locks with SKIP LOCKED, recovers interrupted runs, retries transient connector failures up to three attempts and checks cancellation.
+- The first real execution adapter moves rows between PostgreSQL-compatible endpoints (self-managed PostgreSQL, Azure Database for PostgreSQL, Amazon RDS for PostgreSQL and Cloud SQL for PostgreSQL).
+- Connector secret values are decrypted only inside the worker. They must contain PostgreSQL connection strings, and the destination table must already exist with compatible columns.
+- SQL transformations are read-only SELECT/WITH queries. Data is written in a destination transaction; supported quality rules run before commit. A quality failure rolls back the destination write.
+- Connector egress is fail-closed against DataOps:AllowedDatabaseHosts. Production connectors must use TLS. The Compose development worker defaults to the local db host.
+- Production environment runs remain blocked until shared approval workflow integration is complete.
+
+The first worker intentionally does not claim support for SQL Server, Redshift, BigQuery, Python, dbt, joins/filters/aggregations, streaming or scheduled runs. Definitions using those connectors/steps are rejected by the worker rather than reported as successful.
+
 ## Remaining work before DataOps is complete
 
-- Real source/destination connector adapters and an isolated durable execution worker.
-- Durable run/task history, scheduler, retry policy, cancellation and idempotency.
-- Executable transformation and data-quality engines; contracts, lineage and catalogue.
+- Provider-native connectors for Azure Data Factory/SQL, AWS Glue/Redshift and GCP BigQuery/Dataflow, plus SQL Server, Python and dbt adapters.
+- Scheduler, task-level DAG execution, streaming and bounded parallelism.
+- Data contracts, schema evolution, lineage and catalogue.
 - Provider-specific infrastructure modules and state bootstrap/locking/recovery.
 - Generated and executed GitHub Actions/Azure DevOps templates using cloud-owner-configured OIDC trust.
 - Shared approval integration and controlled deploy/rollback lifecycle.
