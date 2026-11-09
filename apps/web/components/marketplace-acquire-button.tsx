@@ -1,0 +1,40 @@
+"use client";
+
+import { useState } from "react";
+
+export default function MarketplaceAcquireButton({ slug }: { slug: string }) {
+  const [busy, setBusy] = useState(false);
+  const [acquired, setAcquired] = useState(false);
+  const [error, setError] = useState("");
+
+  async function acquire() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/marketplace/products/" + encodeURIComponent(slug) + "/acquire", {
+        method: "POST",
+        cache: "no-store"
+      });
+      if (response.status === 401) {
+        window.location.assign("/account?returnTo=" + encodeURIComponent("/catalogue/" + slug));
+        return;
+      }
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Free acquisition could not be completed.");
+      }
+      setAcquired(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Free acquisition could not be completed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="marketplace-acquire">
+    {acquired
+      ? <><strong role="status">Added to your library.</strong><a href="/library">Open buyer library ↗</a></>
+      : <button type="button" onClick={acquire} disabled={busy}>{busy ? "Adding…" : "Get for free"}</button>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
