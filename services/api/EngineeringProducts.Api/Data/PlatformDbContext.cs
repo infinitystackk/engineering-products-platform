@@ -13,7 +13,6 @@ using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
 using EngineeringProducts.Api.DataOps.Domain;
 using EngineeringProducts.Api.MLOps.Domain;
-using EngineeringProducts.Api.MLOps.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -43,9 +42,6 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<DataOpsPipelineVersion> DataOpsPipelineVersions => Set<DataOpsPipelineVersion>();
     public DbSet<DataOpsDeploymentTarget> DataOpsDeploymentTargets => Set<DataOpsDeploymentTarget>();
     public DbSet<DataOpsPipelineRun> DataOpsPipelineRuns => Set<DataOpsPipelineRun>();
-    public DbSet<MLOpsModelVersion> MLOpsModelVersions => Set<MLOpsModelVersion>();
-    public DbSet<MLOpsEvaluation> MLOpsEvaluations => Set<MLOpsEvaluation>();
-    public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
     public DbSet<MLOpsModelVersion> MLOpsModelVersions => Set<MLOpsModelVersion>();
     public DbSet<MLOpsEvaluation> MLOpsEvaluations => Set<MLOpsEvaluation>();
     public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
