@@ -1,0 +1,63 @@
+# Enginexa Free-Only MVP — Delivery Backlog
+
+**Owner decision:** 2026-11-10 — free-only MVP; checkout disabled.
+**Source of truth:** [Enginexa requirements and launch plan](ENGINEXA_REQUIREMENTS_AND_LAUNCH_PLAN.md)
+**Baseline audit:** [Phase 0 audit](ENGINEXA_PHASE_0_AUDIT.md)
+
+## MVP contract
+
+The first release is a free engineering-solutions marketplace. Sellers publish reviewed, immutable ZIP releases. Buyers can discover a published listing, acquire a free release, and download that exact release only while the entitlement is active.
+
+**Disabled / excluded:** paid listings, checkout, payment forms, payment providers, payment webhooks, refunds, payouts, publication fees, purchase commissions, private Git integrations, execution of uploaded code, and any mock payment flow.
+
+## Delivery sequence
+
+### MVP-0 — Close baseline and protect the working path
+- Keep work on `feature/enginexa-mvp-free-only`; do not push feature changes directly to `main`.
+- Keep requirements and audit documents current.
+- Restore actual GitHub Actions runner execution and record real build/test evidence.
+- Confirm whether `develop` should be fast-forwarded to `main`; do not merge divergent history or force-push.
+
+### MVP-1 — Buyer acquisition and entitlement API (P0)
+- Add a durable entitlement bound to buyer subject and exact published release ID.
+- Add authenticated, idempotent free-acquisition endpoint.
+- Reject unpublished, unapproved, suspended/hidden, paid, or otherwise unavailable listings.
+- Enforce database uniqueness so concurrent duplicate requests cannot create duplicate entitlements.
+- Record acquisition and denial audit events without exposing buyer secrets.
+- Add tests for anonymous access, paid listing rejection, unpublished listing rejection, duplicate acquisition, and cross-user isolation.
+
+### MVP-2 — Entitlement-controlled delivery (P0)
+- Add authenticated download endpoint bound to entitlement and exact release.
+- Re-check entitlement state and listing/release publication state on every download.
+- Stream private artifact bytes; never return a permanent storage path or public object URL.
+- Audit successful and denied delivery.
+- Test no-entitlement, revoked-entitlement, wrong-buyer, hidden listing, wrong release, and successful download cases.
+
+### MVP-3 — Buyer experience (P0)
+- Complete listing detail with release, compatibility, dependencies, licence, evidence, instructions, support and deliverables/exclusions.
+- Add explicit “Get for free” acquisition state (not a checkout/cart/payment affordance).
+- Add buyer library listing acquired releases and download history.
+- Show useful states for already acquired, unavailable, and download failure.
+- Keep paid functionality absent from active MVP UI.
+
+### MVP-4 — Seller listing quality and moderation (P0)
+- Ensure required listing metadata is captured and validated.
+- Preserve seller ownership checks and moderation before public visibility.
+- Add moderation evidence and a clear changes-requested/rejected lifecycle.
+- Ensure listing suspension/visibility removal blocks future acquisition and download where policy requires it.
+
+### MVP-5 — Security, operations and launch evidence (P0)
+- Select/configure production identity and require MFA for privileged admins.
+- Establish quarantine retention and scanning/risk controls; do not execute uploaded packages.
+- Add production-grade private object storage before public launch.
+- Complete security review, privacy/terms/licence/support/takedown policies.
+- Prove CI, migrations, browser flows, backups/restore, monitoring and incident response.
+- Keep ₹0 Mac staging lean; no domain or paid cloud resource without explicit approval.
+
+## Exit gates
+
+The free-only MVP is not launchable until a seller can publish a moderated ZIP release; a buyer can find and acquire it for free; an entitlement is durable, unique and release-specific; downloads are private and entitlement-checked on every request; revoked/hidden releases cannot be acquired or downloaded; and security, identity, legal, CI, backup/restore and operations gates are verified.
+
+## Implementation reporting
+
+For each increment record: requirement, files changed, migration, tests added, actual build/test result, CI run, remaining risk, and commit SHA. Distinguish source review from executed validation. Do not claim runtime or security verification without evidence.
