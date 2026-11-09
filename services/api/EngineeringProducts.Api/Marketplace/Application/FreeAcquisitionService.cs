@@ -1,5 +1,6 @@
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Marketplace.Domain;
+using EngineeringProducts.Api.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Marketplace.Application;
@@ -18,7 +19,7 @@ public sealed record FreeAcquisitionResult(
 public sealed class FreeAcquisitionService(PlatformDbContext dbContext)
 {
     public async Task<FreeAcquisitionResult> AcquireAsync(
-        string slug, string buyerSubjectId, CancellationToken cancellationToken)
+        string slug, string buyerSubjectId, Guid? buyerTenantId, CancellationToken cancellationToken)
     {
         var product = await (
             from listing in dbContext.CatalogueListings.AsNoTracking()
@@ -65,6 +66,16 @@ public sealed class FreeAcquisitionService(PlatformDbContext dbContext)
             AcquiredAtUtc = now
         };
         dbContext.ProductEntitlements.Add(entitlement);
+        dbContext.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = buyerTenantId,
+            ActorUserId = Guid.TryParse(buyerSubjectId, out var actorId) ? actorId : null,
+            Action = "marketplace.free-acquired",
+            Target = product.Release.Id.ToString(),
+            Outcome = "succeeded",
+            CreatedAtUtc = now
+        });
 
         try
         {
