@@ -187,11 +187,11 @@ public sealed class DataOpsPipelineWorker(
 
             var quotedDestination = QuoteDataset(destinationDataset);
             var destinationColumns = await ReadDestinationColumnsAsync(destinationConnection, quotedDestination, token);
-            if (columns.Any(x => !destinationColumns.Contains(x, StringComparer.OrdinalIgnoreCase)))
+            if (columns.Any(x => !destinationColumns.Contains(x, StringComparer.Ordinal)))
                 throw new PermanentPipelineException("The destination table must already exist and contain every source result column.");
 
             await using var writeTransaction = await destinationConnection.BeginTransactionAsync(token);
-            await using (var truncate = new NpgsqlCommand($"TRUNCATE TABLE {quotedDestination}", destinationConnection, writeTransaction))
+            await using (var truncate = new NpgsqlCommand($"DELETE FROM {quotedDestination}", destinationConnection, writeTransaction))
                 await truncate.ExecuteNonQueryAsync(token);
 
             var insertSql = $"INSERT INTO {quotedDestination} ({string.Join(", ", columns.Select(QuoteIdentifier))}) VALUES ({string.Join(", ", columns.Select((_, i) => $"@p{i}"))})";
@@ -397,7 +397,7 @@ public sealed class DataOpsPipelineWorker(
         {
             await using var command = new NpgsqlCommand($"SELECT * FROM {table} LIMIT 0", connection);
             await using var reader = await command.ExecuteReaderAsync(token);
-            return Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToHashSet(StringComparer.Ordinal);
         }
         catch (PostgresException)
         {
