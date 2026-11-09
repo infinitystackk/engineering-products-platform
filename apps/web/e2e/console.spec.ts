@@ -265,6 +265,19 @@ test("Infrastructure Factory saves, reloads, updates and archives tenant workspa
       saved = null;
       return route.fulfill({ status: 204, body: "" });
     }
+    if (request.method() === "POST" && saved && path.endsWith(`/${saved.id}/jobs/validate`))
+      return route.fulfill({ status: 202, json: {
+        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved.id,
+        operation: "validate", status: "pending", attempts: 0,
+        resultJson: null, error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: null
+      }});
+    if (request.method() === "GET" && path.endsWith("/jobs/55555555-5555-4555-8555-555555555555"))
+      return route.fulfill({ status: 200, json: {
+        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved?.id,
+        operation: "validate", status: "succeeded", attempts: 1,
+        resultJson: JSON.stringify({ terraformFormat: "passed", terraformInit: "passed", terraformValidate: "passed" }),
+        error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: new Date().toISOString()
+      }});
     return route.fulfill({ status: 404, json: { error: "Unexpected workspace route" } });
   });
 
@@ -274,6 +287,8 @@ test("Infrastructure Factory saves, reloads, updates and archives tenant workspa
   await page.getByRole("button", { name: "Save workspace" }).click();
   await expect(page.getByText("network-production-ready", { exact: true })).toBeVisible();
 
+  await page.getByRole("button", { name: "Validate" }).click();
+  await expect(page.getByText("Terraform validation · succeeded")).toBeVisible({ timeout: 10000 });
   await page.getByRole("button", { name: "Load" }).click();
   await page.getByLabel("Network CIDR").fill("10.50.0.0/16");
   await page.getByRole("button", { name: "Update workspace" }).click();
