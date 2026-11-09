@@ -31,3 +31,14 @@ The generated `backend.hcl.example` uses Azure Storage with Entra ID/OIDC, S3 wi
 Review every generated file. Create the remote state store with encryption, versioning, locking, and least-privilege access. Use short-lived provider identity. In an isolated review environment, run `terraform fmt -check -recursive`, configure and initialize the backend as appropriate, then run `terraform validate` and generate a protected plan. Obtain the required human approval before any apply. The platform does not provide or automate these execution steps today.
 
 No cloud resource is created by generating or downloading a package. The UI reports Terraform validation and plan as `Not run`, apply as disabled, and costs as unavailable.
+
+
+## Multi-cloud Terraform source integration — 2026-11-09
+
+The full multi-cloud Terraform implementation is linked at `infrastructure/terraform/multi-cloud` as a Git submodule, pinned to the reviewed source commit. It is not a replacement for this document's existing network-baseline generator. The platform API still only generates and validates the original network-baseline package; it does not execute the submodule's Terraform roots.
+
+The linked implementation currently contains 19 Azure, 16 AWS and 16 Google Cloud module directories, provider root compositions, dev/qa/staging/prod examples, bootstrap roots, OIDC/WIF pipeline templates and operational documentation. Treat all these modules as **integrated source / validation pending** until Terraform CI successfully initializes and validates them and security, sandbox plan/apply, recovery and provider-specific tests are completed.
+
+Use `git submodule update --init --recursive` after cloning. The parent repository workflow `.github/workflows/iac-multicloud-validation.yml` checks formatting and runs the imported repository's `scripts/terraform-validate.sh`.
+
+The source repository's deployment workflow is retained as source documentation, but is not exposed as an execution endpoint by this platform. Production apply/destroy remains unavailable through the platform. Do not advertise a module as deployed, tested or production-ready solely because its Terraform files are present.

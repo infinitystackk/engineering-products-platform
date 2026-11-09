@@ -16,7 +16,7 @@ Products are versioned packages containing source, documentation, configuration,
 - Product Factory: Python orchestration (planned) and an isolated .NET deterministic package worker.
 - Product source: `products/`, organized by category.
 - Shared contracts and schemas: `shared/`.
-- Local infrastructure and delivery: Docker, Docker Compose, GitHub Actions.
+- Local infrastructure and delivery: Docker, Docker Compose, GitHub Actions, and a pinned multi-cloud Terraform implementation under `infrastructure/terraform/multi-cloud`.
 - Observability: OpenTelemetry, structured logging, health checks.
 
 Start with a modular monolith. Split deployables only when operational or scaling evidence justifies it.
@@ -37,7 +37,7 @@ See [repository structure](docs/architecture/repository-structure.md) and [archi
 
 A shared engineering console is available at `/console`, with dedicated demo workspaces for MLOps, AIOps, DBOps, LLMOps, DevOps, ArgoCD, Helm, Monitoring and IaC. The console uses deterministic fictional data and browser-local demo state; actions do not provision cloud resources or invoke external services. See [frontend demo plan](FRONTEND_DEMO_PLAN.md), [project status](PROJECT_STATUS.md) and [demo progress](DEMO_PROGRESS.md).
 
-After starting the integrated stack, open http://localhost:3000/console.
+After starting the integrated stack, open http://localhost:3000/console. Clone with `--recurse-submodules` or run `git submodule update --init --recursive` to retrieve the multi-cloud Terraform source.
 
 ## Getting started
 

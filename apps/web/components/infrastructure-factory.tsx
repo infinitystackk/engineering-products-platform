@@ -18,7 +18,20 @@ type ProviderCapability = {
   supportedRegions: string[];
   modules: ModuleCapability[];
 };
-type ServiceCatalogue = { providers: ProviderCapability[] };
+type ServiceCatalogue = {
+  providers: ProviderCapability[];
+  implementation?: {
+    repository: string;
+    revision: string;
+    sourcePath: string;
+    status: string;
+    validation: string;
+    moduleCounts: { azure: number; aws: number; gcp: number; total: number };
+    environments: string[];
+    terraformVersion: string;
+    deployment: string;
+  };
+};
 type GeneratedPackage = {
   configurationId: string;
   provider: ProviderId;
@@ -140,6 +153,21 @@ export default function InfrastructureFactory() {
       <strong>Safe generation mode</strong>
       <span>The API validates inputs and creates a downloadable Terraform package. It does not run Terraform, contact a cloud provider, create state storage, or deploy resources.</span>
     </div>
+
+    {catalogue.implementation && <section className="ep-panel" aria-label="Integrated multi-cloud Terraform implementation">
+      <div className="ep-panel-head">
+        <div><span className="ep-eyebrow">MULTI-CLOUD TERRAFORM SOURCE</span><h2>{catalogue.implementation.moduleCounts.total} reusable module directories</h2></div>
+        <span className="ep-badge warning">Integrated · validation pending</span>
+      </div>
+      <p>Provider root compositions and isolated dev, QA, staging and production examples are linked into this platform. Terraform CLI validation is still pending; no cloud deployment is enabled.</p>
+      <div className="iac-provider-grid">
+        <div><strong>Azure</strong><small>{catalogue.implementation.moduleCounts.azure} modules</small></div>
+        <div><strong>AWS</strong><small>{catalogue.implementation.moduleCounts.aws} modules</small></div>
+        <div><strong>Google Cloud</strong><small>{catalogue.implementation.moduleCounts.gcp} modules</small></div>
+      </div>
+      <p><small>Terraform {catalogue.implementation.terraformVersion} · {catalogue.implementation.environments.join(" / ")} · deployment {catalogue.implementation.deployment}</small></p>
+      <a href={catalogue.implementation.repository} target="_blank" rel="noreferrer">Open Terraform source repository ↗</a>
+    </section>}
 
     <div className="iac-provider-grid" role="group" aria-label="Cloud provider">
       {catalogue.providers.map((item) => <button key={item.id} type="button" className={`iac-provider-card ${provider === item.id ? "selected" : ""}`} aria-pressed={provider === item.id} onClick={() => chooseProvider(item.id)}>
