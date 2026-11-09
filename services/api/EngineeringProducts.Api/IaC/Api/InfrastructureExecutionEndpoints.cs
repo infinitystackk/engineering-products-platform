@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using EngineeringProducts.Api.Data;
+using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.IaC.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
