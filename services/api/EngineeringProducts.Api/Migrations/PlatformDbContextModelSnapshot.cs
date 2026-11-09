@@ -569,5 +569,25 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId").IsRequired();
         });
 
+        modelBuilder.Entity<ProductEntitlement>(entity =>
+        {
+            entity.ToTable("entitlements", "marketplace", table =>
+            {
+                table.HasCheckConstraint("CK_marketplace_entitlements_Status", "\"Status\" IN ('active', 'revoked')");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.BuyerSubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.ProductReleaseId).HasColumnType("uuid");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.AcquiredAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.RevokedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.RevocationReason).HasMaxLength(500).HasColumnType("character varying(500)");
+            entity.HasKey(x => x.Id).HasName("PK_entitlements");
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.ProductReleaseId }).IsUnique().HasDatabaseName("IX_entitlements_BuyerSubjectId_ProductReleaseId");
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.AcquiredAtUtc }).HasDatabaseName("IX_entitlements_BuyerSubjectId_AcquiredAtUtc");
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_entitlements_product_releases_ProductReleaseId").IsRequired();
+        });
+
     }
 }
