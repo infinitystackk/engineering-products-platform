@@ -117,7 +117,7 @@ export default function DataOpsWorkspace() {
       setOidcIssuer("https://token.actions.githubusercontent.com");
       setOidcSubject("repo:owner/repository:environment:dev");
     } else {
-      setOidcIssuer("https://vstoken.dev.azure.com/00000000-0000-0000-0000-000000000000");
+      setOidcIssuer("https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0");
       setOidcSubject("sc://organization/project/service-connection");
     }
   }, [ciProvider]);

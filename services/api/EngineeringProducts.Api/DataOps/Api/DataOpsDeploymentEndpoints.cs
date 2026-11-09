@@ -24,11 +24,17 @@ public static partial class DataOpsDeploymentEndpoints
     private static readonly Regex GitHubSubject = new(
         @"^repo:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:(environment:[A-Za-z0-9_.-]+|ref:refs/heads/[A-Za-z0-9_./-]+)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex AzureDevOpsIssuer = new(
+    private static readonly Regex AzureDevOpsLegacyIssuer = new(
         @"^https://vstoken\.dev\.azure\.com/[0-9a-fA-F-]{36}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex AzureDevOpsSubject = new(
+    private static readonly Regex MicrosoftEntraIssuer = new(
+        @"^https://login\.microsoftonline\.com/[0-9a-fA-F-]{36}/v2\.0$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex AzureDevOpsLegacySubject = new(
         @"^sc://[A-Za-z0-9_.-]+/[A-Za-z0-9_. -]+/[A-Za-z0-9_. -]+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex MicrosoftEntraSubject = new(
+        @"^(sc://[A-Za-z0-9_.-]+/[A-Za-z0-9_. -]+/[A-Za-z0-9_. -]+|/eid1/[A-Za-z0-9_./:-]{8,450})$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static IEndpointRouteBuilder MapDataOpsDeploymentEndpoints(this IEndpointRouteBuilder endpoints)
@@ -76,12 +82,18 @@ public static partial class DataOpsDeploymentEndpoints
 
         var oidcValid = ci == "github-actions"
             ? issuer == "https://token.actions.githubusercontent.com" && GitHubSubject.IsMatch(oidcSubject) &&
-              audience == (provider == "aws" ? "sts.amazonaws.com" : provider == "azure" ? "api://AzureADTokenExchange" : audience)
-            : AzureDevOpsIssuer.IsMatch(issuer) && AzureDevOpsSubject.IsMatch(oidcSubject) &&
-              audience == (provider == "aws" ? "sts.amazonaws.com" : provider == "azure" ? "api://AzureADTokenExchange" : audience);
-        if (!oidcValid || (provider == "gcp" && !audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal)))
+              (provider == "aws" ? audience == "sts.amazonaws.com" :
+               provider == "azure" ? audience == "api://AzureADTokenExchange" :
+               audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal))
+            : MicrosoftEntraIssuer.IsMatch(issuer)
+                ? provider == "azure" && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "api://AzureADTokenExchange"
+                : AzureDevOpsLegacyIssuer.IsMatch(issuer) && AzureDevOpsLegacySubject.IsMatch(oidcSubject) &&
+                  (provider == "aws" ? audience == "sts.amazonaws.com" :
+                   provider == "azure" ? audience == "api://AzureADTokenExchange" :
+                   audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal));
+        if (!oidcValid)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
-                ["oidc"] = ["OIDC issuer, exact subject and audience do not match the selected CI/cloud provider. Configure a non-wildcard workload identity subject."]
+                ["oidc"] = ["OIDC issuer, exact subject and audience do not match the selected CI/cloud provider. For Azure DevOps, Microsoft Entra issuer tokens are supported for Azure; AWS/GCP federation requires the legacy Azure DevOps issuer until those providers support the Entra issuer. Configure a non-wildcard workload identity subject."]
             });
 
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(

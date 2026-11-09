@@ -11,7 +11,7 @@ Status: **Foundation in progress**. The repository now includes versioned pipeli
 - Shared audit events for pipeline version creation.
 - Tenant-scoped deployment target registry under `/api/dataops/deployment-targets`.
 - Deployment targets bind an active project environment to Azure/AWS/GCP and GitHub Actions/Azure DevOps.
-- Exact OIDC issuer/subject/audience metadata is validated; wildcard subjects are rejected and cloud credentials are never stored.
+- Exact OIDC issuer/subject/audience metadata is validated; wildcard subjects are rejected and cloud credentials are never stored. New Azure DevOps Microsoft Entra issuer tokens are accepted for Azure targets; AWS/GCP targets require the legacy Azure DevOps issuer until their federation providers support Entra-issued tokens.
 - Remote-state backend selection is provider-specific (S3, Azure Blob, GCS). State keys are generated server-side and scoped by tenant/project/provider/environment.
 - Production environments are marked as requiring approval. This registry does not perform deployments or bypass the shared approval workflow.
 
