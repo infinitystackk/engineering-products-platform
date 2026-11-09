@@ -33,6 +33,8 @@ A target request contains project/environment IDs, cloud provider, CI provider, 
 
 ## Pipeline run lifecycle and first execution adapter
 
+API endpoints: `POST /api/dataops/pipelines/{pipelineVersionId}/runs`, `GET /api/dataops/pipelines/{pipelineVersionId}/runs`, `GET /api/dataops/runs/{runId}`, `POST /api/dataops/runs/{runId}/cancel` and `POST /api/dataops/runs/{runId}/retry`.
+
 - Pipeline runs are persisted with tenant/project/pipeline/environment identity, idempotency key, attempts, row counts, quality results and lifecycle timestamps.
 - Tenant admins can queue, list, inspect, cancel and retry runs through the DataOps API.
 - A separate hardened DataOps worker claims queued runs using PostgreSQL row locks with SKIP LOCKED, recovers interrupted runs, retries transient connector failures up to three attempts and checks cancellation.
@@ -44,15 +46,23 @@ A target request contains project/environment IDs, cloud provider, CI provider, 
 
 The first worker intentionally does not claim support for SQL Server, Redshift, BigQuery, Python, dbt, joins/filters/aggregations, streaming or scheduled runs. Definitions using those connectors/steps are rejected by the worker rather than reported as successful.
 
+## Multi-cloud Terraform foundations
+
+Provider roots are under `infrastructure/terraform/dataops/providers/{aws,azure,gcp}`. They create an encrypted/versioned data lake and catalog foundation, and configure a provider-specific workload identity. AWS requires an existing OIDC provider; Azure and GCP create federated identity trust resources. The roots use S3, Azure Blob and GCS Terraform backends respectively. Bootstrap those backends separately and use the API-generated state key. No Terraform plan or apply is launched by the DataOps API.
+
+## Observability
+
+The worker exposes Prometheus metrics on its internal port 9090. Compose provisions Prometheus and Grafana, with a DataOps operations dashboard and alert rules. Alertmanager delivery is not configured. Worker counters are process-local; PostgreSQL run history remains durable.
+
 ## Remaining work before DataOps is complete
 
 - Provider-native connectors for Azure Data Factory/SQL, AWS Glue/Redshift and GCP BigQuery/Dataflow, plus SQL Server, Python and dbt adapters.
 - Scheduler, task-level DAG execution, streaming and bounded parallelism.
 - Data contracts, schema evolution, lineage and catalogue.
-- Provider-specific infrastructure modules and state bootstrap/locking/recovery.
+- Remote-state backend bootstrap, tenant/environment state locking and recovery, private connectivity and provider module hardening.
 - Generated and executed GitHub Actions/Azure DevOps templates using cloud-owner-configured OIDC trust.
 - Shared approval integration and controlled deploy/rollback lifecycle.
-- Prometheus metrics, Grafana dashboards, actionable alerts and runbooks.
+- Alertmanager/notification routing, API/scheduler/connector metrics, SLOs and operational runbooks.
 - Automated integration, security, load, disaster-recovery and end-to-end tests.
 
-No pipeline data is currently read or moved and no cloud resources are provisioned by these APIs.
+Only runs explicitly queued by a tenant admin execute. The current worker moves rows between configured PostgreSQL-compatible source and destination tables. Other connector types and cloud deployment execution are not enabled; the DataOps API itself never provisions cloud resources.

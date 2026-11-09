@@ -132,6 +132,7 @@ public sealed class DataOpsPipelineWorker(
                 run.Error = "Run cancelled by tenant administrator.";
                 run.CompletedAtUtc = DateTimeOffset.UtcNow;
                 await db.SaveChangesAsync(token);
+                DataOpsMetrics.Cancelled();
                 return;
             }
             if (run.Status != "running") return;
