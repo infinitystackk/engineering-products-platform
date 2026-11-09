@@ -42,6 +42,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddScoped<CatalogueQueryService>();
 builder.Services.AddScoped<ProductPublishingService>();
 builder.Services.AddScoped<FreeAcquisitionService>();
+builder.Services.AddScoped<MarketplaceDownloadService>();
 builder.Services.AddSingleton<SecretVault>();
 builder.Services.AddSingleton<IPlatformJobQueue, PlatformJobQueue>();
 builder.Services.AddScoped<PlatformJobProcessor>();
