@@ -426,3 +426,15 @@ Branch: `feature/infrastructure-workspaces-develop`; not merged into `develop` o
 - Remaining Infrastructure scope includes Terraform CLI execution and isolated workers, durable jobs, provider identity/OIDC, state bootstrap/locking/recovery, plan artifact and policy/approval gates, guarded apply/destroy, inventory, drift, cost, lifecycle, first-party marketplace publishing and purchase flows.
 
 - Added a Playwright contract test for the Infrastructure Factory workspace save/load/update/archive UI flow using deterministic mocked BFF responses; this does not replace API/database integration testing.
+
+
+## Infrastructure & Cloud Engineering — durable Terraform validation worker increment (feature branch only, 2026-11-09)
+
+- Added a PostgreSQL-backed `platform_iac.execution_jobs` table and tenant-scoped API to enqueue, list and inspect validation jobs for saved Infrastructure workspaces.
+- Job claiming uses PostgreSQL `FOR UPDATE SKIP LOCKED`; multiple worker replicas cannot claim the same pending row. Startup recovery requeues interrupted jobs once and fails repeatedly interrupted jobs. Maximum attempts: two.
+- Added a separate .NET 10 worker container with Terraform CLI 1.8.5. It verifies the package SHA-256, restricts extracted file names to the generator's allowlist, applies archive/file-size limits and executes `terraform fmt -check -recursive`, `terraform init -backend=false` and `terraform validate`.
+- Compose hardening: non-root UID 10001, read-only root filesystem, no-new-privileges, all Linux capabilities dropped, bounded PIDs/CPU/memory, and ephemeral tmpfs work directories. The worker receives no cloud provider credentials. Terraform Registry access is currently required for provider plugin initialization.
+- Added UI validation action/status polling and API/Playwright contract tests. The Playwright test uses mocked BFF responses and is not evidence that a live worker has executed.
+- Scope is deliberately validation-only. No plan, apply, destroy, cloud API provisioning or remote state operation is implemented.
+- Not verified: worker image build, .NET compile, migration execution, provider download, Terraform fmt/init/validate, API tests, Playwright, or integrated Compose demonstration. Hosted GitHub Actions initialization failures still block trustworthy automated evidence.
+- Remaining hardening before production: provider lockfile/checksum pinning, Terraform Registry egress allowlisting, cancellation/manual requeue, durable execution logs, plan artifact storage, policy checks, approval gates and OIDC provider identity.
