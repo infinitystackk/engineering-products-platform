@@ -249,6 +249,7 @@ export default function InfrastructureFactory() {
     setSelectedModuleIds([]);
     setModuleExport(null);
     setModuleExportError("");
+    setModuleExportRequiresLogin(false);
     const nextProvider = catalogue.providers.find((item) => item.id === next);
     setSelectedModuleIds(nextProvider?.modules?.map((module) => module.id) ?? []);
     if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
