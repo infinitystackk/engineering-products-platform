@@ -126,6 +126,32 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  dataops-worker:
+    build:
+      context: .
+      dockerfile: services/dataops/EngineeringProducts.DataOps.Worker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      Secrets__EncryptionKey: ${SECRETS_ENCRYPTION_KEY:-}
+      DataOps__AllowedDatabaseHosts: ${DATAOPS_ALLOWED_DATABASE_HOSTS:-db}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    restart: unless-stopped
+
   demo-seed:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     working_dir: /workspace
