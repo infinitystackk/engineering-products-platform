@@ -10,6 +10,7 @@ using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
 using EngineeringProducts.Api.Kubernetes.Domain;
+using EngineeringProducts.Api.IaC.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -34,6 +35,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<PlatformArtifact> Artifacts => Set<PlatformArtifact>();
     public DbSet<PlatformKubernetesCluster> KubernetesClusters => Set<PlatformKubernetesCluster>();
     public DbSet<PlatformKubernetesInventorySnapshot> KubernetesInventorySnapshots => Set<PlatformKubernetesInventorySnapshot>();
+    public DbSet<InfrastructureWorkspace> InfrastructureWorkspaces => Set<InfrastructureWorkspace>();
+    public DbSet<InfrastructureExecutionJob> InfrastructureExecutionJobs => Set<InfrastructureExecutionJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -172,7 +175,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.Status, x.Name });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId");
         });
 
         modelBuilder.Entity<PlatformEnvironment>(entity =>
@@ -186,7 +189,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.ProjectId, x.Slug }).IsUnique();
             entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
 
@@ -231,7 +234,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DefinitionJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_workflow_definitions_tenants_TenantId");
         });
 
         modelBuilder.Entity<PlatformJob>(entity =>
@@ -332,6 +335,52 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PlatformKubernetesCluster>().WithMany().HasForeignKey(x => x.ClusterId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InfrastructureExecutionJob>(entity =>
+        {
+            entity.ToTable("execution_jobs", "platform_iac", table =>
+            {
+                table.HasCheckConstraint("CK_iac_execution_jobs_Operation", "\"Operation\" IN ('validate')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Status", "\"Status\" IN ('pending', 'running', 'succeeded', 'failed')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Attempts", "\"Attempts\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Operation).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.InputJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.Property(x => x.Error).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.WorkspaceId, x.Operation }).IsUnique()
+                .HasFilter("\"Status\" IN ('pending', 'running')");
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId");
+            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_workspaces_WorkspaceId");
+        });
+
+        modelBuilder.Entity<InfrastructureWorkspace>(entity =>
+        {
+            entity.ToTable("workspaces", "platform_iac", table =>
+            {
+                table.HasCheckConstraint("CK_iac_workspaces_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
+                table.HasCheckConstraint("CK_iac_workspaces_Status", "\"Status\" IN ('active', 'archived')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Provider).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Environment).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Region).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.ConfigurationJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.PackageSha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Name, x.Status }).IsUnique();
+            entity.HasIndex(x => x.ProjectId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId");
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
         base.OnModelCreating(modelBuilder);

@@ -18,6 +18,9 @@ services:
       retries: 10
       start_period: 10s
     restart: unless-stopped
+    networks:
+      - default
+      - iac_internal
 
   migrate:
     image: mcr.microsoft.com/dotnet/sdk:10.0
@@ -66,6 +69,60 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+    restart: unless-stopped
+
+  iac-registry-proxy:
+    build:
+      context: services/infrastructure/registry-proxy
+      dockerfile: Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      - default
+      - iac_internal
+    restart: unless-stopped
+
+  infrastructure-worker:
+    build:
+      context: .
+      dockerfile: services/infrastructure/EngineeringProducts.Infrastructure.Worker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      iac-registry-proxy:
+        condition: service_started
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      HTTPS_PROXY: http://iac-registry-proxy:3128
+      HTTP_PROXY: http://iac-registry-proxy:3128
+      https_proxy: http://iac-registry-proxy:3128
+      http_proxy: http://iac-registry-proxy:3128
+      NO_PROXY: localhost,127.0.0.1,db
+      no_proxy: localhost,127.0.0.1,db
+      CHECKPOINT_DISABLE: "1"
+    networks:
+      - iac_internal
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=0700
+      - /work:rw,nosuid,nodev,size=128m,uid=10001,gid=10001,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.0
     restart: unless-stopped
 
   demo-seed:
@@ -140,3 +197,7 @@ services:
 volumes:
   postgres_data:
   product_artifacts:
+
+networks:
+  iac_internal:
+    internal: true
