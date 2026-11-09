@@ -72,6 +72,7 @@ The first backend increment has been committed to `feature/enginexa-mvp-free-onl
 - Authenticated free-acquisition endpoint is idempotent and records a successful acquisition audit event.
 - Authenticated buyer library endpoint returns only the current subject's entitlements.
 - Private release download endpoint checks the active entitlement, exact release publication state, current listing approval/visibility and free-only status on every request; it streams the private artifact and sets `Cache-Control: private, no-store`.
+- Storefront seller form offers only Free and explains that checkout is disabled; product detail has a Get for free action; buyer library lists acquired releases and provides authenticated ZIP download links.
 - API integration tests cover authentication, idempotent acquisition, buyer isolation, paid-listing exclusion and entitlement-gated download.
 
 **Verification is still pending.** The latest Actions run on this branch is [42694658852](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42694658852); all four jobs failed before runner assignment (`runner_id: 0`, no steps). This is not source-test evidence. No local build, test, migration or runtime verification was available in this environment. Do not merge or call the API slice validated until a real runner executes the migration and test suite.
