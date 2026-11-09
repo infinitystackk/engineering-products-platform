@@ -135,7 +135,7 @@ public sealed class DataOpsEndpointTests : IClassFixture<TestingWebApplicationFa
     {"schemaVersion":"1.0","provider":"azure","pipelineType":"batch",
      "source":{"connector":"postgres","dataset":"sales.orders","secretRef":"sales-source"},
      "transformations":[{"id":"clean-orders","type":"sql","query":"select * from source"}],
-     "destination":{"connector":"azure-sql","dataset":"analytics.orders","secretRef":"analytics-target"},
+     "destination":{"connector":"postgres","dataset":"analytics.orders","secretRef":"analytics-target"},
      "qualityRules":[{"id":"order-id-required","type":"not-null","column":"order_id"}]}
     """;
 
