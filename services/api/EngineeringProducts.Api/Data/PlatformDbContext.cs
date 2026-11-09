@@ -234,7 +234,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DefinitionJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId");
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_workflow_definitions_tenants_TenantId");
         });
 
         modelBuilder.Entity<PlatformJob>(entity =>
