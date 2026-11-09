@@ -25,6 +25,8 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 .Where(item => item.ProductId == product.Id && item.Status == "published" && item.PublishedAtUtc != null)
                 .OrderByDescending(item => item.PublishedAtUtc).Take(1)
             where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published" &&
+                  listing.PricingModel == "free" && (listing.PriceAmount == null || listing.PriceAmount == 0) &&
+                  listing.PricingModel == "free" && (listing.PriceAmount == null || listing.PriceAmount == 0) &&
                   (listing.ListingType == "official" || dbContext.VendorProfiles.Any(vendor => vendor.VendorSubjectId == listing.VendorSubjectId && vendor.IsPublic))
             select new { listing, product, release };
 
