@@ -74,6 +74,7 @@ export default function InfrastructureFactory() {
   const [errors, setErrors] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("platform-network-dev");
+  const [editingWorkspaceId, setEditingWorkspaceId] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<InfrastructureWorkspace[]>([]);
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
@@ -121,19 +122,22 @@ export default function InfrastructureFactory() {
     setSavingWorkspace(true);
     setWorkspaceError("");
     try {
-      const response = await fetch("/api/iac/workspaces", {
-        method: "POST",
+      const response = await fetch(editingWorkspaceId ? `/api/iac/workspaces/${editingWorkspaceId}` : "/api/iac/workspaces", {
+        method: editingWorkspaceId ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: workspaceName, provider, environment, projectName, region, networkCidr, subnetCidr,
           approvalRequired: environment === "production" || approvalRequired, projectId: null,
         }),
       });
-      const data = await response.json() as { error?: string; errors?: string[] };
+      const data = await response.json() as InfrastructureWorkspace & { error?: string; errors?: Record<string, string[]> | string[] };
       if (!response.ok) {
-        setWorkspaceError(data.errors?.join(" ") || data.error || "Workspace could not be saved.");
+        const details = data.errors;
+        const message = Array.isArray(details) ? details.join(" ") : details ? Object.values(details).flat().join(" ") : "";
+        setWorkspaceError(message || data.error || "Workspace could not be saved.");
         return;
       }
+      setEditingWorkspaceId(data.id);
       await refreshWorkspaces();
     } catch (error) {
       setWorkspaceError(error instanceof Error ? error.message : "Infrastructure workspace API is unavailable.");
@@ -151,6 +155,7 @@ export default function InfrastructureFactory() {
     setSubnetCidr(workspace.configuration.subnetCidr);
     setApprovalRequired(workspace.configuration.approvalRequired);
     setWorkspaceName(workspace.name);
+    setEditingWorkspaceId(workspace.id);
     setPackageResult(null);
     setErrors([]);
   };
@@ -160,6 +165,7 @@ export default function InfrastructureFactory() {
     try {
       const response = await fetch(`/api/iac/workspaces/${id}/archive`, { method: "POST" });
       if (!response.ok) throw new Error("Workspace could not be archived.");
+      if (editingWorkspaceId === id) setEditingWorkspaceId(null);
       await refreshWorkspaces();
     } catch (error) {
       setWorkspaceError(error instanceof Error ? error.message : "Workspace could not be archived.");
@@ -253,7 +259,7 @@ export default function InfrastructureFactory() {
         <label className="iac-approval"><input type="checkbox" checked={environment === "production" || approvalRequired} disabled={environment === "production"} onChange={(event) => setApprovalRequired(event.target.checked)}/><span><strong>Require human approval for production</strong><small>This records the requested gate in the generated package. Approval execution is not implemented.</small></span></label>
         <div className="ep-action-row">
           <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating package…" : "Generate Terraform package"}<span>↗</span></button>
-          <button className="ep-secondary" type="button" onClick={saveWorkspace} disabled={savingWorkspace}>{savingWorkspace ? "Saving…" : "Save workspace"}</button>
+          <button className="ep-secondary" type="button" onClick={saveWorkspace} disabled={savingWorkspace}>{savingWorkspace ? "Saving…" : editingWorkspaceId ? "Update workspace" : "Save workspace"}</button>
         </div>
         {workspaceError && <div className="iac-errors" role="alert">{workspaceError}</div>}
         {errors.length > 0 && <div className="iac-errors" role="alert"><strong>Configuration was not generated</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
