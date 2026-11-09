@@ -1,9 +1,13 @@
 data "google_project" "current" {}
 
 locals {
-  ci_subject = can(regex("/sc/", var.oidc_subject))
+  has_ado_service_connection = can(regex("/sc/", var.oidc_subject))
+  ci_subject = local.has_ado_service_connection
     ? split("/sc/", var.oidc_subject)[1]
     : var.oidc_subject
+  ci_subject_expression = local.has_ado_service_connection
+    ? "assertion.sub.split('/sc/')[1]"
+    : "assertion.sub"
 }
 
 resource "google_storage_bucket" "data_lake" {
@@ -36,8 +40,8 @@ resource "google_iam_workload_identity_pool_provider" "ci" {
   workload_identity_pool_provider_id = var.workload_identity_provider_id
   display_name                       = "DataOps CI OIDC provider"
   attribute_mapping = {
-    "google.subject"       = "local.ci_subject"
-    "attribute.ci_subject" = "local.ci_subject"
+    "google.subject"       = local.ci_subject_expression
+    "attribute.ci_subject" = local.ci_subject_expression
   }
   attribute_condition = "assertion.sub == '${var.oidc_subject}'"
   oidc {
