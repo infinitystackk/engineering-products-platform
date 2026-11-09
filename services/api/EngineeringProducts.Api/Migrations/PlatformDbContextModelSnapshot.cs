@@ -261,7 +261,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_workflow_definitions_tenants_TenantId").IsRequired();
         });
 
         modelBuilder.Entity<PlatformJob>(entity =>
