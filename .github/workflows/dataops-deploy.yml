@@ -43,7 +43,6 @@ jobs:
       TF_VAR_oidc_subject: ${{ vars.DATAOPS_OIDC_SUBJECT }}
       TF_VAR_oidc_audience: ${{ vars.DATAOPS_OIDC_AUDIENCE }}
       TF_VAR_region: ${{ vars.DATAOPS_AWS_REGION }}
-      TF_VAR_bucket_name: ${{ vars.DATAOPS_AWS_BUCKET_NAME }}
       TF_VAR_glue_database_name: ${{ vars.DATAOPS_AWS_GLUE_DATABASE_NAME }}
       TF_VAR_oidc_provider_arn: ${{ vars.DATAOPS_AWS_OIDC_PROVIDER_ARN }}
       TF_VAR_resource_group_name: ${{ vars.DATAOPS_AZURE_RESOURCE_GROUP }}
@@ -53,7 +52,6 @@ jobs:
       TF_VAR_container_name: ${{ vars.DATAOPS_AZURE_CONTAINER }}
       TF_VAR_identity_name: ${{ vars.DATAOPS_AZURE_IDENTITY }}
       TF_VAR_project_id: ${{ vars.DATAOPS_GCP_PROJECT_ID }}
-      TF_VAR_bucket_name_gcp: ${{ vars.DATAOPS_GCP_BUCKET_NAME }}
       TF_VAR_dataset_id: ${{ vars.DATAOPS_GCP_DATASET_ID }}
       TF_VAR_workload_identity_pool_id: ${{ vars.DATAOPS_GCP_WIF_POOL }}
       TF_VAR_workload_identity_provider_id: ${{ vars.DATAOPS_GCP_WIF_PROVIDER_ID }}
@@ -104,12 +102,18 @@ jobs:
           AZURE_STATE_CONTAINER: ${{ vars.DATAOPS_AZURE_STATE_CONTAINER }}
           GCP_STATE_BUCKET: ${{ vars.DATAOPS_GCP_STATE_BUCKET }}
           GCP_PROJECT_ID: ${{ vars.DATAOPS_GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.DATAOPS_GCP_REGION }}
+          AWS_BUCKET_NAME: ${{ vars.DATAOPS_AWS_BUCKET_NAME }}
+          GCP_BUCKET_NAME: ${{ vars.DATAOPS_GCP_BUCKET_NAME }}
         run: |
           set -euo pipefail
           test -n "${DATAOPS_STATE_KEY}" || { echo "DATAOPS_STATE_KEY must be copied from the deployment target registry."; exit 1; }
           case "$PROVIDER" in
             aws)
               root="infrastructure/terraform/dataops/providers/aws"
+              echo "TF_VAR_region=$AWS_REGION" >> "$GITHUB_ENV"
+              echo "TF_VAR_bucket_name=$AWS_BUCKET_NAME" >> "$GITHUB_ENV"
+              cd "$root"
               terraform init -input=false \
                 -backend-config="bucket=$AWS_STATE_BUCKET" \
                 -backend-config="key=$DATAOPS_STATE_KEY" \
@@ -119,6 +123,7 @@ jobs:
               ;;
             azure)
               root="infrastructure/terraform/dataops/providers/azure"
+              cd "$root"
               terraform init -input=false \
                 -backend-config="resource_group_name=$AZURE_STATE_RESOURCE_GROUP" \
                 -backend-config="storage_account_name=$AZURE_STATE_ACCOUNT" \
@@ -139,13 +144,15 @@ jobs:
           echo "root=$root" >> "$GITHUB_OUTPUT"
 
       - name: Check Terraform formatting and validate
+        working-directory: ${{ steps.terraform.outputs.root }}
         shell: bash
         run: |
           set -euo pipefail
-          terraform fmt -check "${{ steps.terraform.outputs.root }}"
+          terraform fmt -check .
           terraform validate -no-color
 
       - name: Create a deployment plan
+        working-directory: ${{ steps.terraform.outputs.root }}
         shell: bash
         env:
           OPERATION: ${{ inputs.operation }}
