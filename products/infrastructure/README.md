@@ -13,7 +13,7 @@ The Infrastructure product currently provides a deterministic Azure, AWS and Goo
 - The Infrastructure Factory UI can save, load, update and archive workspaces through same-origin cookie-forwarding BFF routes.
 - Tenant administrators can enqueue Terraform validation for a saved workspace. Jobs are persisted in PostgreSQL and claimed by a separate worker container using PostgreSQL `FOR UPDATE SKIP LOCKED` so multiple workers do not claim the same pending job.
 - The worker verifies the generated ZIP SHA-256, accepts only the generator's known file paths, enforces archive/file size limits, and runs `terraform fmt -check`, `terraform init -backend=false`, and `terraform validate`.
-- The worker container runs as UID 10001, read-only root filesystem, dropped Linux capabilities, no-new-privileges, bounded PIDs/CPU/memory, and ephemeral work/tmp mounts. It receives only the PostgreSQL connection string and no cloud credentials.
+- The worker container runs as UID 10001, read-only root filesystem, dropped Linux capabilities, no-new-privileges, bounded PIDs/CPU/memory, and ephemeral work/tmp mounts. It is attached only to an internal Docker network shared with PostgreSQL and a constrained Squid proxy. The proxy permits HTTPS CONNECT only to registry.terraform.io and releases.hashicorp.com; Terraform receives those proxy variables but no cloud credentials.
 
 ## Workspace API
 
@@ -34,7 +34,7 @@ A workspace save reuses the existing configuration generator to validate the pro
 
 ## Worker execution and safety boundaries
 
-The worker performs formatting, provider initialization with `-backend=false`, and static Terraform validation only. Provider plugins may be downloaded from the Terraform Registry during initialization; the worker has no cloud credentials and does not execute `plan`, `apply`, `destroy`, remote-state operations, or cloud API provisioning. The generated package is server-generated and SHA-256 checked before extraction. Provider lockfile/checksum pinning and registry egress allowlisting remain required supply-chain hardening work before production use.
+The worker performs formatting, provider initialization with `-backend=false`, and static Terraform validation only. Provider plugins may be downloaded from the Terraform Registry during initialization; the worker has no cloud credentials and does not execute `plan`, `apply`, `destroy`, remote-state operations, or cloud API provisioning. The generated package is server-generated and SHA-256 checked before extraction. Provider lockfile/checksum pinning and immutable image digests remain required supply-chain hardening work before production use.
 
 Jobs are durable and recover interrupted executions on worker startup. Each job is limited to two attempts. A job is marked failed after a validation error or repeated interruption. This increment does not yet provide cancellation, manual requeue, multi-step plan execution, durable log streaming, or user-defined Terraform source execution.
 
