@@ -34,7 +34,11 @@ while (!shutdown.IsCancellationRequested)
         }
         catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
         {
-            await CompleteJobAsync(dataSource, job.Id, "pending", null, "Worker shutdown interrupted validation; job is eligible for retry.", CancellationToken.None);
+            var retry = job.Attempts < 2;
+            await CompleteJobAsync(dataSource, job.Id, retry ? "pending" : "failed", null,
+                retry ? "Worker shutdown interrupted validation; job is eligible for retry."
+                    : "Worker shutdown interrupted validation after the maximum attempts; manual requeue is required.",
+                CancellationToken.None);
             break;
         }
         catch (Exception exception)
