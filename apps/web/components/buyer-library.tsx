@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type LibraryItem = {
+  entitlementId: string;
+  productReleaseId: string;
+  slug: string;
+  productName: string;
+  version: string;
+  acquiredAtUtc: string;
+  status: "active" | "revoked";
+};
+
+export default function BuyerLibrary() {
+  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [signedIn, setSignedIn] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/marketplace/library", { cache: "no-store" })
+      .then(async response => {
+        if (response.status === 401) { if (active) setSignedIn(false); return []; }
+        if (!response.ok) throw new Error("Your library could not be loaded.");
+        return await response.json() as LibraryItem[];
+      })
+      .then(result => { if (active) setItems(result); })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Your library could not be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  return <main className="buyer-library">
+    <header className="site-header">
+      <a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a>
+      <nav aria-label="Main navigation"><a href="/products">Catalogue</a><a href="/account">Account</a></nav>
+    </header>
+    <section className="buyer-library-hero">
+      <span className="eyebrow">YOUR ENGINEERING COLLECTION</span>
+      <h1>Buyer library<span>.</span></h1>
+      <p>Your free acquisitions, tied to the exact published release you received.</p>
+    </section>
+    {loading ? <p role="status">Loading your library…</p>
+      : !signedIn ? <section className="state-panel"><strong>Sign in to view your library.</strong><p>Your acquired engineering solutions are linked to your account.</p><a href="/account?returnTo=%2Flibrary">Sign in ↗</a></section>
+      : error ? <p role="alert">{error}</p>
+      : items.length === 0 ? <section className="state-panel"><strong>Your library is empty.</strong><p>Browse the catalogue and add a free engineering solution to get started.</p><a href="/products">Explore products ↗</a></section>
+      : <section className="buyer-library-list" aria-label="Acquired products">
+          {items.map(item => <article className="buyer-library-item" key={item.entitlementId}>
+            <div><span className="eyebrow">{item.status === "active" ? "AVAILABLE RELEASE" : "ACCESS REVOKED"}</span>
+              <h2>{item.productName}</h2><p>{item.slug} · Version {item.version}</p>
+              <small>Acquired {new Date(item.acquiredAtUtc).toLocaleDateString()}</small>
+            </div>
+            <div>{item.status === "active"
+              ? <a href={"/api/marketplace/releases/" + item.productReleaseId + "/download"}>Download ZIP ↓</a>
+              : <span>Unavailable</span>}</div>
+          </article>)}
+        </section>}
+  </main>;
+}
