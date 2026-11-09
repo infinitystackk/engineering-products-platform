@@ -80,7 +80,7 @@ public static class DataOpsPipelineDefinitionValidator
         foreach (var property in value.EnumerateObject())
         {
             var key = property.Name.Replace("_", "").Replace("-", "").ToLowerInvariant();
-            if (key is "password" or "clientsecret" or "accesskey" or "secretkey" or "apikey" or "authorization" or "bearertoken")
+            if (key is "password" or "clientsecret" or "accesskey" or "secretkey" or "apikey" or "authorization" or "bearertoken" or "accesstoken" or "refreshtoken" or "privatekey" or "connectionstring")
                 errors.Add($"{path}.{property.Name} is not allowed; use a platform secret reference.");
             RejectInlineCredentials(property.Value, $"{path}.{property.Name}", errors);
         }

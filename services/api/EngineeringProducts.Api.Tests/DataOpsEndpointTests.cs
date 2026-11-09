@@ -65,6 +65,20 @@ public sealed class DataOpsEndpointTests : IClassFixture<TestingWebApplicationFa
     }
 
     [Fact]
+    public async Task Pipeline_version_rejects_secret_reference_missing_from_the_current_tenant()
+    {
+        var (tenantId, projectId) = await SeedProjectAsync();
+        using var request = Authenticated(HttpMethod.Post, "/api/dataops/pipelines", tenantId);
+        request.Content = JsonContent.Create(new
+        {
+            projectId, slug = "foreign-secret-pipeline", name = "Foreign secret pipeline", version = 1,
+            definitionJson = ValidDefinition.Replace("analytics-target", "secret-from-another-tenant", StringComparison.Ordinal)
+        });
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Pipeline_endpoints_require_tenant_admin()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/dataops/pipelines?projectId=" + Guid.NewGuid());
