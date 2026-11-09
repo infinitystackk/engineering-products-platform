@@ -87,7 +87,7 @@ public static partial class DataOpsDeploymentEndpoints
                audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal))
             : MicrosoftEntraIssuer.IsMatch(issuer)
                 ? (provider == "azure" && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "api://AzureADTokenExchange") ||
-                  (provider == "gcp" && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "fb60f99c-7a34-4190-8149-302f77469936"
+                  (provider == "gcp" && MicrosoftEntraSubject.IsMatch(oidcSubject) && audience == "fb60f99c-7a34-4190-8149-302f77469936")
                 : AzureDevOpsLegacyIssuer.IsMatch(issuer) && AzureDevOpsLegacySubject.IsMatch(oidcSubject) &&
                   (provider == "aws" ? audience == "api://AzureADTokenExchange" :
                    provider == "azure" ? audience == "api://AzureADTokenExchange" :
@@ -96,7 +96,7 @@ public static partial class DataOpsDeploymentEndpoints
                        audience.StartsWith("//iam.googleapis.com/", StringComparison.Ordinal)));
         if (!oidcValid)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
-                ["oidc"] = ["OIDC issuer, exact subject and audience do not match the selected CI/cloud provider. For Azure DevOps, Microsoft Entra issuer tokens use the Azure Token Exchange audience for Azure and the fixed Azure DevOps audience for Google Cloud; AWS uses the legacy issuer and STS audience. Configure a non-wildcard workload identity subject."]
+                ["oidc"] = ["OIDC issuer, exact subject and audience do not match the selected CI/cloud provider. For Azure DevOps, Microsoft Entra issuer tokens use the Azure Token Exchange audience for Azure and the fixed Azure DevOps audience for Google Cloud; AWS uses the legacy issuer and Azure Token Exchange audience. Configure a non-wildcard workload identity subject."]
             });
 
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(
