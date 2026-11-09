@@ -13,6 +13,7 @@ using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
 using EngineeringProducts.Api.DataOps.Domain;
 using EngineeringProducts.Api.MLOps.Domain;
+using EngineeringProducts.Api.Marketplace.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -45,6 +46,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<MLOpsModelVersion> MLOpsModelVersions => Set<MLOpsModelVersion>();
     public DbSet<MLOpsEvaluation> MLOpsEvaluations => Set<MLOpsEvaluation>();
     public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
+    public DbSet<ProductEntitlement> ProductEntitlements => Set<ProductEntitlement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -521,6 +523,20 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         });
 
 
-                base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ProductEntitlement>(entity =>
+        {
+            entity.ToTable("entitlements", "marketplace", table =>
+                table.HasCheckConstraint("CK_marketplace_entitlements_Status", "\"Status\" IN ('active', 'revoked')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.BuyerSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.RevocationReason).HasMaxLength(500);
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.ProductReleaseId }).IsUnique();
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.AcquiredAtUtc });
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        base.OnModelCreating(modelBuilder);
     }
 }
