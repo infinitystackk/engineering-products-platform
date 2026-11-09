@@ -28,7 +28,7 @@ public static class InfrastructureExecutionEndpoints
     private static async Task<IResult> ListAsync(
         Guid workspaceId, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
     {
-        if (!TryContext(principal, out var tenantId)) return Results.Unauthorized();
+        if (!TryContext(principal, out var tenantId, out _)) return Results.Unauthorized();
         var exists = await db.InfrastructureWorkspaces.AnyAsync(
             x => x.Id == workspaceId && x.TenantId == tenantId && x.Status == "active", token);
         if (!exists) return Results.NotFound();
@@ -112,7 +112,7 @@ public static class InfrastructureExecutionEndpoints
     private static async Task<IResult> GetAsync(
         Guid workspaceId, Guid jobId, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
     {
-        if (!TryContext(principal, out var tenantId)) return Results.Unauthorized();
+        if (!TryContext(principal, out var tenantId, out _)) return Results.Unauthorized();
         var job = await db.InfrastructureExecutionJobs.AsNoTracking().SingleOrDefaultAsync(
             x => x.Id == jobId && x.WorkspaceId == workspaceId && x.TenantId == tenantId, token);
         return job is null ? Results.NotFound() : Results.Ok(ToResponse(job));
