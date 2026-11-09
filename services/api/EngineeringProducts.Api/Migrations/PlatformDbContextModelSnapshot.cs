@@ -586,40 +586,5 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<DataOpsPipelineRun>(entity =>
-        {
-            entity.ToTable("pipeline_runs", "platform_dataops", table =>
-            {
-                table.HasCheckConstraint("CK_dataops_pipeline_runs_Status", "\"Status\" IN ('queued', 'running', 'succeeded', 'failed', 'cancel_requested', 'cancelled')");
-                table.HasCheckConstraint("CK_dataops_pipeline_runs_Attempts", "\"Attempts\" >= 0");
-            });
-            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
-            entity.Property(x => x.TenantId).HasColumnType("uuid");
-            entity.Property(x => x.ProjectId).HasColumnType("uuid");
-            entity.Property(x => x.PipelineVersionId).HasColumnType("uuid");
-            entity.Property(x => x.EnvironmentId).HasColumnType("uuid");
-            entity.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
-            entity.Property(x => x.Status).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
-            entity.Property(x => x.Attempts).HasColumnType("integer");
-            entity.Property(x => x.RowsRead).HasColumnType("bigint");
-            entity.Property(x => x.RowsWritten).HasColumnType("bigint");
-            entity.Property(x => x.QualityResultsJson).IsRequired().HasColumnType("jsonb");
-            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
-            entity.Property(x => x.Error).HasMaxLength(1000).HasColumnType("character varying(1000)");
-            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
-            entity.Property(x => x.StartedAtUtc).HasColumnType("timestamp with time zone");
-            entity.Property(x => x.CompletedAtUtc).HasColumnType("timestamp with time zone");
-            entity.Property(x => x.NextAttemptAtUtc).HasColumnType("timestamp with time zone");
-            entity.HasKey(x => x.Id);
-            entity.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique();
-            entity.HasIndex(x => new { x.Status, x.NextAttemptAtUtc, x.CreatedAtUtc });
-            entity.HasIndex(x => new { x.PipelineVersionId, x.CreatedAtUtc });
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<DataOpsPipelineVersion>().WithMany().HasForeignKey(x => x.PipelineVersionId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-        });
-
     }
 }
