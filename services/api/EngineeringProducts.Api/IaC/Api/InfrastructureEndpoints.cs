@@ -38,6 +38,7 @@ public static class InfrastructureEndpoints
                 : Results.BadRequest(new { errors = result.Errors });
         })
         .WithName("ExportInfrastructureModules")
+        .RequireAuthorization()
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
         return endpoints;

@@ -179,6 +179,25 @@ public static class InfrastructureModuleExportGenerator
                     "Run Terraform from that provider directory after reviewing and supplying environment values and configuring the backend. " +
                     "The generated `bootstrap/` directory is a separate review scaffold and does not replace this source composition.\n\n" +
                     "Pinned source revision: 9edf5fb13b0fcd230f8dad406320202f513da6c6\n";
+                files["terraform-iac/README.md"] =
+                    "# Full " + provider!.ToUpperInvariant() + " Terraform source export\\n\\n" +
+                    "This archive contains the complete selected-provider source tree from the pinned Terraform repository.\\n\\n" +
+                    "## Authoritative Terraform root\\n\\n" +
+                    "Use `provider-source/providers/" + provider + "` as the source root. It preserves the original `main.tf`, typed `variables.tf`, provider and backend configuration, version constraints, environment examples, and every provider module directory.\\n\\n" +
+                    "Review the selected environment example, supply all required values, configure the backend and identity, then run Terraform validation in an isolated environment.\\n\\n" +
+                    "The `bootstrap/` folder is a generated review scaffold only; it is not the authoritative provider composition.\\n\\n" +
+                    "## Provenance and validation\\n\\n" +
+                    "Pinned source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`. Terraform CLI validation was not run by this export endpoint. See `VALIDATION_REPORT.md`. No plan, apply, destroy, or cloud API operation was run.\\n";
+                files["terraform-iac/VALIDATION_REPORT.md"] =
+                    "# Terraform export validation report\\n\\n" +
+                    "- Status: NOT RUN\\n" +
+                    "- Source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`\\n" +
+                    "- Export: source files copied from the pinned provider repository\\n" +
+                    "- Terraform fmt: NOT RUN\\n" +
+                    "- Terraform init: NOT RUN\\n" +
+                    "- Terraform validate: NOT RUN\\n" +
+                    "- Terraform plan/apply/destroy: NOT RUN and not enabled\\n\\n" +
+                    "Do not treat source inclusion as validation or production approval. Run the listed checks in the isolated validation worker before promotion.\\n";
             }
             if (errors.Count > 0) return new(false, errors, null);
             var archive = CreateZip(files);

@@ -117,6 +117,7 @@ export default function InfrastructureFactory() {
   } | null>(null);
   const [exportingModules, setExportingModules] = useState(false);
   const [moduleExportError, setModuleExportError] = useState("");
+  const [moduleExportRequiresLogin, setModuleExportRequiresLogin] = useState(false);
   const selectedProvider = catalogue.providers.find((item) => item.id === provider) ?? fallbackCatalogue.providers[0];
   const fileNames = useMemo(() => packageResult ? Object.keys(packageResult.files).sort() : [], [packageResult]);
 
@@ -133,6 +134,7 @@ export default function InfrastructureFactory() {
         setCatalogueConnected(true);
         const next = data.providers.find((item) => item.id === provider);
         if (next?.supportedRegions?.length) setRegion(next.supportedRegions[0]);
+        setSelectedModuleIds(next?.modules?.map((module) => module.id) ?? []);
       })
       .catch(() => { if (active) setCatalogueConnected(false); });
     return () => { active = false; };
@@ -248,6 +250,7 @@ export default function InfrastructureFactory() {
     setModuleExport(null);
     setModuleExportError("");
     const nextProvider = catalogue.providers.find((item) => item.id === next);
+    setSelectedModuleIds(nextProvider?.modules?.map((module) => module.id) ?? []);
     if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
     setPackageResult(null);
     setErrors([]);
@@ -299,6 +302,7 @@ export default function InfrastructureFactory() {
     if (selectedModuleIds.length === 0) return;
     setExportingModules(true);
     setModuleExportError("");
+    setModuleExportRequiresLogin(false);
     setModuleExport(null);
     try {
       const response = await fetch("/api/iac/modules/export", {
@@ -314,6 +318,11 @@ export default function InfrastructureFactory() {
         }),
       });
       const data = await response.json() as typeof moduleExport & { errors?: string[] };
+      if (response.status === 401 || response.status === 403) {
+        setModuleExportRequiresLogin(true);
+        setModuleExportError("Sign in with your customer account before exporting the provider source.");
+        return;
+      }
       if (!response.ok || !data || !("packageBase64" in data) || !data.packageBase64) {
         setModuleExportError(data?.errors?.join(" ") || "Selected Terraform modules could not be exported.");
         return;
@@ -345,7 +354,7 @@ export default function InfrastructureFactory() {
       <div>
         <div className="ep-eyebrow"><i/> INFRASTRUCTURE FACTORY / CONFIGURE & GENERATE</div>
         <h1>Infrastructure as Code<span className="ep-green">.</span></h1>
-        <p>Build infrastructure from the pinned provider source modules. The network-baseline wizard below is a limited starter; use the source-module export for the complete provider implementation.</p>
+        <p>Export the complete pinned provider source first. The network-baseline wizard is a separate, optional starter package and is not the full Infrastructure product.</p>
       </div>
       <span className="ep-badge warning">Configuration only · no cloud execution</span>
     </div>
@@ -377,6 +386,29 @@ export default function InfrastructureFactory() {
         <span className="iac-provider-state">Network · validation-only</span>
       </button>)}
     </div>
+
+    <section className="ep-panel iac-capabilities" id="iac-source-export">
+      <div className="ep-panel-head"><div><span className="ep-eyebrow">AUTHENTICATED FULL SOURCE EXPORT · {catalogueConnected ? "PINNED SOURCE" : "CATALOGUE OFFLINE"}</span><h2>{selectedProvider.name} provider source</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Source catalogue connected" : "API offline"}</span></div>
+      <p>Select all provider modules for the complete provider root, environment examples and module implementations. Partial selection exports only the selected module directories.
+      <div className="ep-action-row">
+        <span className="ep-helper">{selectedModuleIds.length} of {selectedProvider.modules.length} modules selected</span>
+        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds(selectedProvider.modules.map((module) => module.id))}>Select all provider modules</button>
+        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds([])}>Clear</button>
+        <button className="ep-primary" type="button" onClick={exportSelectedModules} disabled={exportingModules || selectedModuleIds.length === 0}>{exportingModules ? "Preparing source ZIP…" : selectedModuleIds.length === selectedProvider.modules.length ? "Export full provider source" : "Export selected modules"} ↓</button>
+      </div>
+      {moduleExportError && <div className="iac-errors" role="alert">{moduleExportError}{moduleExportRequiresLogin && <> <a href="/account?returnTo=%2Fconsole%2Fproducts%2Fiac">Sign in or create an account ↗</a></>}</div>}
+      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}>
+        <label className="iac-module-select"><input type="checkbox" checked={selectedModuleIds.includes(module.id)} onChange={(event) => setSelectedModuleIds((current) => event.target.checked ? [...current, module.id] : current.filter((id) => id !== module.id))}/><span><strong>{module.name}</strong><small>{module.category}{module.terraformModulePath ? ` · ${module.terraformModulePath}` : ""}</small></span></label>
+        <span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? (module.validationStatus === "passed" ? "Validated" : "Source integrated · validation pending") : "Planned"}</span>
+      </article>) : <article><span><strong>Module catalogue unavailable</strong><small>Connect the API and load the pinned Terraform source catalogue.</small></span></article>}</div>
+      <p className="ep-disclaimer">Full provider export includes the original provider root composition, typed variables, provider/backend/version files, environment examples and all module source directories. Source integration does not mean modules have passed Terraform validation. The export does not provision remote state or cloud resources.</p>
+      {moduleExport && <div className="iac-generated-package" aria-live="polite">
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">TERRAFORM MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
+        <p>{moduleExport.moduleIds.length} source modules · SHA-256 <code>{moduleExport.packageSha256}</code></p>
+        <p>Archive root: terraform-iac/ · Terraform validation: not run · apply: disabled</p>
+        <div className="iac-file-list">{Object.keys(moduleExport.files).sort().map((file) => <small key={file}>{file}</small>)}</div>
+      </div>}
+    </section>
 
     <div className="iac-workbench-grid">
       <form className="ep-panel iac-form" onSubmit={generate}>
@@ -442,27 +474,7 @@ export default function InfrastructureFactory() {
       <p className="ep-disclaimer">Validation runs in a separate non-privileged worker container with no cloud credentials. It executes terraform fmt, init with backend disabled, and validate only. Plan, apply, destroy and cloud API access are not enabled.</p>
     </section>
 
-    <section className="ep-panel iac-capabilities">
-      <div className="ep-panel-head"><div><span className="ep-eyebrow">SERVICE CATALOGUE · {catalogueConnected ? "API DATA" : "LOCAL CAPABILITY SUMMARY"}</span><h2>{selectedProvider.name} capabilities</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Connected" : "API offline"}</span></div>
-      <div className="ep-action-row">
-        <span className="ep-helper">{selectedModuleIds.length} of {selectedProvider.modules.length} modules selected</span>
-        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds(selectedProvider.modules.map((module) => module.id))}>Select all</button>
-        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds([])}>Clear</button>
-        <button className="ep-primary" type="button" onClick={exportSelectedModules} disabled={exportingModules || selectedModuleIds.length === 0}>{exportingModules ? "Preparing ZIP…" : "Export selected modules"} ↓</button>
-      </div>
-      {moduleExportError && <div className="iac-errors" role="alert">{moduleExportError}</div>}
-      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}>
-        <label className="iac-module-select"><input type="checkbox" checked={selectedModuleIds.includes(module.id)} onChange={(event) => setSelectedModuleIds((current) => event.target.checked ? [...current, module.id] : current.filter((id) => id !== module.id))}/><span><strong>{module.name}</strong><small>{module.category}{module.terraformModulePath ? ` · ${module.terraformModulePath}` : ""}</small></span></label>
-        <span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? (module.validationStatus === "passed" ? "Validated" : "Source integrated · validation pending") : "Planned"}</span>
-      </article>) : <article><span><strong>Module catalogue unavailable</strong><small>Connect the API and load the pinned Terraform source catalogue.</small></span></article>}</div>
-      <p className="ep-disclaimer">Exports contain the actual selected provider module source plus bootstrap and environment parameter templates. Source integration does not mean modules have passed Terraform validation. The export does not provision remote state or cloud resources.</p>
-      {moduleExport && <div className="iac-generated-package" aria-live="polite">
-        <div className="ep-panel-head"><div><span className="ep-eyebrow">TERRAFORM MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
-        <p>{moduleExport.moduleIds.length} source modules · SHA-256 <code>{moduleExport.packageSha256}</code></p>
-        <p>Archive root: terraform-iac/ · Terraform validation: not run · apply: disabled</p>
-        <div className="iac-file-list">{Object.keys(moduleExport.files).sort().map((file) => <small key={file}>{file}</small>)}</div>
-      </div>}
-    </section>
+
 
     {packageResult && <section className="ep-panel iac-generated-package" aria-live="polite">
       <div className="ep-panel-head"><div><span className="ep-eyebrow">GENERATED PACKAGE · {packageResult.packageBytes.toLocaleString()} BYTES</span><h2>{packageResult.configurationId}</h2></div><button className="ep-primary" type="button" onClick={download}>Download ZIP <span>↓</span></button></div>

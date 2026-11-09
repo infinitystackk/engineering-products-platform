@@ -92,6 +92,8 @@ export default function AccountPortal() {
       setAccount(result.user); setProfileName(result.user.displayName); setPassword("");
       await loadVendorApplication();
       setNotice("Your account session is active.");
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) window.location.assign(returnTo);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The account request could not be completed.");
     } finally { setBusy(false); }

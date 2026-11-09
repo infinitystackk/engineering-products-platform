@@ -11,9 +11,12 @@ export async function POST(request: Request) {
 
   const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
   try {
+    const headers = new Headers({ "content-type": "application/json" });
+    const cookie = request.headers.get("cookie");
+    if (cookie) headers.set("cookie", cookie);
     const response = await fetch(`${apiBase}/api/iac/modules/export`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
