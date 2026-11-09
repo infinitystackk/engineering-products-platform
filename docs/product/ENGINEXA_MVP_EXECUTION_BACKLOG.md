@@ -61,3 +61,17 @@ The free-only MVP is not launchable until a seller can publish a moderated ZIP r
 ## Implementation reporting
 
 For each increment record: requirement, files changed, migration, tests added, actual build/test result, CI run, remaining risk, and commit SHA. Distinguish source review from executed validation. Do not claim runtime or security verification without evidence.
+
+## Current implementation snapshot — 2026-11-10
+
+The first backend increment has been committed to `feature/enginexa-mvp-free-only`:
+
+- Seller listing validation accepts only `free` pricing and rejects a positive amount.
+- Public catalogue and public vendor catalogue exclude any non-free or positive-price listing.
+- Marketplace entitlement persistence is release-specific, unique per buyer subject and release, and has active/revoked states.
+- Authenticated free-acquisition endpoint is idempotent and records a successful acquisition audit event.
+- Authenticated buyer library endpoint returns only the current subject's entitlements.
+- Private release download endpoint checks the active entitlement, exact release publication state, current listing approval/visibility and free-only status on every request; it streams the private artifact and sets `Cache-Control: private, no-store`.
+- API integration tests cover authentication, idempotent acquisition, buyer isolation, paid-listing exclusion and entitlement-gated download.
+
+**Verification is still pending.** The latest Actions run on this branch is [42694658852](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42694658852); all four jobs failed before runner assignment (`runner_id: 0`, no steps). This is not source-test evidence. No local build, test, migration or runtime verification was available in this environment. Do not merge or call the API slice validated until a real runner executes the migration and test suite.
