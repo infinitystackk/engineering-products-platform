@@ -45,6 +45,18 @@ public static class InfrastructureServiceCatalogue
     public static object Get() => new
     {
         schemaVersion = "1.0",
+        implementation = new
+        {
+            repository = "https://github.com/Ravi-kumar532/terraform-iac",
+            revision = "9edf5fb13b0fcd230f8dad406320202f513da6c6",
+            sourcePath = "infrastructure/terraform/multi-cloud",
+            status = "integrated-unvalidated",
+            validation = "pending-ci",
+            moduleCounts = new { azure = 19, aws = 16, gcp = 16, total = 51 },
+            environments = new[] { "dev", "qa", "staging", "prod" },
+            terraformVersion = "1.10.5",
+            deployment = "disabled"
+        },
         environments = Environments,
         providers = Providers,
         execution = new
