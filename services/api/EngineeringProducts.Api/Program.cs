@@ -205,6 +205,8 @@ app.MapVendorCatalogueEndpoints();
 app.MapProductFactoryEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
+app.MapInfrastructureWorkspaceEndpoints();
+app.MapInfrastructureExecutionEndpoints();
 app.MapIdentityEndpoints(builder.Environment);
 app.MapAdminEndpoints();
 app.MapAdminOperationsEndpoints();

@@ -11,6 +11,7 @@ using EngineeringProducts.Api.Approvals.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using EngineeringProducts.Api.Artifacts.Domain;
 using EngineeringProducts.Api.Kubernetes.Domain;
+using EngineeringProducts.Api.IaC.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -260,7 +261,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Version }).IsUnique();
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_workflow_definitions_tenants_TenantId").IsRequired();
         });
 
         modelBuilder.Entity<PlatformJob>(entity =>
@@ -386,6 +387,64 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasIndex(x => x.ClusterId);
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
             entity.HasOne<PlatformKubernetesCluster>().WithMany().HasForeignKey(x => x.ClusterId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
+
+        modelBuilder.Entity<InfrastructureExecutionJob>(entity =>
+        {
+            entity.ToTable("execution_jobs", "platform_iac", table =>
+            {
+                table.HasCheckConstraint("CK_iac_execution_jobs_Operation", "\"Operation\" IN ('validate')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Status", "\"Status\" IN ('pending', 'running', 'succeeded', 'failed')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Attempts", "\"Attempts\" >= 0");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.WorkspaceId).HasColumnType("uuid");
+            entity.Property(x => x.Operation).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+            entity.Property(x => x.InputJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.Property(x => x.Error).HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.Attempts).HasColumnType("integer");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.StartedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.CompletedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.WorkspaceId, x.Operation }).IsUnique()
+                .HasFilter("\"Status\" IN ('pending', 'running')");
+            entity.HasIndex(x => x.WorkspaceId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId").IsRequired();
+            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_workspaces_WorkspaceId").IsRequired();
+        });
+
+        modelBuilder.Entity<InfrastructureWorkspace>(entity =>
+        {
+            entity.ToTable("workspaces", "platform_iac", table =>
+            {
+                table.HasCheckConstraint("CK_iac_workspaces_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
+                table.HasCheckConstraint("CK_iac_workspaces_Status", "\"Status\" IN ('active', 'archived')");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Provider).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.Environment).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Region).IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+            entity.Property(x => x.ConfigurationJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.PackageSha256).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.Name, x.Status }).IsUnique();
+            entity.HasIndex(x => x.ProjectId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId").IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
     }

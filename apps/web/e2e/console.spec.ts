@@ -213,3 +213,87 @@ test("user account page exposes responsive theme controls", async ({ page }) => 
   await expect(page.locator(".account-page")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
 });
+
+
+test("Infrastructure Factory saves, reloads, updates and archives tenant workspaces", async ({ page }) => {
+  let saved: null | {
+    id: string; name: string; provider: "azure" | "aws" | "gcp"; environment: string;
+    region: string; packageSha256: string; status: string;
+    configuration: { projectName: string; networkCidr: string; subnetCidr: string; approvalRequired: boolean };
+  } = null;
+
+  await page.route("**/api/iac/catalogue", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      schemaVersion: "1.0",
+      environments: ["dev", "test", "staging", "production"],
+      providers: [
+        { id: "azure", name: "Microsoft Azure", backend: "Azure Storage", supportedRegions: ["eastus"], modules: [] },
+        { id: "aws", name: "Amazon Web Services", backend: "S3", supportedRegions: ["us-east-1"], modules: [] },
+        { id: "gcp", name: "Google Cloud Platform", backend: "GCS", supportedRegions: ["us-central1"], modules: [] }
+      ]
+    })
+  }));
+  await page.route("**/api/iac/workspaces**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET" && path === "/api/iac/workspaces")
+      return route.fulfill({ status: 200, json: saved ? [saved] : [] });
+    if (request.method() === "POST" && path === "/api/iac/workspaces") {
+      const body = await request.postDataJSON();
+      saved = {
+        id: "44444444-4444-4444-8444-444444444444",
+        name: body.name, provider: body.provider, environment: body.environment, region: body.region,
+        packageSha256: "b".repeat(64), status: "active",
+        configuration: {
+          projectName: body.projectName, networkCidr: body.networkCidr,
+          subnetCidr: body.subnetCidr, approvalRequired: body.approvalRequired
+        }
+      };
+      return route.fulfill({ status: 201, json: saved });
+    }
+    if (request.method() === "PUT" && saved && path.endsWith(saved.id)) {
+      const body = await request.postDataJSON();
+      saved = { ...saved, name: body.name, region: body.region, configuration: {
+        projectName: body.projectName, networkCidr: body.networkCidr,
+        subnetCidr: body.subnetCidr, approvalRequired: body.approvalRequired
+      }};
+      return route.fulfill({ status: 200, json: saved });
+    }
+    if (request.method() === "POST" && saved && path.endsWith(`/${saved.id}/archive`)) {
+      saved = null;
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (request.method() === "POST" && saved && path.endsWith(`/${saved.id}/jobs/validate`))
+      return route.fulfill({ status: 202, json: {
+        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved.id,
+        operation: "validate", status: "pending", attempts: 0,
+        resultJson: null, error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: null
+      }});
+    if (request.method() === "GET" && path.endsWith("/jobs/55555555-5555-4555-8555-555555555555"))
+      return route.fulfill({ status: 200, json: {
+        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved?.id,
+        operation: "validate", status: "succeeded", attempts: 1,
+        resultJson: JSON.stringify({ terraformFormat: "passed", terraformInit: "passed", terraformValidate: "passed" }),
+        error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: new Date().toISOString()
+      }});
+    return route.fulfill({ status: 404, json: { error: "Unexpected workspace route" } });
+  });
+
+  await page.goto("/console/products/iac");
+  await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
+  await page.getByLabel("Workspace name").fill("network-production-ready");
+  await page.getByRole("button", { name: "Save workspace" }).click();
+  await expect(page.getByText("network-production-ready", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Validate" }).click();
+  await expect(page.getByText("Terraform validation · succeeded")).toBeVisible({ timeout: 10000 });
+  await page.getByRole("button", { name: "Load" }).click();
+  await page.getByLabel("Network CIDR").fill("10.50.0.0/16");
+  await page.getByRole("button", { name: "Update workspace" }).click();
+  await expect(page.getByText("network-production-ready", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("No saved workspaces are available for this tenant.")).toBeVisible();
+});
