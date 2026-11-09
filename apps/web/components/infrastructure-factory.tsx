@@ -345,7 +345,7 @@ export default function InfrastructureFactory() {
       <div>
         <div className="ep-eyebrow"><i/> INFRASTRUCTURE FACTORY / CONFIGURE & GENERATE</div>
         <h1>Infrastructure as Code<span className="ep-green">.</span></h1>
-        <p>Generate a provider-native network package with remote-state configuration for review.</p>
+        <p>Build infrastructure from the pinned provider source modules. The network-baseline wizard below is a limited starter; use the source-module export for the complete provider implementation.</p>
       </div>
       <span className="ep-badge warning">Configuration only · no cloud execution</span>
     </div>
@@ -380,7 +380,7 @@ export default function InfrastructureFactory() {
 
     <div className="iac-workbench-grid">
       <form className="ep-panel iac-form" onSubmit={generate}>
-        <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION WIZARD</span><h2>Network baseline</h2></div><span className="ep-badge success">Implemented · validation-only</span></div>
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION WIZARD</span><h2>Network baseline starter</h2></div><span className="ep-badge warning">Starter package · not full provider source</span></div>
         <div className="iac-field-grid">
           <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} required maxLength={120}/></label>
           <label>Environment<select value={environment} onChange={(event) => { setEnvironment(event.target.value); if (event.target.value === "production") setApprovalRequired(true); }}>
@@ -394,7 +394,7 @@ export default function InfrastructureFactory() {
         <div className="iac-state-summary"><span className="ep-eyebrow">REMOTE STATE CONFIGURATION</span><strong>{selectedProvider.backend}</strong><code>{projectName || "project"}/{environment}/network.tfstate</code><small>Example config only. Backend storage, identity, encryption and access policies must be provisioned separately.</small></div>
         <label className="iac-approval"><input type="checkbox" checked={environment === "production" || approvalRequired} disabled={environment === "production"} onChange={(event) => setApprovalRequired(event.target.checked)}/><span><strong>Require human approval for production</strong><small>This records the requested gate in the generated package. Approval execution is not implemented.</small></span></label>
         <div className="ep-action-row">
-          <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating package…" : "Generate Terraform package"}<span>↗</span></button>
+          <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating starter…" : "Generate network starter"}<span>↗</span></button>
           <button className="ep-secondary" type="button" onClick={saveWorkspace} disabled={savingWorkspace}>{savingWorkspace ? "Saving…" : editingWorkspaceId ? "Update workspace" : "Save workspace"}</button>
         </div>
         {workspaceError && <div className="iac-errors" role="alert">{workspaceError}</div>}
