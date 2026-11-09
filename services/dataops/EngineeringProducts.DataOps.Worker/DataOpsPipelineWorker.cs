@@ -138,6 +138,9 @@ public sealed class DataOpsPipelineWorker(
             if (!SupportedConnectors.Contains(sourceConnector) || !SupportedConnectors.Contains(destinationConnector))
                 throw new PermanentPipelineException("This worker currently supports PostgreSQL-compatible connectors only: postgres, azure-postgresql, aws-rds-postgresql and gcp-cloudsql-postgresql.");
 
+            if (await IsCancellationRequestedAsync(runId, token))
+                throw new PipelineCancelledException();
+
             var sourceSecret = secrets[ReadString(source, "secretRef")!];
             var destinationSecret = secrets[ReadString(destination, "secretRef")!];
             var sourceConnectionString = vault.Unprotect(run.TenantId, sourceSecret.Id,
@@ -196,6 +199,8 @@ public sealed class DataOpsPipelineWorker(
                 rowsWritten++;
             }
             await reader.DisposeAsync();
+            if (await IsCancellationRequestedAsync(runId, token))
+                throw new PipelineCancelledException();
             await readOnlyTransaction.CommitAsync(token);
 
             var qualityResults = await EvaluateQualityAsync(destinationConnection, writeTransaction,
