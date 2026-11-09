@@ -1,4 +1,4 @@
-FROM hashicorp/terraform:1.8.5 AS terraform
+FROM hashicorp/terraform:1.10.5 AS terraform
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
