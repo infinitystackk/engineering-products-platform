@@ -76,6 +76,45 @@ public sealed class InfrastructureWorkspaceEndpointTests : IClassFixture<Testing
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(foreign)).StatusCode);
     }
 
+
+    [Fact]
+    public async Task Validation_request_creates_durable_pending_job_without_cloud_execution()
+    {
+        var tenantId = Guid.NewGuid();
+        await SeedTenantAsync(tenantId);
+
+        using var create = Authenticated(HttpMethod.Post, "/api/iac/workspaces", tenantId);
+        create.Content = JsonContent.Create(ValidRequest("network-validation"));
+        var created = await _client.SendAsync(create);
+        created.EnsureSuccessStatusCode();
+        var workspace = await created.Content.ReadFromJsonAsync<InfrastructureWorkspaceResponse>();
+        Assert.NotNull(workspace);
+
+        using var queue = Authenticated(HttpMethod.Post,
+            $"/api/iac/workspaces/{workspace.Id}/jobs/validate", tenantId);
+        var accepted = await _client.SendAsync(queue);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var job = await accepted.Content.ReadFromJsonAsync<InfrastructureExecutionJobResponse>();
+        Assert.NotNull(job);
+        Assert.Equal(workspace.Id, job.WorkspaceId);
+        Assert.Equal("validate", job.Operation);
+        Assert.Equal("pending", job.Status);
+        Assert.Equal(0, job.Attempts);
+
+        using var get = Authenticated(HttpMethod.Get,
+            $"/api/iac/workspaces/{workspace.Id}/jobs/{job.Id}", tenantId);
+        var fetched = await _client.SendAsync(get);
+        fetched.EnsureSuccessStatusCode();
+        var persisted = await fetched.Content.ReadFromJsonAsync<InfrastructureExecutionJobResponse>();
+        Assert.NotNull(persisted);
+        Assert.Equal(job.Id, persisted.Id);
+        Assert.Equal("pending", persisted.Status);
+
+        using var crossTenant = Authenticated(HttpMethod.Get,
+            $"/api/iac/workspaces/{workspace.Id}/jobs/{job.Id}", Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(crossTenant)).StatusCode);
+    }
+
     [Fact]
     public async Task Workspace_api_requires_tenant_admin_role()
     {
