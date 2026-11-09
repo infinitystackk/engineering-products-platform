@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Npgsql;
+using NpgsqlTypes;
 
 var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings__Postgres is required.");
@@ -102,8 +103,8 @@ static async Task CompleteJobAsync(
         WHERE id = @id AND status = 'running';
         """);
     command.Parameters.AddWithValue("status", status);
-    command.Parameters.AddWithValue("result", (object?)resultJson ?? DBNull.Value);
-    command.Parameters.AddWithValue("error", (object?)error ?? DBNull.Value);
+    command.Parameters.Add("result", NpgsqlDbType.Jsonb).Value = (object?)resultJson ?? DBNull.Value;
+    command.Parameters.Add("error", NpgsqlDbType.Varchar).Value = (object?)error ?? DBNull.Value;
     command.Parameters.AddWithValue("id", jobId);
     await command.ExecuteNonQueryAsync(token);
 }
