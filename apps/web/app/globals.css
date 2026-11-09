@@ -174,3 +174,22 @@ footer{display:flex;justify-content:space-between;padding:27px 0;font-size:8px;c
 .ep-content>.ep-panel[role="alert"]{border-color:#a9505066;color:#ffaaaa}
 .ep-content>.ep-panel[role="status"]{border-color:#82b85d66;color:var(--ep-green)}
 @media(max-width:620px){.ep-form-grid{grid-template-columns:1fr}.ep-content .ep-panel-footer{align-items:flex-start;flex-direction:column}.ep-content .ep-panel-footer .ep-actions{width:100%;flex-wrap:wrap}}
+
+
+/* Enginexa free-only marketplace acquisition and buyer library */
+.marketplace-acquire{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0 8px}
+.marketplace-acquire button,.marketplace-acquire a,.buyer-library-item a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:7px;background:var(--ink);color:var(--green);font:700 12px Manrope,sans-serif;cursor:pointer}
+.marketplace-acquire button:disabled{opacity:.6;cursor:wait}
+.marketplace-acquire p{width:100%;margin:0;color:#a33f3f;font-size:13px}
+.buyer-library{max-width:1120px;margin:auto;padding:0 6.1% 72px}
+.buyer-library-hero{padding:68px 0 38px;border-bottom:1px solid var(--line)}
+.buyer-library-hero h1{font:800 clamp(42px,6vw,66px)/1.04 Manrope,sans-serif;letter-spacing:-3px;margin:18px 0}
+.buyer-library-hero h1 span{color:#6f9d3e}
+.buyer-library-hero p{max-width:650px;color:var(--muted);line-height:1.7}
+.buyer-library-list{display:grid;gap:12px;padding-top:28px}
+.buyer-library-item{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px;border:1px solid var(--line);border-radius:10px;background:var(--white)}
+.buyer-library-item h2{font:700 20px Manrope,sans-serif;margin:10px 0 6px}
+.buyer-library-item p,.buyer-library-item small{color:var(--muted);font-size:13px}
+.buyer-library-item a{white-space:nowrap}
+.buyer-library-item>div>span.eyebrow{color:#69863e}
+@media(max-width:640px){.buyer-library-item{align-items:flex-start;flex-direction:column}.buyer-library-item a{width:100%}.buyer-library-hero{padding-top:42px}}
