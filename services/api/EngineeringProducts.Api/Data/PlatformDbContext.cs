@@ -353,7 +353,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.Error).HasMaxLength(1000);
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId");
             entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_workspaces_WorkspaceId");
         });
 
@@ -376,9 +376,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Status }).IsUnique();
             entity.HasIndex(x => x.ProjectId);
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId");
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
         base.OnModelCreating(modelBuilder);
