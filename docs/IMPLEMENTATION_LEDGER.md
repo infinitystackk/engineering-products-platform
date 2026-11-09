@@ -438,3 +438,7 @@ Branch: `feature/infrastructure-workspaces-develop`; not merged into `develop` o
 - Scope is deliberately validation-only. No plan, apply, destroy, cloud API provisioning or remote state operation is implemented.
 - Not verified: worker image build, .NET compile, migration execution, provider download, Terraform fmt/init/validate, API tests, Playwright, or integrated Compose demonstration. Hosted GitHub Actions initialization failures still block trustworthy automated evidence.
 - Remaining hardening before production: provider lockfile/checksum pinning, Terraform Registry egress allowlisting, cancellation/manual requeue, durable execution logs, plan artifact storage, policy checks, approval gates and OIDC provider identity.
+
+
+- Added a dedicated Squid registry proxy service. The worker is attached only to an internal Compose network shared with PostgreSQL and the proxy; it has no direct internet route. The proxy permits HTTPS CONNECT only to `registry.terraform.io` and `releases.hashicorp.com`. Terraform receives only the proxy/checkpoint environment variables; database credentials are not passed to the Terraform subprocess.
+- CI now builds the worker and proxy images, parses the Squid configuration, and checks that both containers start in the integrated Compose demo. These CI assertions remain unverified because runner jobs continue to fail before steps initialize.
