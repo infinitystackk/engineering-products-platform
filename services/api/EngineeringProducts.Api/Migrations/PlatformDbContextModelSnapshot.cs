@@ -414,8 +414,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
             entity.HasIndex(x => x.WorkspaceId);
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_tenants_TenantId").IsRequired();
+            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_execution_jobs_workspaces_WorkspaceId").IsRequired();
         });
 
         modelBuilder.Entity<InfrastructureWorkspace>(entity =>
@@ -441,8 +441,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.Name, x.Status }).IsUnique();
             entity.HasIndex(x => x.ProjectId);
-            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
-            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_tenants_TenantId").IsRequired();
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_iac_workspaces_projects_ProjectId");
         });
 
     }
