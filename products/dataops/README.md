@@ -36,7 +36,7 @@ A target request contains project/environment IDs, cloud provider, CI provider, 
 - Pipeline runs are persisted with tenant/project/pipeline/environment identity, idempotency key, attempts, row counts, quality results and lifecycle timestamps.
 - Tenant admins can queue, list, inspect, cancel and retry runs through the DataOps API.
 - A separate hardened DataOps worker claims queued runs using PostgreSQL row locks with SKIP LOCKED, recovers interrupted runs, retries transient connector failures up to three attempts and checks cancellation.
-- The first real execution adapter moves rows between PostgreSQL-compatible endpoints (self-managed PostgreSQL, Azure Database for PostgreSQL, Amazon RDS for PostgreSQL and Cloud SQL for PostgreSQL).
+- The first real execution adapter moves rows between PostgreSQL-compatible endpoints (self-managed PostgreSQL, Azure Database for PostgreSQL, Amazon RDS for PostgreSQL and Cloud SQL for PostgreSQL). The connector secret value is an Npgsql connection string; set DataOps:AllowedDatabaseHosts to the exact hosts or approved domain suffixes the worker may reach.
 - Connector secret values are decrypted only inside the worker. They must contain PostgreSQL connection strings, and the destination table must already exist with compatible columns.
 - SQL transformations are read-only SELECT/WITH queries. Data is written in a destination transaction; supported quality rules run before commit. A quality failure rolls back the destination write.
 - Connector egress is fail-closed against DataOps:AllowedDatabaseHosts. Production connectors must use TLS. The Compose development worker defaults to the local db host.
