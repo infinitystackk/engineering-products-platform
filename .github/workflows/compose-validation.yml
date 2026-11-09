@@ -223,6 +223,9 @@ jobs:
             if [ "$slug" = "dataops" ]; then
               workspace_marker="DataOps workspace"
             fi
+            if [ "$slug" = "mlops" ]; then
+              workspace_marker="MLOps workspace"
+            fi
             grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
           done
