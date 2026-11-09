@@ -288,8 +288,11 @@ export default function InfrastructureFactory() {
     const anchor = document.createElement("a");
     anchor.href = blobUrl;
     anchor.download = `${packageResult.configurationId}.zip`;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(blobUrl);
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   };
 
   const exportSelectedModules = async () => {
@@ -330,8 +333,11 @@ export default function InfrastructureFactory() {
     const anchor = document.createElement("a");
     anchor.href = blobUrl;
     anchor.download = `${moduleExport.configurationId}.zip`;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(blobUrl);
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   };
 
   return <div className="ep-content iac-factory">
