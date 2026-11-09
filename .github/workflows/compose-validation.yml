@@ -43,13 +43,16 @@ jobs:
             -e ConnectionStrings__Postgres \
             -v "$PWD:/src" -w /src \
             mcr.microsoft.com/dotnet/sdk:10.0 \
-            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release && dotnet build services/infrastructure/EngineeringProducts.Infrastructure.Worker/EngineeringProducts.Infrastructure.Worker.csproj --configuration Release"
+            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release && dotnet build services/infrastructure/EngineeringProducts.Infrastructure.Worker/EngineeringProducts.Infrastructure.Worker.csproj --configuration Release && dotnet build services/dataops/EngineeringProducts.DataOps.Worker/EngineeringProducts.DataOps.Worker.csproj --configuration Release"
 
       - name: Build API container
         run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile .
 
       - name: Build isolated Terraform worker container
         run: docker build --tag engineering-products-infrastructure-worker:ci --file services/infrastructure/EngineeringProducts.Infrastructure.Worker/Dockerfile .
+
+      - name: Build isolated DataOps worker container
+        run: docker build --tag engineering-products-dataops-worker:ci --file services/dataops/EngineeringProducts.DataOps.Worker/Dockerfile .
 
       - name: Build and parse allowlisted registry proxy
         run: |
@@ -210,12 +213,15 @@ jobs:
           grep -q "Search products and capabilities" /tmp/product-catalogue.html ||
             diagnose "Product catalogue search control is missing its accessible label"
 
-          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
+          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac dataops; do
             curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:13000/console/products/$slug" > "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug returned a non-success response"
             workspace_marker="Included in this workspace"
             if [ "$slug" = "iac" ]; then
               workspace_marker="Safe generation mode"
+            fi
+            if [ "$slug" = "dataops" ]; then
+              workspace_marker="DataOps workspace"
             fi
             grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
@@ -238,6 +244,22 @@ jobs:
           fi
           docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs infrastructure-worker | grep -q "Infrastructure worker started" ||
             diagnose "Infrastructure validation worker did not report successful startup"
+
+          echo "Checkpoint 6b/8: verify isolated DataOps batch worker is running"
+          dataops_worker_running=false
+          for attempt in {1..15}; do
+            if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running dataops-worker | grep -q dataops-worker; then
+              dataops_worker_running=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$dataops_worker_running" != true ]; then
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs dataops-worker || true
+            diagnose "Isolated DataOps worker did not remain running"
+          fi
+          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs dataops-worker | grep -q "DataOps PostgreSQL batch worker started" ||
+            diagnose "DataOps worker did not report successful startup"
 
           echo "Checkpoint 7/8: verify constrained Terraform Registry proxy is running"
           proxy_running=false
@@ -263,8 +285,15 @@ jobs:
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
 
   reusable-worker-validation:
-    name: Reusable worker build
+    name: Infrastructure worker build
     uses: ./.github/workflows/reusable-dotnet.yml
     with:
       project: services/infrastructure/EngineeringProducts.Infrastructure.Worker/EngineeringProducts.Infrastructure.Worker.csproj
+      configuration: Release
+
+  dataops-worker-validation:
+    name: DataOps worker build
+    uses: ./.github/workflows/reusable-dotnet.yml
+    with:
+      project: services/dataops/EngineeringProducts.DataOps.Worker/EngineeringProducts.DataOps.Worker.csproj
       configuration: Release
