@@ -79,6 +79,8 @@ Status meanings: **Implemented** = source path exists for the stated slice; **Pa
 
 These gaps prevent a controlled public marketplace launch under the committed requirements:
 
+**Owner decision recorded (2026-11-10):** MVP is free-only; checkout, paid listings, payments, webhooks, refunds, payouts and fees are disabled/out of scope. This resolves the free-only vs paid-mode decision; no paid capability is authorized.
+
 1. **Production identity:** select and configure an OIDC provider, production browser sign-in, role provisioning and mandatory admin MFA.
 2. **Free acquisition and entitlements:** implement buyer acquisition, persisted server-side entitlement, version binding, revocation and audit.
 3. **Secure marketplace delivery:** implement a buyer-facing release download path that checks entitlement on every request and returns only the exact entitled immutable release.
@@ -109,7 +111,7 @@ Paid checkout must remain disabled until a real provider, verified webhooks, ide
 The following are open in the requirements baseline and must be recorded before the relevant implementation/launch gates:
 
 1. Production identity provider.
-2. Free-only MVP versus paid launch. **Recommendation:** free-only MVP; disable paid listings/checkout until the complete provider/webhook/entitlement path is proven.
+2. **Resolved:** free-only MVP approved. Checkout, paid listings, payment providers/webhooks, refunds, payouts and fees remain disabled and out of scope.
 3. If paid later: provider, launch countries/currencies, tax, refunds, chargebacks, payout and fee treatment. The previously discussed 0.5% publication fee and 5% commission are assumptions, not approved billing policy.
 4. ZIP upload/expanded limits and quarantine retention. Current code defaults are listed above; owner acceptance is still required.
 5. Git provider scope and whether private repositories remain deferred (requirements baseline says they do).
