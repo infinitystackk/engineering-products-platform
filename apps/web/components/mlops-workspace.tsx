@@ -89,7 +89,7 @@ export default function MLOpsWorkspace() {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [loadProjects, loadArtifacts]);
+  }, [loadProjects]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -175,8 +175,6 @@ export default function MLOpsWorkspace() {
     finally { setBusy(false); }
   };
 
-  const selectedModel = models.find(x => x.id === selectedModelId);
-  const availableArtifacts = artifacts.filter(x => x.id === selectedModel?.artifactId);
   return <div className="ep-content">
     <div className="ep-welcome"><div><div className="ep-eyebrow"><i/> MLOPS / MODEL LIFECYCLE</div><h1>MLOps workspace<span className="ep-green">.</span></h1><p>Register immutable model versions against verified platform artifacts, attach evaluation evidence and record controlled environment promotions.</p></div><span className="ep-badge">Registry foundation</span></div>
     {error && <div className="ep-panel" role="alert"><strong>Request issue</strong><p>{error}</p></div>}
