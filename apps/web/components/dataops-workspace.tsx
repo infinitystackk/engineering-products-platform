@@ -107,6 +107,20 @@ export default function DataOpsWorkspace() {
     Promise.all([loadPipelines(projectId), loadEnvironments(projectId), loadDeploymentTargets(projectId)])
       .catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load DataOps project resources."));
   }, [projectId, loadPipelines, loadEnvironments, loadDeploymentTargets]);
+  useEffect(() => {
+    if (ciProvider === "github-actions") {
+      setOidcIssuer("https://token.actions.githubusercontent.com");
+      setOidcSubject("repo:owner/repository:environment:dev");
+    } else {
+      setOidcIssuer("https://vstoken.dev.azure.com/00000000-0000-0000-0000-000000000000");
+      setOidcSubject("sc://organization/project/service-connection");
+    }
+  }, [ciProvider]);
+  useEffect(() => {
+    setOidcAudience(targetProvider === "aws" ? "sts.amazonaws.com" : targetProvider === "azure"
+      ? "api://AzureADTokenExchange"
+      : "//iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER");
+  }, [targetProvider]);
   useEffect(() => { setDefinition(sampleDefinition(provider, sourceSecret, targetSecret)); }, [provider, sourceSecret, targetSecret]);
 
   const latestByPipeline = useMemo(() => {
