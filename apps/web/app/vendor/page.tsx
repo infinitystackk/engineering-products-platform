@@ -76,7 +76,7 @@ export default function VendorWorkspacePage() {
     const payload = {
       ...form, tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
       supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies),
-      priceAmount: form.priceAmount.trim() ? Number(form.priceAmount) : null
+      priceAmount: null, currency: "USD"
     };
     try {
       if (editingId) await request("/api/vendor/listings/" + editingId, { method: "PUT", body: JSON.stringify(payload) });
