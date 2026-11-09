@@ -532,6 +532,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
             entity.Property(x => x.RevocationReason).HasMaxLength(500);
             entity.HasIndex(x => new { x.BuyerSubjectId, x.ProductReleaseId }).IsUnique();
+            entity.HasIndex(x => x.ProductReleaseId);
             entity.HasIndex(x => new { x.BuyerSubjectId, x.AcquiredAtUtc });
             entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId)
                 .OnDelete(DeleteBehavior.Restrict);
