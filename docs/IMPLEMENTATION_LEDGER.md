@@ -410,3 +410,17 @@ Branch: `feat/admin-operations`; not merged into `develop`.
 - Added audited listing visibility disable/restore for approved third-party catalogue entries. Restoration checks published product lifecycle, published release existence, and active vendor/account/profile state.
 - Listing moderation status remains distinct from public visibility; no release or artifact is deleted or revoked by this action.
 - API and Playwright tests added but not yet run. PR #25 remains unmerged and must pass CI before integration.
+
+
+## Infrastructure & Cloud Engineering — persisted workspace management increment (feature branch only, 2026-11-09)
+
+Branch: `feature/infrastructure-workspaces-develop`; not merged into `develop` or `main`.
+
+- Added a tenant-owned `InfrastructureWorkspace` persistence model and additive PostgreSQL migration in schema `platform_iac`, including provider/status constraints, tenant/project foreign keys and tenant/name/status uniqueness.
+- Added tenant-admin-only create/list/read/update/archive APIs. Saving or updating a workspace reuses the existing Azure/AWS/GCP network-baseline generator for validation and SHA-256 package integrity evidence.
+- Workspace actions emit audit events; project association is accepted only when the project belongs to the authenticated tenant and is active. Cross-tenant reads return not found.
+- Added authenticated same-origin Next.js BFF routing and Infrastructure Factory controls to save, load, update and archive persisted workspace configurations.
+- Added API tests for persistence, tenant isolation, invalid CIDR rejection, foreign-project rejection, archive behavior and role authorization.
+- Added product documentation and updated the completion matrix. This is persisted configuration management only; it does not execute Terraform or provision cloud resources.
+- GitHub Actions run [42621745555](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42621745555) failed with all three jobs showing no recorded steps and no logs URL. This is not evidence of a source-code test failure, and it is not a successful validation result. The branch's compile, migration, API tests, frontend build/Playwright and local integrated demo remain unverified.
+- Remaining Infrastructure scope includes Terraform CLI execution and isolated workers, durable jobs, provider identity/OIDC, state bootstrap/locking/recovery, plan artifact and policy/approval gates, guarded apply/destroy, inventory, drift, cost, lifecycle, first-party marketplace publishing and purchase flows.
