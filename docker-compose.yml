@@ -81,8 +81,8 @@ services:
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=64m
-      - /work:rw,nosuid,nodev,size=128m
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=0700
+      - /work:rw,nosuid,nodev,size=128m,uid=10001,gid=10001,mode=0700
     cap_drop:
       - ALL
     security_opt:
