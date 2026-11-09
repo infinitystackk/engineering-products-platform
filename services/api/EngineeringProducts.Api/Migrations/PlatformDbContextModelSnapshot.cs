@@ -14,6 +14,7 @@ using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
 using EngineeringProducts.Api.DataOps.Domain;
 using EngineeringProducts.Api.MLOps.Domain;
+using EngineeringProducts.Api.MLOps.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -502,6 +503,59 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
         {
             entity.ToTable("evaluations", "platform_mlops", table =>
                 table.HasCheckConstraint("CK_mlops_evaluations_Status", "\"Status\" IN ('recorded')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DatasetFingerprint).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Evaluator).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.MetricsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ModelVersionId, x.CreatedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MLOpsModelVersion>().WithMany().HasForeignKey(x => x.ModelVersionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformArtifact>().WithMany().HasForeignKey(x => x.ReportArtifactId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<MLOpsPromotion>(entity =>
+        {
+            entity.ToTable("promotions", "platform_mlops", table =>
+            {
+                table.HasCheckConstraint("CK_mlops_promotions_Stage", "\"Stage\" IN ('development', 'test', 'staging', 'production')");
+                table.HasCheckConstraint("CK_mlops_promotions_Status", "\"Status\" IN ('promoted')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Stage).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ModelVersionId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.ProjectId, x.EnvironmentId, x.CreatedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MLOpsModelVersion>().WithMany().HasForeignKey(x => x.ModelVersionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<MLOpsModelVersion>(entity =>
+        {
+            entity.ToTable("model_versions", "platform_mlops", table => table.HasCheckConstraint("CK_mlops_model_versions_Version", "\"Version\" > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Framework).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Task).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ModelFormat).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ArtifactSha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.MetadataJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.Slug, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.ProjectId, x.Slug, x.Version });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformArtifact>().WithMany().HasForeignKey(x => x.ArtifactId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<MLOpsEvaluation>(entity =>
+        {
+            entity.ToTable("evaluations", "platform_mlops", table => table.HasCheckConstraint("CK_mlops_evaluations_Status", "\"Status\" IN ('recorded')"));
             entity.HasKey(x => x.Id);
             entity.Property(x => x.DatasetFingerprint).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Evaluator).HasMaxLength(120).IsRequired();
