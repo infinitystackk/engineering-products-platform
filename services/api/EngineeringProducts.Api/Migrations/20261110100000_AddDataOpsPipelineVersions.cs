@@ -30,8 +30,8 @@ public sealed class AddDataOpsPipelineVersions : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_pipeline_versions", x => x.Id);
-                table.ForeignKey("FK_dataops_pipeline_versions_tenants_TenantId", x => x.TenantId, "platform_identity", "tenants", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_dataops_pipeline_versions_projects_ProjectId", x => x.ProjectId, "platform_workspace", "projects", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_dataops_pipeline_versions_tenants_TenantId", x => x.TenantId, principalSchema: "platform_identity", principalTable: "tenants", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_dataops_pipeline_versions_projects_ProjectId", x => x.ProjectId, principalSchema: "platform_workspace", principalTable: "projects", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
                 table.CheckConstraint("CK_dataops_pipeline_versions_Provider", "\"Provider\" IN ('azure', 'aws', 'gcp')");
                 table.CheckConstraint("CK_dataops_pipeline_versions_PipelineType", "\"PipelineType\" IN ('batch')");
                 table.CheckConstraint("CK_dataops_pipeline_versions_Version", "\"Version\" > 0");
