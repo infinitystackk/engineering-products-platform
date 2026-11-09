@@ -261,7 +261,38 @@ jobs:
           docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs dataops-worker | grep -q "DataOps PostgreSQL batch worker started" ||
             diagnose "DataOps worker did not report successful startup"
 
-          echo "Checkpoint 7/8: verify constrained Terraform Registry proxy is running"
+          echo "Checkpoint 7/9: verify Prometheus scrape and Grafana dashboard service"
+          prometheus_ready=false
+          for attempt in {1..20}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:9090/-/ready > /dev/null; then
+              prometheus_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$prometheus_ready" != true ]; then
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs prometheus || true
+            diagnose "Prometheus did not become ready"
+          fi
+          curl --fail --silent 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22dataops-worker%22%7D' |
+            jq -e '.data.result[0].value[1] == "1"' > /dev/null ||
+            diagnose "Prometheus is not scraping the DataOps worker"
+          grafana_ready=false
+          for attempt in {1..20}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3002/api/health > /tmp/grafana-health.json; then
+              grafana_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$grafana_ready" != true ]; then
+            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs grafana || true
+            diagnose "Grafana did not become ready"
+          fi
+          grep -q '"database":"ok"' /tmp/grafana-health.json ||
+            diagnose "Grafana health check did not report a ready database"
+
+          echo "Checkpoint 8/9: verify constrained Terraform Registry proxy is running"
           proxy_running=false
           for attempt in {1..15}; do
             if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running iac-registry-proxy | grep -q iac-registry-proxy; then
@@ -275,7 +306,7 @@ jobs:
             diagnose "Terraform Registry allowlist proxy did not remain running"
           fi
 
-          echo "Checkpoint 8/8: all integrated demo smoke assertions passed"
+          echo "Checkpoint 9/9: all integrated demo smoke assertions passed"
       - name: Collect demo logs on failure
         if: failure()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
