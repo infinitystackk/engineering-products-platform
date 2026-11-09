@@ -11,6 +11,9 @@ The Infrastructure product currently provides a deterministic Azure, AWS and Goo
 - Workspace records persist provider/environment/region, configuration JSON, package hash, optional project association and lifecycle status in PostgreSQL schema `platform_iac`.
 - Workspace actions emit platform audit events and enforce tenant/project ownership.
 - The Infrastructure Factory UI can save, load, update and archive workspaces through same-origin cookie-forwarding BFF routes.
+- Tenant administrators can enqueue Terraform validation for a saved workspace. Jobs are persisted in PostgreSQL and claimed by a separate worker container using PostgreSQL `FOR UPDATE SKIP LOCKED` so multiple workers do not claim the same pending job.
+- The worker verifies the generated ZIP SHA-256, accepts only the generator's known file paths, enforces archive/file size limits, and runs `terraform fmt -check`, `terraform init -backend=false`, and `terraform validate`.
+- The worker container runs as UID 10001, read-only root filesystem, dropped Linux capabilities, no-new-privileges, bounded PIDs/CPU/memory, and ephemeral work/tmp mounts. It receives only the PostgreSQL connection string and no cloud credentials.
 
 ## Workspace API
 
@@ -23,8 +26,17 @@ All workspace routes require an authenticated `tenant-admin` session.
 | GET | `/api/iac/workspaces/{id}` | Read one active tenant-owned workspace |
 | PUT | `/api/iac/workspaces/{id}` | Revalidate and update a workspace |
 | POST | `/api/iac/workspaces/{id}/archive` | Archive a workspace without deleting its record |
+| GET | `/api/iac/workspaces/{id}/jobs` | List recent tenant-owned validation jobs |
+| POST | `/api/iac/workspaces/{id}/jobs/validate` | Queue an isolated Terraform validation job |
+| GET | `/api/iac/workspaces/{id}/jobs/{jobId}` | Read validation job status and result |
 
 A workspace save reuses the existing configuration generator to validate the provider configuration and calculate the deterministic package SHA-256. The API stores the configuration and integrity hash; it does not store the generated ZIP in the workspace row.
+
+## Worker execution and safety boundaries
+
+The worker performs formatting, provider initialization with `-backend=false`, and static Terraform validation only. Provider plugins may be downloaded from the Terraform Registry during initialization; the worker has no cloud credentials and does not execute `plan`, `apply`, `destroy`, remote-state operations, or cloud API provisioning. The generated package is server-generated and SHA-256 checked before extraction. Provider lockfile/checksum pinning and registry egress allowlisting remain required supply-chain hardening work before production use.
+
+Jobs are durable and recover interrupted executions on worker startup. Each job is limited to two attempts. A job is marked failed after a validation error or repeated interruption. This increment does not yet provide cancellation, manual requeue, multi-step plan execution, durable log streaming, or user-defined Terraform source execution.
 
 ## Verification and execution boundaries
 
@@ -32,8 +44,8 @@ This increment is on feature branch `feature/infrastructure-workspaces-develop` 
 
 The following remain unimplemented or unverified:
 
-- Terraform CLI format/init/validate/plan execution and immutable plan artifact storage.
-- Isolated Terraform workers, durable job orchestration, cancellation, retries and execution logs.
+- Immutable provider lockfile/checksum pinning, registry egress allowlisting, cancellation, manual requeue and durable execution log streaming.
+- Terraform plan generation, policy evaluation, immutable plan artifact storage and approval workflows.
 - Tenant-scoped provider identity/OIDC connections and secret rotation for cloud accounts.
 - Policy evaluation, executable approval decisions, guarded apply/destroy and state locking/recovery.
 - Provider resource inventory, drift detection, cost estimation, scheduled refresh and lifecycle operations.
