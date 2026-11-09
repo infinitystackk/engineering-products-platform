@@ -4,10 +4,14 @@ export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ segments: string[] }> };
 function isAllowed(segments: string[], method: string) {
   if (segments[0] === "deployment-targets") return segments.length === 1 && (method === "GET" || method === "POST");
+  if (segments[0] === "runs" && segments.length === 2 && /^[0-9a-f-]{36}$/i.test(segments[1])) return method === "GET";
+  if (segments[0] === "runs" && segments.length === 3 && /^[0-9a-f-]{36}$/i.test(segments[1]))
+    return (segments[2] === "cancel" || segments[2] === "retry") && method === "POST";
   if (segments[0] !== "pipelines") return false;
   if (segments.length === 1) return method === "GET" || method === "POST";
   if (segments.length === 2 && segments[1] === "validate") return method === "POST";
-  return segments.length === 2 && /^[0-9a-f-]{36}$/i.test(segments[1]) && method === "GET";
+  if (segments.length === 2 && /^[0-9a-f-]{36}$/i.test(segments[1])) return method === "GET";
+  return segments.length === 3 && /^[0-9a-f-]{36}$/i.test(segments[1]) && segments[2] === "runs" && (method === "GET" || method === "POST");
 }
 async function proxy(request: Request, context: RouteContext) {
   const { segments } = await context.params;

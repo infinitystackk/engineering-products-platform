@@ -7,7 +7,7 @@ COPY services/api/ services/api/
 COPY services/dataops/ services/dataops/
 RUN dotnet publish services/dataops/EngineeringProducts.DataOps.Worker/EngineeringProducts.DataOps.Worker.csproj -c Release -o /out --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /out/ ./
 RUN chown -R 10001:10001 /app
