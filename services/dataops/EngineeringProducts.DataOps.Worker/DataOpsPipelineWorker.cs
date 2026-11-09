@@ -106,7 +106,16 @@ public sealed class DataOpsPipelineWorker(
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
             var vault = scope.ServiceProvider.GetRequiredService<SecretVault>();
             var run = await db.DataOpsPipelineRuns.SingleOrDefaultAsync(x => x.Id == runId, token);
-            if (run is null || run.Status != "running") return;
+            if (run is null) return;
+            if (run.Status == "cancel_requested")
+            {
+                run.Status = "cancelled";
+                run.Error = "Run cancelled by tenant administrator.";
+                run.CompletedAtUtc = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(token);
+                return;
+            }
+            if (run.Status != "running") return;
 
             var pipeline = await db.DataOpsPipelineVersions.AsNoTracking()
                 .SingleAsync(x => x.Id == run.PipelineVersionId && x.TenantId == run.TenantId, token);
@@ -183,12 +192,15 @@ public sealed class DataOpsPipelineWorker(
                 rowsRead++;
                 rowsWritten++;
             }
+            await reader.DisposeAsync();
             await readOnlyTransaction.CommitAsync(token);
 
             var qualityResults = await EvaluateQualityAsync(destinationConnection, writeTransaction,
                 quotedDestination, root.GetProperty("qualityRules"), rowsWritten, token);
             if (qualityResults.Any(x => !x.Passed))
-                throw new PermanentPipelineException("One or more data quality rules failed; destination transaction was rolled back.");
+                throw new PermanentPipelineException(
+                    "One or more data quality rules failed; destination transaction was rolled back.",
+                    JsonSerializer.Serialize(qualityResults));
 
             await writeTransaction.CommitAsync(token);
             run.Status = "succeeded";
@@ -218,6 +230,7 @@ public sealed class DataOpsPipelineWorker(
             await UpdateRunAsync(runId, run => {
                 run.Status = "failed";
                 run.Error = Limit(exception.Message, 1000);
+                if (exception.QualityResultsJson is not null) run.QualityResultsJson = exception.QualityResultsJson;
                 run.CompletedAtUtc = DateTimeOffset.UtcNow;
             }, CancellationToken.None);
             logger.LogWarning("DataOps run {RunId} failed validation or quality policy.", runId);
@@ -461,6 +474,12 @@ public sealed class DataOpsPipelineWorker(
         value.Length <= maximum ? value : value[..maximum];
 
     private sealed record QualityResult(string Id, string Type, bool Passed, long Violations);
-    private sealed class PermanentPipelineException(string message) : Exception(message);
-    private sealed class PipelineCancelledException : Exception;
+    private sealed class PermanentPipelineException(string message, string? qualityResultsJson = null) : Exception(message)
+    {
+        public string? QualityResultsJson { get; } = qualityResultsJson;
+    }
+
+    private sealed class PipelineCancelledException : Exception
+    {
+    }
 }
