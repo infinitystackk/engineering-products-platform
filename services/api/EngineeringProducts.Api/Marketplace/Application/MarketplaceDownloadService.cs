@@ -45,7 +45,7 @@ public sealed class MarketplaceDownloadService(
         {
             content = await artifactStore.OpenPrivateArtifactForValidationAsync(releaseId, cancellationToken);
         }
-        catch (FileNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
         }
