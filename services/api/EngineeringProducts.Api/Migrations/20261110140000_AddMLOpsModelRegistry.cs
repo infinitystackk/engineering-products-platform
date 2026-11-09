@@ -35,9 +35,9 @@ public sealed class AddMLOpsModelRegistry : Migration
             {
                 table.PrimaryKey("PK_mlops_model_versions", x => x.Id);
                 table.CheckConstraint("CK_mlops_model_versions_Version", "\"Version\" > 0");
-                table.ForeignKey("FK_mlops_model_versions_tenants_TenantId", x => x.TenantId, "platform_identity", "tenants", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_mlops_model_versions_projects_ProjectId", x => x.ProjectId, "platform_workspace", "projects", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_mlops_model_versions_artifacts_ArtifactId", x => x.ArtifactId, "platform_artifacts", "artifacts", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_mlops_model_versions_tenants_TenantId", x => x.TenantId, principalSchema: "platform_identity", principalTable: "tenants", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_mlops_model_versions_projects_ProjectId", x => x.ProjectId, principalSchema: "platform_workspace", principalTable: "projects", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_mlops_model_versions_artifacts_ArtifactId", x => x.ArtifactId, principalSchema: "platform_artifacts", principalTable: "artifacts", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -62,7 +62,7 @@ public sealed class AddMLOpsModelRegistry : Migration
                 table.CheckConstraint("CK_mlops_evaluations_Status", "\"Status\" IN ('recorded')");
                 table.ForeignKey("FK_mlops_evaluations_tenants_TenantId", x => x.TenantId, "platform_identity", "tenants", "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_mlops_evaluations_projects_ProjectId", x => x.ProjectId, "platform_workspace", "projects", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_mlops_evaluations_model_versions_ModelVersionId", x => x.ModelVersionId, "platform_mlops", "model_versions", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_mlops_evaluations_model_versions_ModelVersionId", x => x.ModelVersionId, principalSchema: "platform_mlops", principalTable: "model_versions", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_mlops_evaluations_artifacts_ReportArtifactId", x => x.ReportArtifactId, "platform_artifacts", "artifacts", "Id", onDelete: ReferentialAction.Restrict);
             });
 
@@ -88,7 +88,7 @@ public sealed class AddMLOpsModelRegistry : Migration
                 table.ForeignKey("FK_mlops_promotions_tenants_TenantId", x => x.TenantId, "platform_identity", "tenants", "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_mlops_promotions_projects_ProjectId", x => x.ProjectId, "platform_workspace", "projects", "Id", onDelete: ReferentialAction.Restrict);
                 table.ForeignKey("FK_mlops_promotions_model_versions_ModelVersionId", x => x.ModelVersionId, "platform_mlops", "model_versions", "Id", onDelete: ReferentialAction.Restrict);
-                table.ForeignKey("FK_mlops_promotions_environments_EnvironmentId", x => x.EnvironmentId, "platform_workspace", "environments", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_mlops_promotions_environments_EnvironmentId", x => x.EnvironmentId, principalSchema: "platform_workspace", principalTable: "environments", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateIndex("IX_mlops_model_versions_TenantId_ProjectId_Slug_Version", "model_versions",

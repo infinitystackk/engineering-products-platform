@@ -484,6 +484,20 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("model_versions", "platform_mlops", table =>
                 table.HasCheckConstraint("CK_mlops_model_versions_Version", "\"Version\" > 0"));
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.ArtifactId).HasColumnType("uuid");
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.Version).HasColumnType("integer");
+            entity.Property(x => x.Framework).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Task).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property(x => x.ModelFormat).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property(x => x.ArtifactSha256).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.MetadataJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.Slug).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Framework).HasMaxLength(24).IsRequired();
@@ -503,6 +517,17 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("evaluations", "platform_mlops", table =>
                 table.HasCheckConstraint("CK_mlops_evaluations_Status", "\"Status\" IN ('recorded')"));
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.ModelVersionId).HasColumnType("uuid");
+            entity.Property(x => x.ReportArtifactId).HasColumnType("uuid");
+            entity.Property(x => x.DatasetFingerprint).IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property(x => x.Evaluator).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property(x => x.MetricsJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.DatasetFingerprint).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Evaluator).HasMaxLength(120).IsRequired();
             entity.Property(x => x.MetricsJson).HasColumnType("jsonb").IsRequired();
@@ -522,6 +547,15 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("CK_mlops_promotions_Status", "\"Status\" IN ('promoted')");
             });
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.ProjectId).HasColumnType("uuid");
+            entity.Property(x => x.ModelVersionId).HasColumnType("uuid");
+            entity.Property(x => x.EnvironmentId).HasColumnType("uuid");
+            entity.Property(x => x.Stage).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.CreatedBySubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
             entity.Property(x => x.Stage).HasMaxLength(24).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
             entity.Property(x => x.CreatedBySubjectId).HasMaxLength(200).IsRequired();
