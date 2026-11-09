@@ -6,6 +6,8 @@ using EngineeringProducts.Api.DataOps.Application;
 using EngineeringProducts.Api.DataOps.Domain;
 using EngineeringProducts.Api.Secrets.Application;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -73,7 +75,7 @@ public sealed class DataOpsPipelineWorker(
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(token);
-        var run = await db.DataOpsPipelineRuns
+        var candidates = await db.DataOpsPipelineRuns
             .FromSqlRaw("""
                 SELECT *
                 FROM platform_dataops.pipeline_runs
@@ -82,7 +84,8 @@ public sealed class DataOpsPipelineWorker(
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
                 """)
-            .FirstOrDefaultAsync(token);
+            .ToListAsync(token);
+        var run = candidates.FirstOrDefault();
         if (run is null)
         {
             await transaction.CommitAsync(token);
