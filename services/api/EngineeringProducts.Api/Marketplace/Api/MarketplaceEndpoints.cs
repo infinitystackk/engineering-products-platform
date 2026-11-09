@@ -47,6 +47,31 @@ public static class MarketplaceEndpoints
         })
         .WithName("GetBuyerLibrary");
 
+        group.MapGet("/releases/{releaseId:guid}/download", async (
+            Guid releaseId,
+            ClaimsPrincipal principal,
+            MarketplaceDownloadService downloads,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var subject = principal.FindFirstValue("sub");
+            if (string.IsNullOrWhiteSpace(subject))
+                return Results.Unauthorized();
+
+            var tenantId = Guid.TryParse(principal.FindFirstValue("tenant_id"), out var parsedTenantId)
+                ? parsedTenantId
+                : (Guid?)null;
+            var download = await downloads.OpenEntitledReleaseAsync(
+                releaseId, subject, tenantId, cancellationToken);
+            if (download is null)
+                return Results.NotFound();
+
+            httpContext.Response.Headers.CacheControl = "private, no-store";
+            httpContext.Response.Headers.Pragma = "no-cache";
+            return Results.File(download.Content, "application/zip", download.FileName, enableRangeProcessing: false);
+        })
+        .WithName("DownloadEntitledMarketplaceRelease");
+
         return endpoints;
     }
 }
