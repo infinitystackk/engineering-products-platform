@@ -11,7 +11,7 @@ FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /out/ ./
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin worker && mkdir -p /work && chown 10001:10001 /work
+RUN mkdir -p /work && chown 10001:10001 /work
 USER 10001:10001
 ENV DOTNET_EnableDiagnostics=0
 ENTRYPOINT ["dotnet", "EngineeringProducts.Infrastructure.Worker.dll"]
