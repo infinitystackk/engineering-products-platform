@@ -2,6 +2,8 @@ using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Secrets.Application;
 using EngineeringProducts.DataOps.Worker;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
