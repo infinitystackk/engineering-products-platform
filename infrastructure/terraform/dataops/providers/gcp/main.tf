@@ -2,12 +2,8 @@ data "google_project" "current" {}
 
 locals {
   has_ado_service_connection = can(regex("/sc/", var.oidc_subject))
-  ci_subject = local.has_ado_service_connection
-    ? split("/sc/", var.oidc_subject)[1]
-    : var.oidc_subject
-  ci_subject_expression = local.has_ado_service_connection
-    ? "assertion.sub.split('/sc/')[1]"
-    : "assertion.sub"
+  ci_subject            = local.has_ado_service_connection ? split("/sc/", var.oidc_subject)[1] : var.oidc_subject
+  ci_subject_expression = local.has_ado_service_connection ? "assertion.sub.split('/sc/')[1]" : "assertion.sub"
 }
 
 resource "google_storage_bucket" "data_lake" {
