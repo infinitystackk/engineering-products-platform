@@ -371,11 +371,7 @@ export default function InfrastructureFactory() {
         <span className="ep-badge warning">Integrated · validation pending</span>
       </div>
       <p>Provider root compositions and isolated dev, QA, staging and production examples are linked into this platform. Terraform CLI validation is still pending; no cloud deployment is enabled.</p>
-      <div className="iac-provider-grid">
-        <div><strong>Azure</strong><small>{catalogue.implementation.moduleCounts.azure} modules</small></div>
-        <div><strong>AWS</strong><small>{catalogue.implementation.moduleCounts.aws} modules</small></div>
-        <div><strong>Google Cloud</strong><small>{catalogue.implementation.moduleCounts.gcp} modules</small></div>
-      </div>
+      <p className="ep-helper">Catalogue: Azure {catalogue.implementation.moduleCounts.azure} · AWS {catalogue.implementation.moduleCounts.aws} · Google Cloud {catalogue.implementation.moduleCounts.gcp} modules</p>
       <p><small>Terraform {catalogue.implementation.terraformVersion} · {catalogue.implementation.environments.join(" / ")} · deployment {catalogue.implementation.deployment}</small></p>
       <a href={catalogue.implementation.repository} target="_blank" rel="noreferrer">Open Terraform source repository ↗</a>
     </section>}
