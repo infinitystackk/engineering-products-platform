@@ -68,6 +68,30 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  infrastructure-worker:
+    build:
+      context: .
+      dockerfile: services/infrastructure/EngineeringProducts.Infrastructure.Worker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+      - /work:rw,nosuid,nodev,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+
   demo-seed:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     working_dir: /workspace
