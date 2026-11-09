@@ -13,6 +13,7 @@ type Product = {
 };
 
 const products: Product[] = [
+  { slug: "dataops", name: "DataOps", area: "Data", description: "Version batch pipelines, validate connector contracts and quality rules, and prepare multi-cloud delivery.", status: "Foundation", glyph: "▥", capabilities: ["Pipeline registry", "Data quality", "Tenant secret vault", "Azure / AWS / GCP"] },
   { slug: "devops", name: "DevOps", area: "Delivery", description: "Reusable build, test, release and environment-promotion workflows.", status: "Foundation", glyph: "⌘", capabilities: ["Pipelines", "Approvals", "Artifacts"] },
   { slug: "iac", name: "Infrastructure as Code", area: "Cloud", description: "Composable cloud foundations, policy checks, plan reviews and drift visibility.", status: "Planned", glyph: "⌁", capabilities: ["Terraform", "Bicep", "CloudFormation"] },
   { slug: "argocd", name: "ArgoCD & GitOps", area: "Delivery", description: "Git-driven application delivery, sync health, drift and rollback operations.", status: "Planned", glyph: "⎈", capabilities: ["Sync", "Drift", "Rollback"] },
