@@ -1,44 +1,84 @@
-# Infrastructure Factory: current scope
+# Infrastructure Factory
 
-The Infrastructure as Code workspace generates a reviewable Terraform package for one network baseline on Azure, AWS, or Google Cloud. It validates the request, returns readable source files and a deterministic ZIP, and includes an example remote-state backend configuration. It does not execute Terraform or contact cloud APIs.
+The Infrastructure Factory provides two distinct outputs:
 
-## Capability status
+1. A generated network-baseline package for Azure, AWS or Google Cloud.
+2. A source-backed ZIP export of selected modules from the pinned multi-cloud Terraform submodule.
 
-| Capability | Status |
-| --- | --- |
-| Azure VNet and private subnet | Implemented package generation and input validation |
-| AWS VPC and private subnet | Implemented package generation and input validation |
-| Google Cloud VPC and private subnet | Implemented package generation and input validation |
-| Other catalogue services | Planned; no deployable module |
-| Terraform CLI format, init, validate, and plan | Not run by the API |
-| Remote-state bucket/account bootstrap | Not implemented; must be provisioned and protected separately |
-| Approval workflow, apply, destroy, inventory, drift, and cost estimate | Not implemented |
+Generating or exporting files never runs Terraform, accesses cloud credentials, creates remote state, or deploys cloud resources.
 
-The API capability catalogue marks only `network-baseline` as implemented-validation-only. Plan validation accepts only the same module and network resource type. Product Factory provisioning, worker orchestration, Terraform execution, and provider credentials are outside this vertical slice.
+## Module catalogue and export
+
+The catalogue contains 51 source modules: 19 Azure, 16 AWS and 16 Google Cloud. Users select individual modules in the provider catalogue or use **Select all** to export every module for the selected provider.
+
+The module export API reads the actual files from the pinned submodule mounted at `IaC:SourceRoot` (Docker default: `/opt/terraform-iac`). The API validates the provider, environment, project slug, region, module IDs and source paths; it rejects unrecognized request properties such as credentials. It copies the selected module directories without replacing their Terraform implementation with generated placeholders.
+
+The deterministic ZIP uses this layout:
+
+```text
+terraform-iac/
+  README.md
+  bootstrap/
+    main.tf
+    backend.tf
+    backend.hcl.example
+    providers.tf
+    versions.tf
+    variables.tf
+    outputs.tf
+    environments/
+      <environment>/
+        parameters.tf
+        parameters.tfvars
+  module/
+    <provider>/
+      <module-id>/
+        main.tf
+        variables.tf
+        outputs.tf
+        versions.tf
+        ...
+```
+
+The bootstrap root composes selected modules using local module sources. Module input declarations are generated as nullable root variables and listed in the environment `parameters.tfvars` as `null` placeholders; users must provide valid values for their selected modules before planning. Review module outputs and complete the bootstrap outputs file as needed. The environment `parameters.tf` records the selected environment/project locals; the `.tfvars` file is passed explicitly to Terraform.
+
+From the extracted archive:
+
+```bash
+cd terraform-iac/bootstrap
+# Review parameters.tfvars and backend.hcl.example first.
+terraform init -backend-config=backend.hcl.example
+terraform fmt -check -recursive
+terraform validate
+terraform plan -var-file=environments/<environment>/parameters.tfvars
+```
+
+The backend HCL file is a template. Provision the remote state store separately with encryption, versioning, locking and least-privilege access. Configure short-lived OIDC/workload identity outside the archive. Do not place credentials in Terraform files or tfvars.
 
 ## API
 
-- `GET /api/iac/catalogue` returns providers, supported regions, backend type, and module maturity.
-- `POST /api/iac/configurations/generate` accepts `schemaVersion`, `provider`, `environment`, `projectName`, `region`, `networkCidr`, `subnetCidr`, and `approvalRequired`.
+- `GET /api/iac/catalogue` returns provider capabilities and module source paths.
+- `POST /api/iac/configurations/generate` creates the existing network-baseline package.
+- `POST /api/iac/modules/export` creates a ZIP from `provider`, `environment`, `projectName`, `region` and `selectedModules`.
 - `POST /api/iac/plans/validate` validates the currently supported network-baseline plan contract.
 
-Generation rejects unsupported fields, regions, environments, malformed project slugs, and CIDR ranges that are not valid contained IPv4 subnets. It never accepts credentials. Production requests require `approvalRequired: true`; this is a recorded intent only and does not constitute an approval workflow.
+The export response includes the file manifest, Base64 ZIP, SHA-256, selected module IDs and explicit `not-run` / `not-deployed` status. It does not claim the selected modules have passed Terraform validation. The API container includes the pinned submodule at `/opt/terraform-iac`; initialize submodules before building:
 
-## Backend configuration and safe use
+```bash
+git submodule update --init --recursive
+docker compose up -d --build api web
+```
 
-The generated `backend.hcl.example` uses Azure Storage with Entra ID/OIDC, S3 with encryption and Terraform's native lockfile, or GCS. The AWS native S3 lockfile requires Terraform 1.10 or newer. The GCS bucket should have object versioning enabled. These files contain placeholders because backend storage and its identity must exist before `terraform init`.
+## Capability and safety status
 
-Review every generated file. Create the remote state store with encryption, versioning, locking, and least-privilege access. Use short-lived provider identity. In an isolated review environment, run `terraform fmt -check -recursive`, configure and initialize the backend as appropriate, then run `terraform validate` and generate a protected plan. Obtain the required human approval before any apply. The platform does not provide or automate these execution steps today.
+| Capability | Status |
+| --- | --- |
+| 51 provider module source directories | Integrated and selectable for export |
+| Module source ZIP with bootstrap/environment templates | Implemented; Terraform validation pending |
+| Network-baseline generation | Implemented with input validation |
+| Terraform format/init/validate for generated exports | Not run by the export API |
+| Remote state backend provisioning | Not implemented; operator must provision separately |
+| Plan approval, apply, destroy, inventory, drift and cost estimate | Not implemented |
+| Cloud credentials in API/export | Not accepted or included |
 
-No cloud resource is created by generating or downloading a package. The UI reports Terraform validation and plan as `Not run`, apply as disabled, and costs as unavailable.
-
-
-## Multi-cloud Terraform source integration — 2026-11-09
-
-The full multi-cloud Terraform implementation is linked at `infrastructure/terraform/multi-cloud` as a Git submodule, pinned to the reviewed source commit. It is not a replacement for this document's existing network-baseline generator. The platform API still only generates and validates the original network-baseline package; it does not execute the submodule's Terraform roots.
-
-The linked implementation currently contains 19 Azure, 16 AWS and 16 Google Cloud module directories, provider root compositions, dev/qa/staging/prod examples, bootstrap roots, OIDC/WIF pipeline templates and operational documentation. Treat all these modules as **integrated source / validation pending** until Terraform CI successfully initializes and validates them and security, sandbox plan/apply, recovery and provider-specific tests are completed.
-
-Use `git submodule update --init --recursive` after cloning. The parent repository workflow `.github/workflows/iac-multicloud-validation.yml` checks formatting and runs the imported repository's `scripts/terraform-validate.sh`.
-
-The source repository's deployment workflow is retained as source documentation, but is not exposed as an execution endpoint by this platform. Production apply/destroy remains unavailable through the platform. Do not advertise a module as deployed, tested or production-ready solely because its Terraform files are present.
+The imported Terraform CI workflow checks formatting and validates the pinned source tree. Source presence and successful ZIP generation are not evidence that every module is independently plan-ready or production-ready. Validate selected exports in an isolated environment, review module-specific required inputs and outputs, and obtain approvals before any separately managed deployment.
