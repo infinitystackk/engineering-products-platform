@@ -390,6 +390,34 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
         });
 
 
+        modelBuilder.Entity<InfrastructureExecutionJob>(entity =>
+        {
+            entity.ToTable("execution_jobs", "platform_iac", table =>
+            {
+                table.HasCheckConstraint("CK_iac_execution_jobs_Operation", "\"Operation\" IN ('validate')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Status", "\"Status\" IN ('pending', 'running', 'succeeded', 'failed')");
+                table.HasCheckConstraint("CK_iac_execution_jobs_Attempts", "\"Attempts\" >= 0");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.TenantId).HasColumnType("uuid");
+            entity.Property(x => x.WorkspaceId).HasColumnType("uuid");
+            entity.Property(x => x.Operation).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+            entity.Property(x => x.InputJson).IsRequired().HasColumnType("jsonb");
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.Property(x => x.Error).HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.Attempts).HasColumnType("integer");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.StartedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.CompletedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+            entity.HasIndex(x => x.WorkspaceId);
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne<InfrastructureWorkspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
         modelBuilder.Entity<InfrastructureWorkspace>(entity =>
         {
             entity.ToTable("workspaces", "platform_iac", table =>
