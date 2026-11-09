@@ -134,6 +134,7 @@ export default function DataOpsWorkspace() {
         <div className="ep-panel-footer"><span>Credentials are rejected in the definition; use platform-managed secret references.</span><div className="ep-actions"><button className="ep-secondary" disabled={busy} onClick={validate}>Validate definition</button><button className="ep-primary" disabled={busy || !projectId} onClick={createVersion}>{busy ? "Saving…" : "Save immutable version"} ↗</button></div></div>
       </section>
     </>}
+    <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">SECRET BINDINGS</span><h2>Tenant secret references</h2></div></div><p>Pipeline creation verifies both references exist in the current tenant's encrypted secret vault. Create or rotate values through the platform Secrets workspace; raw credentials are never stored in a pipeline definition.</p></section>
     <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">DELIVERY ROADMAP</span><h2>Next capabilities</h2></div></div><div className="ep-capabilities"><span>Data contracts</span><span>Quality execution</span><span>Immutable artifacts</span><span>OIDC deployments</span><span>GitHub Actions</span><span>Azure DevOps</span><span>Prometheus</span><span>Grafana</span></div><p>Provider execution adapters, durable pipeline runs, isolated Terraform state and production approvals are separate implementation stages; this workspace does not simulate those operations.</p></section>
   </div>;
 }

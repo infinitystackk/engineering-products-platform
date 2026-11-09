@@ -42,6 +42,15 @@ public static class DataOpsPipelineDefinitionValidator
         }
         catch (JsonException) { return new(false, ["Pipeline definition must contain valid JSON."], "", ""); }
     }
+    public static IReadOnlyList<string> GetSecretReferences(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return new[] { "source", "destination" }
+            .Select(name => document.RootElement.GetProperty(name).GetProperty("secretRef").GetString()!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     public static string Sha256(string json) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
     private static void ValidateConnector(JsonElement root, string name, List<string> errors)
     {

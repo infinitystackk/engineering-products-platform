@@ -81,6 +81,17 @@ public static class DataOpsEndpoints
         if (!validation.IsValid)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["definition"] = validation.Errors.ToArray() });
 
+        var secretReferences = DataOpsPipelineDefinitionValidator.GetSecretReferences(request.DefinitionJson);
+        var availableSecretNames = await db.Secrets.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && secretReferences.Contains(x.Name))
+            .Select(x => x.Name).ToListAsync(token);
+        var missingSecrets = secretReferences.Except(availableSecretNames, StringComparer.Ordinal).ToArray();
+        if (missingSecrets.Length > 0)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["secretRef"] = missingSecrets.Select(name => $"Secret reference '{name}' does not exist in this tenant's secret vault.").ToArray()
+            });
+
         if (await db.DataOpsPipelineVersions.AnyAsync(x => x.TenantId == tenantId &&
             x.ProjectId == request.ProjectId && x.Slug == slug && x.Version == request.Version, token))
             return Results.Conflict(new { error = "That pipeline slug and version already exists in this project." });

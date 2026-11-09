@@ -85,6 +85,19 @@ public sealed class DataOpsEndpointTests : IClassFixture<TestingWebApplicationFa
             Id = tenantId, Name = "DataOps test", Slug = $"dataops-{tenantId:N}",
             CreatedAtUtc = DateTimeOffset.UtcNow
         });
+        db.Secrets.AddRange(
+            new EngineeringProducts.Api.Secrets.Domain.PlatformSecret
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Name = "sales-source",
+                Ciphertext = "ciphertext", Nonce = "nonce", AuthenticationTag = "tag",
+                CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow
+            },
+            new EngineeringProducts.Api.Secrets.Domain.PlatformSecret
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Name = "analytics-target",
+                Ciphertext = "ciphertext", Nonce = "nonce", AuthenticationTag = "tag",
+                CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
         db.Projects.Add(new PlatformProject
         {
             Id = projectId, TenantId = tenantId, Slug = $"dataops-{tenantId:N}",
