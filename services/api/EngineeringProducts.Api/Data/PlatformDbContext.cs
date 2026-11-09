@@ -449,7 +449,6 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
                 table.HasCheckConstraint("CK_dataops_pipeline_runs_Status", "\"Status\" IN ('queued', 'running', 'succeeded', 'failed', 'cancel_requested', 'cancelled')");
                 table.HasCheckConstraint("CK_dataops_pipeline_runs_Attempts", "\"Attempts\" >= 0");
             });
-            entity.HasKey(x => x.Id);
             entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
             entity.Property(x => x.QualityResultsJson).HasColumnType("jsonb").IsRequired();
