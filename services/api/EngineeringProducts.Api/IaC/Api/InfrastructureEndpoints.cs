@@ -52,20 +52,6 @@ public static class InfrastructureEndpoints
         .RequireAuthorization()
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
-        /* DISABLED_UNPAID_EXPORT
-        endpoints.MapPost("/api/iac/modules/legacy-export", (JsonElement request, IConfiguration configuration) =>
-        {
-            var sourceRoot = configuration["IaC:SourceRoot"];
-            var result = InfrastructureModuleExportGenerator.Generate(request.GetRawText(), sourceRoot);
-            return result.IsValid
-                ? Results.Ok(result.Package)
-                : Results.BadRequest(new { errors = result.Errors });
-        })
-        .WithName("ExportInfrastructureModules")
-        .RequireAuthorization()
-        .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
-        */
-
         return endpoints;
     }
 }

@@ -72,7 +72,10 @@ jobs:
               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/devops-cicd/examples/pipeline-plan.json http://127.0.0.1:8080/api/devops/pipelines/validate | grep -q "true"
               curl --fail --silent -H "Content-Type: application/json" --data-binary @shared/templates/cloud-foundation-starter/1.0.0/template.json http://127.0.0.1:8080/api/product-factory/templates/validate | grep -q "true"
               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/iac/examples/dev-azure-network.plan.json http://127.0.0.1:8080/api/iac/plans/validate | grep -q "true"
-              curl --fail --silent -H "Content-Type: application/json" --data '{"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}' http://127.0.0.1:8080/api/iac/modules/export | grep -q "terraform-iac/module/azure/vnet/main.tf"
+              demo_status=$(curl --silent --output /tmp/iac-demo-auth.json --write-out "%{http_code}" -H "Content-Type: application/json" --data '{"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}' http://127.0.0.1:8080/api/iac/modules/demo-export)
+              test "$demo_status" = "401"
+              paid_status=$(curl --silent --output /tmp/iac-paid-auth.json --write-out "%{http_code}" -H "Content-Type: application/json" --data '{"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}' http://127.0.0.1:8080/api/iac/modules/export)
+              test "$paid_status" = "401"
               exit 0
             fi
             sleep 2

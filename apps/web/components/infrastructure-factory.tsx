@@ -134,7 +134,7 @@ export default function InfrastructureFactory() {
         setCatalogueConnected(true);
         const next = data.providers.find((item) => item.id === provider);
         if (next?.supportedRegions?.length) setRegion(next.supportedRegions[0]);
-        setSelectedModuleIds(next?.modules?.map((module) => module.id) ?? []);
+        setSelectedModuleIds(next?.modules?.slice(0, 3).map((module) => module.id) ?? []);
       })
       .catch(() => { if (active) setCatalogueConnected(false); });
     return () => { active = false; };
@@ -251,7 +251,7 @@ export default function InfrastructureFactory() {
     setModuleExportError("");
     setModuleExportRequiresLogin(false);
     const nextProvider = catalogue.providers.find((item) => item.id === next);
-    setSelectedModuleIds(nextProvider?.modules?.map((module) => module.id) ?? []);
+    setSelectedModuleIds(nextProvider?.modules?.slice(0, 3).map((module) => module.id) ?? []);
     if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
     setPackageResult(null);
     setErrors([]);
@@ -405,7 +405,7 @@ export default function InfrastructureFactory() {
       </div>
       <p className="ep-helper">Full download is locked until checkout and server-side payment verification are configured. No payment is collected by this page.</p>
       {moduleExport && <div className="iac-generated-package" aria-live="polite">
-        <div className="ep-panel-head"><div><span className="ep-eyebrow">TERRAFORM MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">FREE DEMO MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
         <p>{moduleExport.moduleIds.length} source modules · SHA-256 <code>{moduleExport.packageSha256}</code></p>
         <p>Archive root: terraform-iac/ · Terraform validation: not run · apply: disabled</p>
         <div className="iac-file-list">{Object.keys(moduleExport.files).sort().map((file) => <small key={file}>{file}</small>)}</div>
