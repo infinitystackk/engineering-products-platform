@@ -21,7 +21,7 @@ Status: **Foundation in progress**. The repository now includes versioned pipeli
 - `provider`: `azure`, `aws`, or `gcp`
 - `pipelineType`: `batch`
 - `source` and `destination`: connector, dataset and tenant secret reference
-- `transformations`: up to 50 typed steps (`sql`, `dbt`, `python`, `filter`, `join`, `aggregate`)
+- `transformations`: zero or one read-only SQL SELECT/WITH query (10,000 characters maximum)
 - `qualityRules`: up to 100 typed rules (`not-null`, `unique`, `accepted-values`, `range`, `freshness`, `row-count`)
 
 ## Deployment target API
@@ -39,7 +39,7 @@ A target request contains project/environment IDs, cloud provider, CI provider, 
 - The first real execution adapter moves rows between PostgreSQL-compatible endpoints (self-managed PostgreSQL, Azure Database for PostgreSQL, Amazon RDS for PostgreSQL and Cloud SQL for PostgreSQL). The connector secret value is an Npgsql connection string; set DataOps:AllowedDatabaseHosts to the exact hosts or approved domain suffixes the worker may reach.
 - Connector secret values are decrypted only inside the worker. They must contain PostgreSQL connection strings, and the destination table must already exist with compatible columns.
 - SQL transformations are read-only SELECT/WITH queries. Data is written in a destination transaction; supported quality rules run before commit. A quality failure rolls back the destination write.
-- Connector egress is fail-closed against DataOps:AllowedDatabaseHosts. Production connectors must use TLS. The Compose development worker defaults to the local db host.
+- Connector egress is fail-closed against DataOps:AllowedDatabaseHosts. Production connectors must use TLS with certificate and hostname verification (`SSL Mode=VerifyFull`). The Compose development worker defaults to the local db host.
 - Production environment runs remain blocked until shared approval workflow integration is complete.
 
 The first worker intentionally does not claim support for SQL Server, Redshift, BigQuery, Python, dbt, joins/filters/aggregations, streaming or scheduled runs. Definitions using those connectors/steps are rejected by the worker rather than reported as successful.

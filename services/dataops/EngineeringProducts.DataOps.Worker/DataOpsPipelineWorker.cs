@@ -59,14 +59,18 @@ public sealed class DataOpsPipelineWorker(
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await db.Database.ExecuteSqlRawAsync("""
             UPDATE platform_dataops.pipeline_runs
-            SET "Status" = CASE WHEN "Attempts" < 3 THEN 'queued' ELSE 'failed' END,
-                "Error" = CASE WHEN "Attempts" < 3
-                    THEN 'Recovered after worker interruption; run is eligible for retry.'
+            SET "Status" = CASE
+                    WHEN "Status" = 'cancel_requested' THEN 'cancelled'
+                    WHEN "Attempts" < 3 THEN 'queued'
+                    ELSE 'failed' END,
+                "Error" = CASE
+                    WHEN "Status" = 'cancel_requested' THEN 'Run cancelled during worker interruption.'
+                    WHEN "Attempts" < 3 THEN 'Recovered after worker interruption; run is eligible for retry.'
                     ELSE 'Worker interrupted the run repeatedly; manual retry is required.' END,
                 "StartedAtUtc" = NULL,
-                "CompletedAtUtc" = CASE WHEN "Attempts" < 3 THEN NULL ELSE now() END,
+                "CompletedAtUtc" = CASE WHEN "Status" = 'cancel_requested' OR "Attempts" >= 3 THEN now() ELSE NULL END,
                 "NextAttemptAtUtc" = now()
-            WHERE "Status" = 'running';
+            WHERE "Status" IN ('running', 'cancel_requested');
             """, token);
     }
 
@@ -246,10 +250,19 @@ public sealed class DataOpsPipelineWorker(
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             await UpdateRunAsync(runId, run => {
-                run.Status = "queued";
-                run.Error = "Worker shutdown interrupted execution; run is eligible for recovery.";
-                run.StartedAtUtc = null;
-                run.NextAttemptAtUtc = DateTimeOffset.UtcNow;
+                if (run.Status == "cancel_requested")
+                {
+                    run.Status = "cancelled";
+                    run.Error = "Run cancelled during worker shutdown.";
+                    run.CompletedAtUtc = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    run.Status = "queued";
+                    run.Error = "Worker shutdown interrupted execution; run is eligible for recovery.";
+                    run.StartedAtUtc = null;
+                    run.NextAttemptAtUtc = DateTimeOffset.UtcNow;
+                }
             }, CancellationToken.None);
             throw;
         }
@@ -307,8 +320,8 @@ public sealed class DataOpsPipelineWorker(
                 : builder.Host.Equals(allowed, StringComparison.OrdinalIgnoreCase));
         if (!hostAllowed)
             throw new PermanentPipelineException("Connector host is not present in DataOps:AllowedDatabaseHosts.");
-        if (environment.IsProduction() && builder.SslMode is SslMode.Disable or SslMode.Allow or SslMode.Prefer)
-            throw new PermanentPipelineException("Production PostgreSQL connectors must use SSL Mode=Require, VerifyCA or VerifyFull.");
+        if (environment.IsProduction() && builder.SslMode != SslMode.VerifyFull)
+            throw new PermanentPipelineException("Production PostgreSQL connectors must use SSL Mode=VerifyFull.");
         builder.Timeout = Math.Clamp(builder.Timeout, 5, 30);
         builder.CommandTimeout = Math.Clamp(builder.CommandTimeout, 5, 300);
         builder.Pooling = false;
