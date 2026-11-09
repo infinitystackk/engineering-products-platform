@@ -315,3 +315,19 @@ Launch-ready means: seller can onboard/publish/version; buyer can find/understan
 10. Public hosting/budget approval; staging remains ₹0.
 
 **End of requirements baseline.**
+
+---
+
+## Owner-approved MVP mode — 2026-11-10
+
+The owner has approved a **free-only MVP**.
+
+- Marketplace listings offered for acquisition in the MVP must be free.
+- Buyer acquisition must create a durable, server-side entitlement to the exact published release.
+- Every marketplace download must authorize the signed-in buyer against that entitlement and release.
+- **Checkout is disabled.** Paid listings, payment initiation, payment provider integrations, payment webhooks, refunds, payouts, publication fees and purchase commissions are out of MVP scope.
+- Do not show a fake checkout, payment form, simulated payment success or misleading purchase button. If paid functionality is visible in future UI, it must be clearly marked unavailable and must not create an order or entitlement.
+- Do not build payment infrastructure as a prerequisite for free acquisition.
+- Paid commerce can be reconsidered only through a separate explicit owner decision and requirements update.
+
+This decision supersedes the unresolved “free-only vs paid launch” item in Appendix B for the MVP. All other owner decisions remain open and must not be inferred.
