@@ -93,6 +93,7 @@ public sealed class DataOpsPipelineWorker(
         if (run is null)
         {
             await transaction.CommitAsync(token);
+            await UpdateQueueMetricsAsync(db, token);
             return null;
         }
         run.Status = "running";
@@ -102,11 +103,22 @@ public sealed class DataOpsPipelineWorker(
         run.Error = null;
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        await UpdateQueueMetricsAsync(db, token);
         return run.Id;
+    }
+
+    private static async Task UpdateQueueMetricsAsync(PlatformDbContext db, CancellationToken token)
+    {
+        var queued = db.DataOpsPipelineRuns.AsNoTracking().Where(x => x.Status == "queued");
+        var depth = await queued.CountAsync(token);
+        var oldest = await queued.OrderBy(x => x.CreatedAtUtc).Select(x => (DateTimeOffset?)x.CreatedAtUtc).FirstOrDefaultAsync(token);
+        var age = oldest.HasValue ? Math.Max(0, (long)(DateTimeOffset.UtcNow - oldest.Value).TotalSeconds) : 0;
+        DataOpsMetrics.SetQueue(depth, age);
     }
 
     private async Task ExecuteRunAsync(Guid runId, CancellationToken token)
     {
+        DataOpsMetrics.Started();
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
@@ -227,6 +239,7 @@ public sealed class DataOpsPipelineWorker(
             run.CompletedAtUtc = DateTimeOffset.UtcNow;
             run.Error = null;
             await db.SaveChangesAsync(token);
+            DataOpsMetrics.Completed(rowsRead, rowsWritten);
             logger.LogInformation("DataOps run {RunId} succeeded with {RowsWritten} rows.", runId, rowsWritten);
         }
         catch (PipelineCancelledException)
@@ -236,6 +249,7 @@ public sealed class DataOpsPipelineWorker(
                 run.Error = "Run cancelled by tenant administrator.";
                 run.CompletedAtUtc = DateTimeOffset.UtcNow;
             }, CancellationToken.None);
+            DataOpsMetrics.Cancelled();
         }
         catch (PermanentPipelineException exception)
         {
@@ -245,6 +259,7 @@ public sealed class DataOpsPipelineWorker(
                 if (exception.QualityResultsJson is not null) run.QualityResultsJson = exception.QualityResultsJson;
                 run.CompletedAtUtc = DateTimeOffset.UtcNow;
             }, CancellationToken.None);
+            DataOpsMetrics.Failed();
             logger.LogWarning("DataOps run {RunId} failed validation or quality policy.", runId);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -268,9 +283,11 @@ public sealed class DataOpsPipelineWorker(
         }
         catch (Exception exception)
         {
+            var retryScheduled = false;
             await UpdateRunAsync(runId, run => {
                 if (run.Attempts < MaximumAttempts)
                 {
+                    retryScheduled = true;
                     run.Status = "queued";
                     run.Error = "Transient connector failure; retry scheduled.";
                     run.NextAttemptAtUtc = DateTimeOffset.UtcNow.AddMinutes(run.Attempts);
@@ -283,7 +300,13 @@ public sealed class DataOpsPipelineWorker(
                     run.CompletedAtUtc = DateTimeOffset.UtcNow;
                 }
             }, CancellationToken.None);
+            if (retryScheduled) DataOpsMetrics.RetryScheduled();
+            else DataOpsMetrics.Failed();
             logger.LogWarning("DataOps run {RunId} connector failure: {ExceptionType}.", runId, exception.GetType().Name);
+        }
+        finally
+        {
+            DataOpsMetrics.Finished();
         }
     }
 
