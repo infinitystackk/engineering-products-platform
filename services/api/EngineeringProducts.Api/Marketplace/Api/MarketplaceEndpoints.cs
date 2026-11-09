@@ -19,7 +19,10 @@ public static class MarketplaceEndpoints
             if (string.IsNullOrWhiteSpace(subject))
                 return Results.Unauthorized();
 
-            var result = await service.AcquireAsync(slug, subject, cancellationToken);
+            var tenantId = Guid.TryParse(principal.FindFirstValue("tenant_id"), out var parsedTenantId)
+                ? parsedTenantId
+                : (Guid?)null;
+            var result = await service.AcquireAsync(slug, subject, tenantId, cancellationToken);
             if (result.NotFound)
                 return Results.NotFound(new { error = "This free listing or published release is not available." });
             if (result.Conflict || result.Value is null)
