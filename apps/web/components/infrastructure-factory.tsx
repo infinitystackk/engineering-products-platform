@@ -34,6 +34,17 @@ type InfrastructureWorkspace = {
     approvalRequired: boolean;
   };
 };
+type InfrastructureValidationJob = {
+  id: string;
+  workspaceId: string;
+  operation: string;
+  status: "pending" | "running" | "succeeded" | "failed";
+  attempts: number;
+  resultJson: string | null;
+  error: string | null;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+};
 type GeneratedPackage = {
   configurationId: string;
   provider: ProviderId;
@@ -78,6 +89,7 @@ export default function InfrastructureFactory() {
   const [workspaces, setWorkspaces] = useState<InfrastructureWorkspace[]>([]);
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
+  const [validationJob, setValidationJob] = useState<InfrastructureValidationJob | null>(null);
   const selectedProvider = catalogue.providers.find((item) => item.id === provider) ?? fallbackCatalogue.providers[0];
   const fileNames = useMemo(() => packageResult ? Object.keys(packageResult.files).sort() : [], [packageResult]);
 
@@ -112,6 +124,22 @@ export default function InfrastructureFactory() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!validationJob || (validationJob.status !== "pending" && validationJob.status !== "running")) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/iac/workspaces/${validationJob.workspaceId}/jobs/${validationJob.id}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Validation job status could not be refreshed.");
+        const next = await response.json() as InfrastructureValidationJob;
+        if (active) setValidationJob(next);
+      } catch (error) {
+        if (active) setWorkspaceError(error instanceof Error ? error.message : "Validation job status is unavailable.");
+      }
+    }, 1500);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [validationJob]);
+
   const refreshWorkspaces = async () => {
     const response = await fetch("/api/iac/workspaces", { cache: "no-store" });
     if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Sign in with a tenant administrator account to manage saved workspaces." : "Saved infrastructure workspaces could not be refreshed.");
@@ -143,6 +171,21 @@ export default function InfrastructureFactory() {
       setWorkspaceError(error instanceof Error ? error.message : "Infrastructure workspace API is unavailable.");
     } finally {
       setSavingWorkspace(false);
+    }
+  };
+
+  const validateWorkspace = async (workspace: InfrastructureWorkspace) => {
+    setWorkspaceError("");
+    try {
+      const response = await fetch(`/api/iac/workspaces/${workspace.id}/jobs/validate`, { method: "POST" });
+      const data = await response.json() as InfrastructureValidationJob & { error?: string; jobId?: string };
+      if (!response.ok) {
+        setWorkspaceError(data.error || "Terraform validation could not be queued.");
+        return;
+      }
+      setValidationJob(data);
+    } catch (error) {
+      setWorkspaceError(error instanceof Error ? error.message : "Infrastructure validation worker is unavailable.");
     }
   };
 
@@ -295,9 +338,15 @@ export default function InfrastructureFactory() {
       <div className="ep-panel-head"><div><span className="ep-eyebrow">PERSISTED TENANT WORKSPACES</span><h2>Saved infrastructure configurations</h2></div><span className="ep-badge">{workspaces.length} active</span></div>
       {workspaces.length ? <div className="iac-capability-list">{workspaces.map((workspace) => <article key={workspace.id}>
         <span><strong>{workspace.name}</strong><small>{providerLabels[workspace.provider]} · {workspace.environment} · {workspace.region} · SHA-256 {workspace.packageSha256.slice(0, 12)}…</small></span>
-        <span className="ep-action-row"><button className="ep-secondary" type="button" onClick={() => loadWorkspace(workspace)}>Load</button><button className="ep-secondary" type="button" onClick={() => archiveWorkspace(workspace.id)}>Archive</button></span>
+        <span className="ep-action-row"><button className="ep-secondary" type="button" onClick={() => loadWorkspace(workspace)}>Load</button><button className="ep-secondary" type="button" onClick={() => validateWorkspace(workspace)} disabled={validationJob?.workspaceId === workspace.id && (validationJob.status === "pending" || validationJob.status === "running")}>Validate</button><button className="ep-secondary" type="button" onClick={() => archiveWorkspace(workspace.id)}>Archive</button></span>
       </article>)}</div> : <p className="ep-helper">No saved workspaces are available for this tenant. Save the current validated configuration to create one.</p>}
-      <p className="ep-disclaimer">Saved configurations are tenant-scoped and audited. They are configuration records only: no Terraform plan, apply, cloud connection or deployment is run.</p>
+      {validationJob && <div className="iac-validation-result" role="status" aria-live="polite">
+        <strong>Terraform validation · {validationJob.status}</strong>
+        <small>Job {validationJob.id} · attempt {validationJob.attempts}</small>
+        {validationJob.error && <p role="alert">{validationJob.error}</p>}
+        {validationJob.resultJson && <pre>{validationJob.resultJson}</pre>}
+      </div>}
+      <p className="ep-disclaimer">Validation runs in a separate non-privileged worker container with no cloud credentials. It executes terraform fmt, init with backend disabled, and validate only. Plan, apply, destroy and cloud API access are not enabled.</p>
     </section>
 
     <section className="ep-panel iac-capabilities">
