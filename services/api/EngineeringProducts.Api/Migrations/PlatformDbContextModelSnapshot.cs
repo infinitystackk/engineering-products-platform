@@ -584,6 +584,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.RevocationReason).HasMaxLength(500).HasColumnType("character varying(500)");
             entity.HasKey(x => x.Id).HasName("PK_entitlements");
             entity.HasIndex(x => new { x.BuyerSubjectId, x.ProductReleaseId }).IsUnique().HasDatabaseName("IX_entitlements_BuyerSubjectId_ProductReleaseId");
+            entity.HasIndex(x => x.ProductReleaseId).HasDatabaseName("IX_entitlements_ProductReleaseId");
             entity.HasIndex(x => new { x.BuyerSubjectId, x.AcquiredAtUtc }).HasDatabaseName("IX_entitlements_BuyerSubjectId_AcquiredAtUtc");
             entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_entitlements_product_releases_ProductReleaseId").IsRequired();
