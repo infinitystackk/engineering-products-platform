@@ -39,6 +39,17 @@ public sealed class DataOpsRunEndpointTests : IClassFixture<TestingWebApplicatio
         var same = await duplicateResponse.Content.ReadFromJsonAsync<RunResponse>();
         Assert.Equal(run.Id, same!.Id);
 
+        using var cancel = Authenticated(HttpMethod.Post, $"/api/dataops/runs/{run.Id}/cancel", tenantId);
+        var cancelResponse = await _client.SendAsync(cancel);
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
+        var cancelled = await cancelResponse.Content.ReadFromJsonAsync<RunResponse>();
+        Assert.Equal("cancelled", cancelled!.Status);
+
+        using var history = Authenticated(HttpMethod.Get, $"/api/dataops/pipelines/{pipelineId}/runs", tenantId);
+        var historyResponse = await _client.SendAsync(history);
+        historyResponse.EnsureSuccessStatusCode();
+        Assert.Single(await historyResponse.Content.ReadFromJsonAsync<List<RunResponse>>() ?? []);
+
         using var crossTenant = Authenticated(HttpMethod.Get, $"/api/dataops/runs/{run.Id}", Guid.NewGuid());
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(crossTenant)).StatusCode);
     }

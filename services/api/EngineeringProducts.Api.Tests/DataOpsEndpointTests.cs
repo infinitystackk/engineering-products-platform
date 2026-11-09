@@ -20,6 +20,21 @@ public sealed class DataOpsEndpointTests : IClassFixture<TestingWebApplicationFa
     }
 
     [Fact]
+    public async Task Pipeline_validation_rejects_connectors_and_steps_without_an_execution_adapter()
+    {
+        var (tenantId, _) = await SeedProjectAsync();
+        var invalidDefinition = ValidDefinition.Replace("\"connector\":\"postgres\"", "\"connector\":\"bigquery\"")
+            .Replace("\"type\":\"sql\"", "\"type\":\"python\"");
+        using var request = Authenticated(HttpMethod.Post, "/api/dataops/pipelines/validate", tenantId);
+        request.Content = JsonContent.Create(new { definitionJson = invalidDefinition });
+        var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<ValidationResponse>();
+        Assert.NotNull(result);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
     public async Task Pipeline_versions_are_immutable_and_scoped_to_the_tenant_project()
     {
         var (tenantId, projectId) = await SeedProjectAsync();
@@ -134,10 +149,12 @@ public sealed class DataOpsEndpointTests : IClassFixture<TestingWebApplicationFa
     private const string ValidDefinition = """
     {"schemaVersion":"1.0","provider":"azure","pipelineType":"batch",
      "source":{"connector":"postgres","dataset":"sales.orders","secretRef":"sales-source"},
-     "transformations":[{"id":"clean-orders","type":"sql","query":"select * from source"}],
+     "transformations":[{"id":"clean-orders","type":"sql","query":"select * from sales.orders"}],
      "destination":{"connector":"postgres","dataset":"analytics.orders","secretRef":"analytics-target"},
      "qualityRules":[{"id":"order-id-required","type":"not-null","column":"order_id"}]}
     """;
+
+    private sealed record ValidationResponse(bool IsValid, IReadOnlyList<string> Errors, string Provider, string PipelineType);
 
     private sealed record PipelineResponse(Guid Id, Guid ProjectId, string Slug, string Name,
         int Version, string Provider, string PipelineType, string DefinitionSha256,
