@@ -83,7 +83,7 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 ReadList(x.listing.PrerequisitesJson), ReadList(x.listing.CompatibilityJson), ReadList(x.listing.EvidenceUrlsJson),
                 ReadList(x.listing.RequiredPermissionsJson), ReadList(x.listing.ThirdPartyDependenciesJson),
                 ReadList(x.listing.DeliverablesJson), ReadList(x.listing.ExclusionsJson),
-                x.listing.SupportPolicy, x.listing.TestScope, x.listing.RequiredCosts, x.listing.RollbackSteps,
+                x.listing.SupportPolicy, x.listing.TestScope, x.listing.RequiredCosts, x.listing.RollbackSteps, x.listing.RiskClassification,
                 x.listing.SellerRightsConfirmed, x.listing.ContentSafetyConfirmed,
                 x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
                 x.listing.LicenseTermsUrl, x.listing.ReleaseNotes, vendor?.Slug, vendor?.BusinessName);
@@ -115,7 +115,7 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             ReadList(row.listing.PrerequisitesJson), ReadList(row.listing.CompatibilityJson), ReadList(row.listing.EvidenceUrlsJson),
             ReadList(row.listing.RequiredPermissionsJson), ReadList(row.listing.ThirdPartyDependenciesJson),
             ReadList(row.listing.DeliverablesJson), ReadList(row.listing.ExclusionsJson),
-            row.listing.SupportPolicy, row.listing.TestScope, row.listing.RequiredCosts, row.listing.RollbackSteps,
+            row.listing.SupportPolicy, row.listing.TestScope, row.listing.RequiredCosts, row.listing.RollbackSteps, row.listing.RiskClassification,
             row.listing.SellerRightsConfirmed, row.listing.ContentSafetyConfirmed,
             row.listing.PricingModel, row.listing.PriceAmount, row.listing.Currency, row.listing.LicenseName,
             row.listing.LicenseTermsUrl, row.listing.ReleaseNotes, vendor?.Slug, vendor?.BusinessName);
