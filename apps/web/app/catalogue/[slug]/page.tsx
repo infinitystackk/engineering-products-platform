@@ -27,6 +27,8 @@ type ProductDetail = {
   testScope: string;
   requiredCosts: string;
   rollbackSteps: string;
+  sellerRightsConfirmed: boolean;
+  contentSafetyConfirmed: boolean;
   licenseName: string;
   licenseTermsUrl: string | null;
   releaseNotes: string;
@@ -119,7 +121,7 @@ export default async function CatalogueProductPage({ params }: { params: Promise
         </div>
         <div className="detail-panel">
           <h2>Trust and operating requirements</h2>
-          <h3>Validation evidence</h3><ul>{product.evidenceUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">Open evidence</a></li>)}</ul>
+          <h3>Seller-supplied evidence</h3><p>Evidence links and product claims are supplied by the publisher; they are not an Enginexa security certification.</p><ul>{product.evidenceUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">Open evidence</a></li>)}</ul>
           <h3>Test scope</h3><p>{product.testScope}</p>
           <h3>Required permissions</h3><ul>{product.requiredPermissions.map(value => <li key={value}>{value}</li>)}</ul>
           <h3>Estimated external costs</h3><p>{product.requiredCosts}</p>
@@ -130,6 +132,7 @@ export default async function CatalogueProductPage({ params }: { params: Promise
           <p><strong>License:</strong> {product.licenseName}</p>
           {product.licenseTermsUrl && <p><a href={product.licenseTermsUrl} target="_blank" rel="noreferrer">Read license terms</a></p>}
           <p><strong>Support policy:</strong> {product.supportPolicy}</p>
+          <p><strong>Publisher declarations:</strong> {product.sellerRightsConfirmed && product.contentSafetyConfirmed ? "Rights and content-safety declarations supplied" : "Declarations unavailable"}</p>
           <p><strong>Release notes:</strong> {product.releaseNotes || "No release notes supplied."}</p>
           <p><strong>Publisher:</strong> {product.vendorName || "Enginexa catalogue"}</p>
           {product.vendorSlug && <a href={"/vendors/" + product.vendorSlug}>View publisher profile</a>}
