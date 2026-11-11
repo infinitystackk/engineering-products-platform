@@ -7,14 +7,15 @@ type Listing = {
   listingType: string; submissionStatus: string; isPublished: boolean; tags: string[]; screenshots: string[];
   documentationUrls: string[]; supportedPlatforms: string[]; dependencies: string[]; pricingModel: string;
   priceAmount: number | null; currency: string; licenseName: string; licenseTermsUrl: string | null;
-  releaseNotes: string; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
+  releaseNotes: string; prerequisites: string[]; compatibility: string[]; evidenceUrls: string[]; requiredPermissions: string[]; thirdPartyDependencies: string[]; deliverables: string[]; exclusions: string[]; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
 };
 type ListingForm = {
   slug: string; name: string; description: string; category: string; summary: string; tags: string;
   screenshots: string; documentationUrls: string; supportedPlatforms: string; dependencies: string;
+  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string;
   pricingModel: string; priceAmount: string; currency: string; licenseName: string; licenseTermsUrl: string; releaseNotes: string;
 };
-const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
+const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", prerequisites: "", compatibility: "", evidenceUrls: "", requiredPermissions: "", thirdPartyDependencies: "", deliverables: "", exclusions: "", supportPolicy: "", testScope: "", requiredCosts: "", rollbackSteps: "", pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: "no-store", headers: { ...(init?.headers || {}), ...(init?.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}) } });
   if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.title || body.error || ("Request failed (" + response.status + ")")); }
@@ -54,7 +55,7 @@ export default function VendorWorkspacePage() {
     setForm({
       slug: row.slug, name: row.name, description: row.description, category: row.category, summary: row.summary,
       tags: join(row.tags), screenshots: join(row.screenshots), documentationUrls: join(row.documentationUrls),
-      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), pricingModel: row.pricingModel,
+      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), prerequisites: join(row.prerequisites), compatibility: join(row.compatibility), evidenceUrls: join(row.evidenceUrls), requiredPermissions: join(row.requiredPermissions), thirdPartyDependencies: join(row.thirdPartyDependencies), deliverables: join(row.deliverables), exclusions: join(row.exclusions), supportPolicy: row.supportPolicy, testScope: row.testScope, requiredCosts: row.requiredCosts, rollbackSteps: row.rollbackSteps, pricingModel: row.pricingModel,
       priceAmount: row.priceAmount === null ? "" : String(row.priceAmount), currency: row.currency, licenseName: row.licenseName,
       licenseTermsUrl: row.licenseTermsUrl || "", releaseNotes: row.releaseNotes
     });
@@ -75,7 +76,7 @@ export default function VendorWorkspacePage() {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     const payload = {
       ...form, tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
-      supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies),
+      supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies), prerequisites: split(form.prerequisites), compatibility: split(form.compatibility), evidenceUrls: split(form.evidenceUrls), requiredPermissions: split(form.requiredPermissions), thirdPartyDependencies: split(form.thirdPartyDependencies), deliverables: split(form.deliverables), exclusions: split(form.exclusions),
       priceAmount: null, currency: "USD"
     };
     try {
