@@ -19,6 +19,17 @@ public sealed class CatalogueListing
     public string DocumentationUrlsJson { get; set; } = "[]";
     public string SupportedPlatformsJson { get; set; } = "[]";
     public string DependenciesJson { get; set; } = "[]";
+    public string PrerequisitesJson { get; set; } = "[]";
+    public string CompatibilityJson { get; set; } = "[]";
+    public string EvidenceUrlsJson { get; set; } = "[]";
+    public string RequiredPermissionsJson { get; set; } = "[]";
+    public string ThirdPartyDependenciesJson { get; set; } = "[]";
+    public string DeliverablesJson { get; set; } = "[]";
+    public string ExclusionsJson { get; set; } = "[]";
+    public string SupportPolicy { get; set; } = string.Empty;
+    public string TestScope { get; set; } = string.Empty;
+    public string RequiredCosts { get; set; } = string.Empty;
+    public string RollbackSteps { get; set; } = string.Empty;
     public string PricingModel { get; set; } = "free";
     public decimal? PriceAmount { get; set; }
     public string Currency { get; set; } = "USD";
