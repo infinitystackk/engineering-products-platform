@@ -43,8 +43,10 @@ export default function MarketplaceAcquireButton({ slug }: { slug: string }) {
 
   return <div className="marketplace-acquire">
     {acquired
-      ? <><strong role="status">Added to your library.</strong><a href="/library">Open buyer library ↗</a></>
-      : <button type="button" onClick={acquire} disabled={busy}>{busy ? "Adding…" : "Get for free"}</button>}
+      ? <><strong role="status">Already in your library.</strong><a href="/library">Open buyer library ↗</a></>
+      : revoked
+        ? <strong role="status">Access to this release has been revoked. Contact support for assistance.</strong>
+        : <button type="button" onClick={acquire} disabled={busy}>{busy ? "Adding…" : "Get for free"}</button>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
