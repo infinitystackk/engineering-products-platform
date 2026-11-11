@@ -1,0 +1,132 @@
+name: Infrastructure provider export validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/infrastructure-provider-export-validation.yml"
+      - ".gitmodules"
+      - "infrastructure/terraform/multi-cloud"
+      - "services/api/EngineeringProducts.Api/IaC/InfrastructureModuleExportGenerator.cs"
+      - "services/api/EngineeringProducts.Api.Tests/InfrastructureModuleExportGeneratorTests.cs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-export-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-complete-provider-exports:
+    name: Generate and validate exact provider ZIPs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out platform and pinned Terraform source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          submodules: recursive
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Generate full provider archives from the pinned source
+        env:
+          ENGINEXA_TERRAFORM_SOURCE_ROOT: ${{ github.workspace }}/infrastructure/terraform/multi-cloud
+          ENGINEXA_PROVIDER_EXPORT_OUTPUT_DIR: ${{ runner.temp }}/enginexa-provider-exports
+        run: |
+          set -euo pipefail
+          dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj \
+            --configuration Release \
+            --filter "FullyQualifiedName~Exports_complete_provider_source_from_pinned_submodule"
+
+      - name: Validate each exact extracted provider archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TF_IN_AUTOMATION=1
+          export TF_INPUT=0
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/terraform-plugin-cache"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+          export_root="$RUNNER_TEMP/enginexa-provider-exports"
+          validation_root="$RUNNER_TEMP/enginexa-provider-validation"
+          mkdir -p "$validation_root"
+
+          for provider in azure aws gcp; do
+            source_zip="$export_root/$provider.zip"
+            test -s "$source_zip"
+            source_zip_sha256="$(sha256sum "$source_zip" | awk '{print $1}')"
+            extract_root="$validation_root/$provider"
+            mkdir -p "$extract_root"
+            unzip -q "$source_zip" -d "$extract_root"
+            provider_root="$extract_root/terraform-iac/providers/$provider"
+            test -f "$provider_root/main.tf"
+            test -f "$provider_root/variables.tf"
+            test -f "$provider_root/provider.tf"
+            test -f "$provider_root/backend.tf"
+            test -f "$provider_root/versions.tf"
+
+            echo "Validating exact $provider archive source: $source_zip_sha256"
+            terraform -chdir="$provider_root" fmt -check -recursive
+
+            for config in "$provider_root" "$provider_root"/module/*; do
+              [[ -d "$config" ]] || continue
+              compgen -G "$config/*.tf" >/dev/null || continue
+              echo "Initializing and validating $config"
+              terraform -chdir="$config" init -backend=false -input=false -no-color
+              terraform -chdir="$config" validate -no-color
+            done
+
+            for example in "$provider_root"/environment/*.tfvars.example; do
+              [[ -f "$example" ]] || continue
+              formatted_file="$RUNNER_TEMP/$(basename "$example" .example)"
+              cp "$example" "$formatted_file"
+              terraform fmt -check "$formatted_file"
+            done
+
+            module_ids="$(find "$provider_root/module" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste -sd ', ' -)"
+            module_count="$(find "$provider_root/module" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+            terraform_version="$(terraform version | head -n 1)"
+            cat > "$extract_root/terraform-iac/VALIDATION_REPORT.md" <<REPORT
+          # Terraform export validation report
+
+          - Status: PASSED
+          - Terraform version: $terraform_version
+          - Source revision: 9edf5fb13b0fcd230f8dad406320202f513da6c6
+          - Provider: $provider
+          - Modules validated: $module_count
+          - Module IDs: $module_ids
+          - Source ZIP SHA-256 validated: $source_zip_sha256
+          - terraform fmt -check -recursive: PASSED
+          - terraform init -backend=false: PASSED for provider root and each module
+          - terraform validate: PASSED for provider root and each module
+          - Environment tfvars example formatting: PASSED
+          - Plan/apply/destroy: NOT RUN and not enabled
+          - Cloud credentials or cloud APIs: NOT used
+
+          This report applies to the exact source ZIP above. Validation does not imply production approval or deployment readiness.
+          REPORT
+
+            mkdir -p "$export_root/validated"
+            (cd "$extract_root" && zip -qr "$export_root/validated/$provider-validated.zip" terraform-iac)
+            sha256sum "$export_root/validated/$provider-validated.zip"
+          done
+
+      - name: Publish validated provider export artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: enginexa-validated-provider-exports
+          path: ${{ runner.temp }}/enginexa-provider-exports/validated/*-validated.zip
+          if-no-files-found: error
+          retention-days: 7
