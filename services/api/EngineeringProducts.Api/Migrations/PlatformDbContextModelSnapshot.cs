@@ -114,6 +114,7 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.TestScope).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
             entity.Property(x => x.RequiredCosts).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
             entity.Property(x => x.RollbackSteps).IsRequired().HasMaxLength(4000).HasDefaultValue("").HasColumnType("character varying(4000)");
+            entity.Property(x => x.RiskClassification).IsRequired().HasMaxLength(32).HasDefaultValue("").HasColumnType("character varying(32)");
             entity.Property(x => x.PricingModel).IsRequired().HasMaxLength(24).HasDefaultValue("free").HasColumnType("character varying(24)");
             entity.Property(x => x.PriceAmount).HasPrecision(12, 2).HasColumnType("numeric(12,2)");
             entity.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("USD").HasColumnType("character varying(3)");
