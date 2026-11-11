@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import MarketplaceDownloadButton from "@/components/marketplace-download-button";
 
+type DownloadHistoryItem = { id: string; productReleaseId: string; slug: string; productName: string; version: string; outcome: "succeeded" | "denied"; occurredAtUtc: string };
+
 type LibraryItem = {
   entitlementId: string;
   productReleaseId: string;
@@ -15,6 +17,7 @@ type LibraryItem = {
 
 export default function BuyerLibrary() {
   const [items, setItems] = useState<LibraryItem[]>([]);
+  const [history, setHistory] = useState<DownloadHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(true);
   const [error, setError] = useState("");
