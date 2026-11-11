@@ -193,3 +193,11 @@ footer{display:flex;justify-content:space-between;padding:27px 0;font-size:8px;c
 .buyer-library-item a{white-space:nowrap}
 .buyer-library-item>div>span.eyebrow{color:#69863e}
 @media(max-width:640px){.buyer-library-item{align-items:flex-start;flex-direction:column}.buyer-library-item a{width:100%}.buyer-library-hero{padding-top:42px}}
+
+.marketplace-download{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.marketplace-download button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:7px;background:var(--ink);color:var(--green);font:700 12px Manrope,sans-serif;cursor:pointer}
+.marketplace-download button:disabled{opacity:.6;cursor:wait}
+.marketplace-download p{margin:0;color:#a33f3f;font-size:13px}
+.catalogue-detail .detail-panel h3{margin:22px 0 8px;font:700 14px Manrope,sans-serif}
+.catalogue-detail .detail-panel ul{padding-left:20px}
+.catalogue-detail .detail-panel li{margin:6px 0;color:var(--muted);line-height:1.6}
