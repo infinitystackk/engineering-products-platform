@@ -101,6 +101,17 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.DocumentationUrlsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
             entity.Property(x => x.SupportedPlatformsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
             entity.Property(x => x.DependenciesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.PrerequisitesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.CompatibilityJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.EvidenceUrlsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.RequiredPermissionsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.ThirdPartyDependenciesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.DeliverablesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.ExclusionsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
+            entity.Property(x => x.SupportPolicy).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
+            entity.Property(x => x.TestScope).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
+            entity.Property(x => x.RequiredCosts).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
+            entity.Property(x => x.RollbackSteps).IsRequired().HasMaxLength(4000).HasDefaultValue("").HasColumnType("character varying(4000)");
             entity.Property(x => x.PricingModel).IsRequired().HasMaxLength(24).HasDefaultValue("free").HasColumnType("character varying(24)");
             entity.Property(x => x.PriceAmount).HasPrecision(12, 2).HasColumnType("numeric(12,2)");
             entity.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("USD").HasColumnType("character varying(3)");
