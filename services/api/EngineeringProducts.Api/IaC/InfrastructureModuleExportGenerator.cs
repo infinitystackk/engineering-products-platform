@@ -163,6 +163,8 @@ public static class InfrastructureModuleExportGenerator
                 : new HashSet<string>(StringComparer.Ordinal);
             if (includeProviderSource && ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
             {
+                foreach (var generatedFile in files.Keys.Where(path => path.StartsWith("terraform-iac/bootstrap/", StringComparison.Ordinal) || path.StartsWith($"terraform-iac/module/{provider}/", StringComparison.Ordinal)).ToArray())
+                    files.Remove(generatedFile);
                 foreach (var requiredFile in new[] { "main.tf", "variables.tf", "provider.tf", "backend.tf", "versions.tf" })
                     if (!File.Exists(Path.Combine(providerRoot, requiredFile)))
                         errors.Add($"Complete provider root is missing required file '{requiredFile}'.");
@@ -205,7 +207,7 @@ public static class InfrastructureModuleExportGenerator
                     "The complete original provider root is preserved under `providers/" + provider + "`. " +
                     "It includes the provider root composition, typed variables, provider/backend/version configuration, environment examples, and all module source directories. " +
                     "Run Terraform from that provider directory after reviewing and supplying environment values and configuring the backend. " +
-                    "The generated `bootstrap/` directory is a separate review scaffold and does not replace this source composition.\n\n" +
+                    "\n" +
                     "Pinned source revision: 9edf5fb13b0fcd230f8dad406320202f513da6c6\n";
                 files["terraform-iac/README.md"] =
                     "# Full " + provider!.ToUpperInvariant() + " Terraform source export\n\n" +
@@ -213,7 +215,6 @@ public static class InfrastructureModuleExportGenerator
                     "## Authoritative Terraform root\n\n" +
                     "Use `providers/" + provider + "` as the source root. It preserves the original `main.tf`, typed `variables.tf`, provider and backend configuration, version constraints, environment examples, and every provider module directory.\n\n" +
                     "Review the selected environment example, supply all required values, configure the backend and identity, then run Terraform validation in an isolated environment.\n\n" +
-                    "The `bootstrap/` folder is a generated review scaffold only; it is not the authoritative provider composition.\n\n" +
                     "## Provenance and validation\n\n" +
                     "Pinned source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`. Terraform CLI validation was not run by this export endpoint. See `VALIDATION_REPORT.md`. No plan, apply, destroy, or cloud API operation was run.\n";
                 files["terraform-iac/VALIDATION_REPORT.md"] =
