@@ -7,11 +7,24 @@ using Microsoft.EntityFrameworkCore;
 namespace EngineeringProducts.Api.Marketplace.Application;
 
 public sealed record MarketplaceDownload(Stream Content, string FileName);
+public sealed record BuyerDownloadHistoryItem(Guid Id, Guid ProductReleaseId, string Slug, string ProductName, string Version, string Outcome, DateTimeOffset OccurredAtUtc);
 
 public sealed class MarketplaceDownloadService(
     PlatformDbContext dbContext,
     IProductArtifactStore artifactStore)
 {
+    public async Task<IReadOnlyList<BuyerDownloadHistoryItem>> GetHistoryAsync(string buyerSubjectId, CancellationToken token)
+    {
+        return await (
+            from audit in dbContext.MarketplaceDownloadAudits.AsNoTracking()
+            join release in dbContext.ProductReleases.AsNoTracking() on audit.ProductReleaseId equals release.Id
+            join product in dbContext.Products.AsNoTracking() on release.ProductId equals product.Id
+            where audit.BuyerSubjectId == buyerSubjectId
+            orderby audit.OccurredAtUtc descending
+            select new BuyerDownloadHistoryItem(audit.Id, release.Id, product.Slug, product.Name, release.Version, audit.Outcome, audit.OccurredAtUtc)
+        ).Take(100).ToListAsync(token);
+    }
+
     private async Task RecordDeniedAsync(Guid releaseId, string subjectId, Guid? tenantId, CancellationToken token)
     {
         dbContext.AuditEvents.Add(new PlatformAuditEvent
