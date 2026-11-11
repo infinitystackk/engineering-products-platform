@@ -176,6 +176,42 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         Assert.Equal("denied", deniedEvents[0].Outcome);
     }
 
+    [Fact]
+    public async Task Revoked_entitlement_and_hidden_listing_block_downloads()
+    {
+        var slug = await SeedPublishedProductAsync("free");
+        using var acquire = AuthenticatedRequest(HttpMethod.Post, "/api/marketplace/products/" + slug + "/acquire", "buyer-revocation-test");
+        Assert.Equal(HttpStatusCode.Created, (await _client.SendAsync(acquire)).StatusCode);
+
+        Guid releaseId;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var productId = await db.Products.Where(x => x.Slug == slug).Select(x => x.Id).SingleAsync();
+            releaseId = await db.ProductReleases.Where(x => x.ProductId == productId).Select(x => x.Id).SingleAsync();
+            var entitlement = await db.ProductEntitlements.SingleAsync(x => x.BuyerSubjectId == "buyer-revocation-test" && x.ProductReleaseId == releaseId);
+            entitlement.Status = "revoked";
+            await db.SaveChangesAsync();
+        }
+
+        using var revokedRequest = AuthenticatedRequest(HttpMethod.Get, "/api/marketplace/releases/" + releaseId + "/download", "buyer-revocation-test");
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(revokedRequest)).StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var productId = await db.Products.Where(x => x.Slug == slug).Select(x => x.Id).SingleAsync();
+            var entitlement = await db.ProductEntitlements.SingleAsync(x => x.BuyerSubjectId == "buyer-revocation-test" && x.ProductReleaseId == releaseId);
+            entitlement.Status = "active";
+            var listing = await db.CatalogueListings.SingleAsync(x => x.ProductId == productId);
+            listing.IsPublished = false;
+            await db.SaveChangesAsync();
+        }
+
+        using var hiddenRequest = AuthenticatedRequest(HttpMethod.Get, "/api/marketplace/releases/" + releaseId + "/download", "buyer-revocation-test");
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(hiddenRequest)).StatusCode);
+    }
+
     private async Task<string> SeedPublishedProductAsync(string pricingModel, decimal? priceAmount = null)
     {
         var now = DateTimeOffset.UtcNow;
