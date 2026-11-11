@@ -24,7 +24,7 @@ public sealed record VendorListingResponse(
     decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes,
     string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions,
     string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
-    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps,
+    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, string RiskClassification,
     bool SellerRightsConfirmed, bool ContentSafetyConfirmed,
     string ProductLifecycleStatus, string? LatestPublishedVersion, DateTimeOffset UpdatedAtUtc);
 public sealed record VendorProfileWriteRequest(string BusinessName, string? Website, string Description);
