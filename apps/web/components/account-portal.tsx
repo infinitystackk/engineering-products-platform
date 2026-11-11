@@ -205,6 +205,6 @@ export default function AccountPortal() {
       {notice && <p className="account-notice" role="status">{notice}</p>}
       <p className="account-security">Session tokens are held only in an HTTP-only, same-site cookie. Registration and password login are available only in Development/Testing until a production identity provider is configured.</p>
     </section>
-    <footer className="account-footer"><span>Engineering Products Platform</span><span>Secure workspace · Customer and vendor accounts</span></footer>
+    <footer className="account-footer"><span>Enginexa</span><span>Secure workspace · Buyer and publisher accounts</span></footer>
   </main>;
 }
