@@ -159,9 +159,7 @@ export default function VendorWorkspacePage() {
         <label>Rollback steps *<textarea required rows={3} maxLength={4000} value={form.rollbackSteps} onChange={e => update("rollbackSteps", e.target.value)} /></label>
         <label>Screenshots (HTTPS URLs)<textarea rows={2} value={form.screenshots} onChange={e => update("screenshots", e.target.value)} /></label>
         <label>Documentation URLs (HTTPS)<textarea rows={2} value={form.documentationUrls} onChange={e => update("documentationUrls", e.target.value)} /></label>
-        <label>Pricing model<select value={form.pricingModel} onChange={e => update("pricingModel", e.target.value)}><option value="free">Free</option><option value="one-time">One-time</option><option value="subscription">Subscription</option><option value="quote">Quote</option></select></label>
-        <label>Price amount<input type="number" min="0" step="0.01" disabled={form.pricingModel === "free" || form.pricingModel === "quote"} value={form.priceAmount} onChange={e => update("priceAmount", e.target.value)} /></label>
-        <label>Currency<input maxLength={3} value={form.currency} onChange={e => update("currency", e.target.value.toUpperCase())} /></label>
+        <label>Pricing model<select value="free" disabled><option value="free">Free — checkout disabled</option></select></label>
         <label>License<input required maxLength={120} value={form.licenseName} onChange={e => update("licenseName", e.target.value)} /></label>
         <label>License terms URL<input type="url" value={form.licenseTermsUrl} onChange={e => update("licenseTermsUrl", e.target.value)} /></label>
         <label className="wide">Release notes<textarea rows={3} maxLength={4000} value={form.releaseNotes} onChange={e => update("releaseNotes", e.target.value)} /></label>
