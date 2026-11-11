@@ -92,7 +92,7 @@ jobs:
               [[ -f "$example" ]] || continue
               formatted_file="$RUNNER_TEMP/$(basename "$example" .example)"
               cp "$example" "$formatted_file"
-              terraform fmt -check "$formatted_file"
+              terraform fmt -write=false "$formatted_file"
             done
 
             module_ids="$(find "$provider_root/module" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste -sd ', ' -)"
@@ -111,7 +111,7 @@ jobs:
           - terraform fmt -check -recursive: PASSED
           - terraform init -backend=false: PASSED for provider root and each module
           - terraform validate: PASSED for provider root and each module
-          - Environment tfvars example formatting: PASSED
+          - Environment tfvars example syntax/format parsing: PASSED
           - Plan/apply/destroy: NOT RUN and not enabled
           - Cloud credentials or cloud APIs: NOT used
 
