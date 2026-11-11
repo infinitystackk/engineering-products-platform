@@ -5,6 +5,7 @@ type RouteContext = { params: Promise<{ segments: string[] }> };
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function allowed(segments: string[], method: string) {
   if (segments.length === 1 && segments[0] === "library") return method === "GET";
+  if (segments.length === 1 && segments[0] === "download-history") return method === "GET";
   if (segments.length === 3 && segments[0] === "products" &&
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(segments[1]) && segments[2] === "acquire") return method === "POST";
   if (segments.length === 3 && segments[0] === "releases" &&
