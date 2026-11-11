@@ -40,6 +40,10 @@ jobs:
           terraform_version: 1.10.5
           terraform_wrapper: false
 
+      - name: Verify pinned Terraform submodule revision
+        run: |
+          actual_revision="$(git -C infrastructure/terraform/multi-cloud rev-parse HEAD)"
+          test "$actual_revision" = "9edf5fb13b0fcd230f8dad406320202f513da6c6"
       - name: Generate full provider archives from the pinned source
         env:
           ENGINEXA_TERRAFORM_SOURCE_ROOT: ${{ github.workspace }}/infrastructure/terraform/multi-cloud
