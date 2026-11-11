@@ -163,6 +163,13 @@ public static class InfrastructureModuleExportGenerator
                 : new HashSet<string>(StringComparer.Ordinal);
             if (includeProviderSource && ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
             {
+                foreach (var requiredFile in new[] { "main.tf", "variables.tf", "provider.tf", "backend.tf", "versions.tf" })
+                    if (!File.Exists(Path.Combine(providerRoot, requiredFile)))
+                        errors.Add($"Complete provider root is missing required file '{requiredFile}'.");
+                foreach (var environment in new[] { "dev", "qa", "staging", "prod" })
+                    if (!File.Exists(Path.Combine(providerRoot, "environment", $"{environment}.tfvars.example")))
+                        errors.Add($"Complete provider root is missing the {environment} environment example.");
+
                 var providerDirectories = Directory.EnumerateDirectories(providerRoot, "*", SearchOption.AllDirectories).ToArray();
                 foreach (var directory in providerDirectories)
                 {
