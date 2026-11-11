@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MarketplaceDownloadButton from "@/components/marketplace-download-button";
 
 type LibraryItem = {
   entitlementId: string;
@@ -53,7 +54,7 @@ export default function BuyerLibrary() {
               <small>Acquired {new Date(item.acquiredAtUtc).toLocaleDateString()}</small>
             </div>
             <div>{item.status === "active"
-              ? <a href={"/api/marketplace/releases/" + item.productReleaseId + "/download"}>Download ZIP ↓</a>
+              ? <MarketplaceDownloadButton releaseId={item.productReleaseId} fileName={item.slug + "-" + item.version + ".zip"} />
               : <span>Unavailable</span>}</div>
           </article>)}
         </section>}
