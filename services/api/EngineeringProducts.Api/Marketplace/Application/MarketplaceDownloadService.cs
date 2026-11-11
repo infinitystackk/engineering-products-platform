@@ -12,6 +12,18 @@ public sealed class MarketplaceDownloadService(
     PlatformDbContext dbContext,
     IProductArtifactStore artifactStore)
 {
+    private async Task RecordDeniedAsync(Guid releaseId, string subjectId, Guid? tenantId, CancellationToken token)
+    {
+        dbContext.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId,
+            ActorUserId = Guid.TryParse(subjectId, out var actorId) ? actorId : null,
+            Action = "marketplace.download-denied", Target = releaseId.ToString(),
+            Outcome = "denied", CreatedAtUtc = DateTimeOffset.UtcNow
+        });
+        await dbContext.SaveChangesAsync(token);
+    }
+
     public async Task<MarketplaceDownload?> OpenEntitledReleaseAsync(
         Guid releaseId,
         string buyerSubjectId,
