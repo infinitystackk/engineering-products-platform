@@ -16,7 +16,7 @@ public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended)
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
-public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions, string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, bool SellerRightsConfirmed, bool ContentSafetyConfirmed, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, bool IsPublished, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions, string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, bool SellerRightsConfirmed, bool ContentSafetyConfirmed, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, string? ArtifactSha256, long? ArtifactBytes, string? PackageValidationStatus, string[] PackageValidationEvidence, string SecurityScanStatus, bool IsPublished, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
 
@@ -286,11 +286,10 @@ public static class AdminEndpoints
         var rows = await query.OrderByDescending(x => x.listing.UpdatedAtUtc)
             .Take(Math.Clamp(limit ?? 100, 1, 250)).ToListAsync(token);
         var ids = rows.Select(x => x.product.Id).ToArray();
-        var latest = await db.ProductReleases.AsNoTracking()
+        var releaseRows = await db.ProductReleases.AsNoTracking()
             .Where(x => ids.Contains(x.ProductId) && x.Status == "published" && x.PublishedAtUtc != null)
-            .GroupBy(x => x.ProductId)
-            .Select(group => new { ProductId = group.Key, Version = group.OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).First() })
-            .ToDictionaryAsync(x => x.ProductId, x => x.Version, token);
+            .OrderByDescending(x => x.PublishedAtUtc).ToListAsync(token);
+        var latest = releaseRows.GroupBy(x => x.ProductId).ToDictionary(group => group.Key, group => group.First());
         var result = rows.Select(x => new AdminListingResponse(
             x.product.Id, x.listing.Id, x.product.Slug, x.product.Name, x.vendor.BusinessName, x.vendor.Slug,
             x.listing.Category, x.listing.Summary, x.listing.SubmissionStatus,
@@ -301,7 +300,10 @@ public static class AdminEndpoints
             x.listing.SupportPolicy, x.listing.TestScope, x.listing.RequiredCosts, x.listing.RollbackSteps,
             x.listing.SellerRightsConfirmed, x.listing.ContentSafetyConfirmed,
             x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
-            latest.GetValueOrDefault(x.product.Id), x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
+            latest.GetValueOrDefault(x.product.Id)?.Version, latest.GetValueOrDefault(x.product.Id)?.ArtifactSha256,
+            latest.GetValueOrDefault(x.product.Id)?.ArtifactBytes, latest.GetValueOrDefault(x.product.Id)?.Status,
+            latest.TryGetValue(x.product.Id, out var release) ? ReadJsonList(release.ValidationEvidenceJson) : [],
+            "not-run", x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
         return Results.Ok(result);
     }
 
