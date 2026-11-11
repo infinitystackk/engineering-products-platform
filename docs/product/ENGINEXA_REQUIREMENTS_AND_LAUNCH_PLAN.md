@@ -329,5 +329,6 @@ The owner has approved a **free-only MVP**.
 - Do not show a fake checkout, payment form, simulated payment success or misleading purchase button. If paid functionality is visible in future UI, it must be clearly marked unavailable and must not create an order or entitlement.
 - Do not build payment infrastructure as a prerequisite for free acquisition.
 - Paid commerce can be reconsidered only through a separate explicit owner decision and requirements update.
+- The Infrastructure Factory's complete-provider source archive is an internal validation artifact only during this MVP. Customer-facing delivery remains the authenticated free demo of up to three selected modules; the complete provider bundle stays unavailable, with no checkout or payment route.
 
 This decision supersedes the unresolved “free-only vs paid launch” item in Appendix B for the MVP. All other owner decisions remain open and must not be inferred.
