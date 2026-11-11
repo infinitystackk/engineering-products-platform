@@ -129,6 +129,13 @@ export default async function CatalogueProductPage({ params }: { params: Promise
         <div className="detail-panel">
           <h2>Trust and operating requirements</h2>
           <h3>Seller-supplied evidence</h3><p>Evidence links and product claims are supplied by the publisher; they are not an Enginexa security certification.</p><ul>{product.evidenceUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">Open evidence</a></li>)}</ul>
+          <h3>Package integrity</h3>
+          <p><strong>Package validation:</strong> {product.packageValidationStatus === "published" ? "Published after package validation" : product.packageValidationStatus}</p>
+          <p><strong>Security scan:</strong> {product.securityScanStatus === "not-run" ? "Not run — no malware/secret scanner is integrated yet" : product.securityScanStatus}</p>
+          <p><strong>SHA-256:</strong> <code>{product.artifactSha256}</code></p>
+          <p><strong>Package size:</strong> {product.artifactBytes.toLocaleString()} bytes</p>
+          <p><strong>Immutable release ID:</strong> <code>{product.productReleaseId}</code></p>
+          {product.packageValidationEvidence.length > 0 && <ul>{product.packageValidationEvidence.map(item => <li key={item}>{item}</li>)}</ul>}
           <h3>Test scope</h3><p>{product.testScope}</p>
           <h3>Required permissions</h3><ul>{product.requiredPermissions.map(value => <li key={value}>{value}</li>)}</ul>
           <h3>Estimated external costs</h3><p>{product.requiredCosts}</p>
