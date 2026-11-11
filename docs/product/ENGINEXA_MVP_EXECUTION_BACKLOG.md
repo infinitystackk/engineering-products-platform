@@ -76,3 +76,18 @@ The first backend increment has been committed to `feature/enginexa-mvp-free-onl
 - API integration tests cover authentication, idempotent acquisition, buyer isolation, paid-listing exclusion and entitlement-gated download.
 
 **Verification is still pending.** The latest Actions run on this branch is [42694658852](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42694658852); all four jobs failed before runner assignment (`runner_id: 0`, no steps). This is not source-test evidence. No local build, test, migration or runtime verification was available in this environment. Do not merge or call the API slice validated until a real runner executes the migration and test suite.
+
+## MVP-3 / MVP-4 implementation increment — 2026-11-11
+
+Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory requirements baseline:
+
+- Public product detail lookup now enforces the same free-only and zero-price predicate as catalogue search and acquisition; paid products cannot be opened by guessing a slug.
+- Product detail response and storefront now expose description, prerequisites, compatibility, platforms, dependencies, evidence links, required permissions, deliverables/exclusions, test scope, required external costs, rollback steps, license, support policy, release notes and publisher.
+- Seller listing contract, persistence model and UI now capture the above disclosures. Required metadata and HTTPS evidence links are validated before a seller can submit for moderation.
+- Added PostgreSQL migration `20261111220000_AddMarketplaceListingQualityMetadata` and updated EF model snapshot.
+- Moderator API and admin review queue now include the disclosure fields; paid listings cannot be approved in the free-only MVP.
+- Removed paid pricing options and amount/currency controls from the seller form. The API payload is forced to `pricingModel=free`.
+- Buyer library uses an authenticated download action with explicit revoked/unavailable and network-failure feedback.
+- Added API coverage for the public listing metadata response; the existing paid listing test also asserts that direct product-detail lookup returns 404.
+
+**Not yet verified:** no local .NET build, EF migration execution, API tests, Next.js typecheck/build or browser tests have run. CI runner availability must be checked on this increment before merge. The download history view, full upload malware/secret/licence scanning, production identity/MFA, private object storage, legal/support policies and backup/restore/monitoring remain launch gates.
