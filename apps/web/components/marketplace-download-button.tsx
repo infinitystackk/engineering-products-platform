@@ -29,7 +29,7 @@ export default function MarketplaceDownloadButton({ releaseId, fileName }: { rel
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The release could not be downloaded.");
     } finally {
