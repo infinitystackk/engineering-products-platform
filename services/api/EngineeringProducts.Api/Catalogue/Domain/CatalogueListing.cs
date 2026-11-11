@@ -30,6 +30,7 @@ public sealed class CatalogueListing
     public string TestScope { get; set; } = string.Empty;
     public string RequiredCosts { get; set; } = string.Empty;
     public string RollbackSteps { get; set; } = string.Empty;
+    public string RiskClassification { get; set; } = string.Empty;
     public bool SellerRightsConfirmed { get; set; }
     public bool ContentSafetyConfirmed { get; set; }
     public string PricingModel { get; set; } = "free";
