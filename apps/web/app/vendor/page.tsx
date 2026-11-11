@@ -7,15 +7,15 @@ type Listing = {
   listingType: string; submissionStatus: string; isPublished: boolean; tags: string[]; screenshots: string[];
   documentationUrls: string[]; supportedPlatforms: string[]; dependencies: string[]; pricingModel: string;
   priceAmount: number | null; currency: string; licenseName: string; licenseTermsUrl: string | null;
-  releaseNotes: string; prerequisites: string[]; compatibility: string[]; evidenceUrls: string[]; requiredPermissions: string[]; thirdPartyDependencies: string[]; deliverables: string[]; exclusions: string[]; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
+  releaseNotes: string; prerequisites: string[]; compatibility: string[]; evidenceUrls: string[]; requiredPermissions: string[]; thirdPartyDependencies: string[]; deliverables: string[]; exclusions: string[]; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
 };
 type ListingForm = {
   slug: string; name: string; description: string; category: string; summary: string; tags: string;
   screenshots: string; documentationUrls: string; supportedPlatforms: string; dependencies: string;
-  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string;
+  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean;
   pricingModel: string; priceAmount: string; currency: string; licenseName: string; licenseTermsUrl: string; releaseNotes: string;
 };
-const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", prerequisites: "", compatibility: "", evidenceUrls: "", requiredPermissions: "", thirdPartyDependencies: "", deliverables: "", exclusions: "", supportPolicy: "", testScope: "", requiredCosts: "", rollbackSteps: "", pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
+const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", prerequisites: "", compatibility: "", evidenceUrls: "", requiredPermissions: "", thirdPartyDependencies: "", deliverables: "", exclusions: "", supportPolicy: "", testScope: "", requiredCosts: "", rollbackSteps: "", sellerRightsConfirmed: false, contentSafetyConfirmed: false, pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: "no-store", headers: { ...(init?.headers || {}), ...(init?.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}) } });
   if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.title || body.error || ("Request failed (" + response.status + ")")); }
@@ -55,7 +55,7 @@ export default function VendorWorkspacePage() {
     setForm({
       slug: row.slug, name: row.name, description: row.description, category: row.category, summary: row.summary,
       tags: join(row.tags), screenshots: join(row.screenshots), documentationUrls: join(row.documentationUrls),
-      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), prerequisites: join(row.prerequisites), compatibility: join(row.compatibility), evidenceUrls: join(row.evidenceUrls), requiredPermissions: join(row.requiredPermissions), thirdPartyDependencies: join(row.thirdPartyDependencies), deliverables: join(row.deliverables), exclusions: join(row.exclusions), supportPolicy: row.supportPolicy, testScope: row.testScope, requiredCosts: row.requiredCosts, rollbackSteps: row.rollbackSteps, pricingModel: row.pricingModel,
+      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), prerequisites: join(row.prerequisites), compatibility: join(row.compatibility), evidenceUrls: join(row.evidenceUrls), requiredPermissions: join(row.requiredPermissions), thirdPartyDependencies: join(row.thirdPartyDependencies), deliverables: join(row.deliverables), exclusions: join(row.exclusions), supportPolicy: row.supportPolicy, testScope: row.testScope, requiredCosts: row.requiredCosts, rollbackSteps: row.rollbackSteps, sellerRightsConfirmed: row.sellerRightsConfirmed, contentSafetyConfirmed: row.contentSafetyConfirmed, pricingModel: row.pricingModel,
       priceAmount: row.priceAmount === null ? "" : String(row.priceAmount), currency: row.currency, licenseName: row.licenseName,
       licenseTermsUrl: row.licenseTermsUrl || "", releaseNotes: row.releaseNotes
     });
@@ -157,6 +157,8 @@ export default function VendorWorkspacePage() {
         <label>Test scope *<textarea required rows={3} maxLength={2000} value={form.testScope} onChange={e => update("testScope", e.target.value)} placeholder="What was tested and what was not tested" /></label>
         <label>Required costs *<textarea required rows={2} maxLength={2000} value={form.requiredCosts} onChange={e => update("requiredCosts", e.target.value)} placeholder="Cloud/service costs, or None" /></label>
         <label>Rollback steps *<textarea required rows={3} maxLength={4000} value={form.rollbackSteps} onChange={e => update("rollbackSteps", e.target.value)} /></label>
+        <label className="wide"><input type="checkbox" required checked={form.sellerRightsConfirmed} onChange={e => update("sellerRightsConfirmed", e.target.checked)} /> I own or am authorised to distribute all submitted materials and licences.</label>
+        <label className="wide"><input type="checkbox" required checked={form.contentSafetyConfirmed} onChange={e => update("contentSafetyConfirmed", e.target.checked)} /> I confirm the package contains no secrets, customer data, private keys or unauthorised proprietary assets.</label>
         <label>Screenshots (HTTPS URLs)<textarea rows={2} value={form.screenshots} onChange={e => update("screenshots", e.target.value)} /></label>
         <label>Documentation URLs (HTTPS)<textarea rows={2} value={form.documentationUrls} onChange={e => update("documentationUrls", e.target.value)} /></label>
         <label>Pricing model<select value="free" disabled><option value="free">Free — checkout disabled</option></select></label>
