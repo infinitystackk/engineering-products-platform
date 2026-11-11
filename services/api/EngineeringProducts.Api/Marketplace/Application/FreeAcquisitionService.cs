@@ -39,7 +39,17 @@ public sealed class FreeAcquisitionService(PlatformDbContext dbContext)
         ).FirstOrDefaultAsync(cancellationToken);
 
         if (product is null)
+        {
+            dbContext.AuditEvents.Add(new PlatformAuditEvent
+            {
+                Id = Guid.NewGuid(), TenantId = buyerTenantId,
+                ActorUserId = Guid.TryParse(buyerSubjectId, out var deniedActorId) ? deniedActorId : null,
+                Action = "marketplace.free-acquisition-denied", Target = slug,
+                Outcome = "denied", CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+            await dbContext.SaveChangesAsync(cancellationToken);
             return new(null, NotFound: true);
+        }
 
         var existing = await dbContext.ProductEntitlements.AsNoTracking()
             .SingleOrDefaultAsync(x =>
