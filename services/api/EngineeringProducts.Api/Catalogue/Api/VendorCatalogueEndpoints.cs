@@ -119,6 +119,15 @@ public static class VendorCatalogueEndpoints
             DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions),
             SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions),
             DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions),
+            PrerequisitesJson = JsonSerializer.Serialize(NormalizeList(request.Prerequisites), JsonOptions),
+            CompatibilityJson = JsonSerializer.Serialize(NormalizeList(request.Compatibility), JsonOptions),
+            EvidenceUrlsJson = JsonSerializer.Serialize(NormalizeList(request.EvidenceUrls), JsonOptions),
+            RequiredPermissionsJson = JsonSerializer.Serialize(NormalizeList(request.RequiredPermissions), JsonOptions),
+            ThirdPartyDependenciesJson = JsonSerializer.Serialize(NormalizeList(request.ThirdPartyDependencies), JsonOptions),
+            DeliverablesJson = JsonSerializer.Serialize(NormalizeList(request.Deliverables), JsonOptions),
+            ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions),
+            SupportPolicy = request.SupportPolicy.Trim(), TestScope = request.TestScope.Trim(),
+            RequiredCosts = request.RequiredCosts.Trim(), RollbackSteps = request.RollbackSteps.Trim(),
             PricingModel = request.PricingModel.Trim().ToLowerInvariant(), PriceAmount = request.PriceAmount,
             Currency = request.Currency.Trim().ToUpperInvariant(), LicenseName = request.LicenseName.Trim(),
             LicenseTermsUrl = NormalizeUrl(request.LicenseTermsUrl), ReleaseNotes = request.ReleaseNotes.Trim(),
@@ -159,6 +168,15 @@ public static class VendorCatalogueEndpoints
         listing.DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions);
         listing.SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions);
         listing.DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions);
+        listing.PrerequisitesJson = JsonSerializer.Serialize(NormalizeList(request.Prerequisites), JsonOptions);
+        listing.CompatibilityJson = JsonSerializer.Serialize(NormalizeList(request.Compatibility), JsonOptions);
+        listing.EvidenceUrlsJson = JsonSerializer.Serialize(NormalizeList(request.EvidenceUrls), JsonOptions);
+        listing.RequiredPermissionsJson = JsonSerializer.Serialize(NormalizeList(request.RequiredPermissions), JsonOptions);
+        listing.ThirdPartyDependenciesJson = JsonSerializer.Serialize(NormalizeList(request.ThirdPartyDependencies), JsonOptions);
+        listing.DeliverablesJson = JsonSerializer.Serialize(NormalizeList(request.Deliverables), JsonOptions);
+        listing.ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions);
+        listing.SupportPolicy = request.SupportPolicy.Trim(); listing.TestScope = request.TestScope.Trim();
+        listing.RequiredCosts = request.RequiredCosts.Trim(); listing.RollbackSteps = request.RollbackSteps.Trim();
         listing.PricingModel = request.PricingModel.Trim().ToLowerInvariant();
         listing.PriceAmount = request.PriceAmount;
         listing.Currency = request.Currency.Trim().ToUpperInvariant();
@@ -227,6 +245,10 @@ public static class VendorCatalogueEndpoints
             ReadList(listing.TagsJson), ReadList(listing.ScreenshotsJson), ReadList(listing.DocumentationUrlsJson),
             ReadList(listing.SupportedPlatformsJson), ReadList(listing.DependenciesJson), listing.PricingModel,
             listing.PriceAmount, listing.Currency, listing.LicenseName, listing.LicenseTermsUrl, listing.ReleaseNotes,
+            ReadList(listing.PrerequisitesJson), ReadList(listing.CompatibilityJson), ReadList(listing.EvidenceUrlsJson),
+            ReadList(listing.RequiredPermissionsJson), ReadList(listing.ThirdPartyDependenciesJson),
+            ReadList(listing.DeliverablesJson), ReadList(listing.ExclusionsJson),
+            listing.SupportPolicy, listing.TestScope, listing.RequiredCosts, listing.RollbackSteps,
             product.LifecycleStatus, version, listing.UpdatedAtUtc);
 
     private static async Task<string?> LatestVersionAsync(PlatformDbContext db, Guid productId, CancellationToken token) =>
