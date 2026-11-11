@@ -25,6 +25,8 @@ public sealed record CatalogueProductResponse(
     string TestScope,
     string RequiredCosts,
     string RollbackSteps,
+    bool SellerRightsConfirmed,
+    bool ContentSafetyConfirmed,
     string PricingModel,
     decimal? PriceAmount,
     string Currency,
