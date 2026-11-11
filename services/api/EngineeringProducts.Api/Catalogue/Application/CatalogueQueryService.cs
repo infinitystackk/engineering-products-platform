@@ -26,7 +26,6 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 .OrderByDescending(item => item.PublishedAtUtc).Take(1)
             where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published" &&
                   listing.PricingModel == "free" && (listing.PriceAmount == null || listing.PriceAmount == 0) &&
-                  listing.PricingModel == "free" && (listing.PriceAmount == null || listing.PriceAmount == 0) &&
                   (listing.ListingType == "official" || dbContext.VendorProfiles.Any(vendor => vendor.VendorSubjectId == listing.VendorSubjectId && vendor.IsPublic))
             select new { listing, product, release };
 
@@ -80,6 +79,10 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 x.release.Version, x.release.PublishedAtUtc!.Value, x.listing.ListingType,
                 ReadList(x.listing.TagsJson), ReadList(x.listing.ScreenshotsJson), ReadList(x.listing.DocumentationUrlsJson),
                 ReadList(x.listing.SupportedPlatformsJson), ReadList(x.listing.DependenciesJson),
+                ReadList(x.listing.PrerequisitesJson), ReadList(x.listing.CompatibilityJson), ReadList(x.listing.EvidenceUrlsJson),
+                ReadList(x.listing.RequiredPermissionsJson), ReadList(x.listing.ThirdPartyDependenciesJson),
+                ReadList(x.listing.DeliverablesJson), ReadList(x.listing.ExclusionsJson),
+                x.listing.SupportPolicy, x.listing.TestScope, x.listing.RequiredCosts, x.listing.RollbackSteps,
                 x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
                 x.listing.LicenseTermsUrl, x.listing.ReleaseNotes, vendor?.Slug, vendor?.BusinessName);
         }).ToArray();
@@ -92,6 +95,7 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             join product in dbContext.Products.AsNoTracking() on listing.ProductId equals product.Id
             join release in dbContext.ProductReleases.AsNoTracking() on product.Id equals release.ProductId
             where listing.IsPublished && listing.SubmissionStatus == "approved" && product.LifecycleStatus == "published" &&
+                  listing.PricingModel == "free" && (listing.PriceAmount == null || listing.PriceAmount == 0) &&
                   (listing.ListingType == "official" || dbContext.VendorProfiles.Any(vendorProfile => vendorProfile.VendorSubjectId == listing.VendorSubjectId && vendorProfile.IsPublic)) &&
                   product.Slug == slug && release.Status == "published" && release.PublishedAtUtc != null
             orderby release.PublishedAtUtc descending
@@ -105,6 +109,10 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             row.release.Version, row.release.PublishedAtUtc!.Value, row.listing.ListingType,
             ReadList(row.listing.TagsJson), ReadList(row.listing.ScreenshotsJson), ReadList(row.listing.DocumentationUrlsJson),
             ReadList(row.listing.SupportedPlatformsJson), ReadList(row.listing.DependenciesJson),
+            ReadList(row.listing.PrerequisitesJson), ReadList(row.listing.CompatibilityJson), ReadList(row.listing.EvidenceUrlsJson),
+            ReadList(row.listing.RequiredPermissionsJson), ReadList(row.listing.ThirdPartyDependenciesJson),
+            ReadList(row.listing.DeliverablesJson), ReadList(row.listing.ExclusionsJson),
+            row.listing.SupportPolicy, row.listing.TestScope, row.listing.RequiredCosts, row.listing.RollbackSteps,
             row.listing.PricingModel, row.listing.PriceAmount, row.listing.Currency, row.listing.LicenseName,
             row.listing.LicenseTermsUrl, row.listing.ReleaseNotes, vendor?.Slug, vendor?.BusinessName);
     }
