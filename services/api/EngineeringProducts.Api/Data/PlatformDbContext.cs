@@ -47,6 +47,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<MLOpsEvaluation> MLOpsEvaluations => Set<MLOpsEvaluation>();
     public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
     public DbSet<ProductEntitlement> ProductEntitlements => Set<ProductEntitlement>();
+    public DbSet<MarketplaceDownloadAudit> MarketplaceDownloadAudits => Set<MarketplaceDownloadAudit>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -535,6 +536,18 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
+
+        modelBuilder.Entity<MarketplaceDownloadAudit>(entity =>
+        {
+            entity.ToTable("download_audits", "marketplace", table =>
+                table.HasCheckConstraint("CK_marketplace_download_audits_Outcome", "\"Outcome\" IN ('succeeded', 'denied')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.BuyerSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Outcome).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.OccurredAtUtc });
+            entity.HasIndex(x => x.ProductReleaseId);
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<ProductEntitlement>(entity =>
         {
