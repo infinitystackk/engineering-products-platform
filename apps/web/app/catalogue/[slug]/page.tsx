@@ -34,6 +34,7 @@ type ProductDetail = {
   testScope: string;
   requiredCosts: string;
   rollbackSteps: string;
+  riskClassification: string;
   sellerRightsConfirmed: boolean;
   contentSafetyConfirmed: boolean;
   licenseName: string;
@@ -136,6 +137,7 @@ export default async function CatalogueProductPage({ params }: { params: Promise
           <p><strong>Package size:</strong> {product.artifactBytes.toLocaleString()} bytes</p>
           <p><strong>Immutable release ID:</strong> <code>{product.productReleaseId}</code></p>
           {product.packageValidationEvidence.length > 0 && <ul>{product.packageValidationEvidence.map(item => <li key={item}>{item}</li>)}</ul>}
+          <h3>Risk / impact classification</h3><p>{product.riskClassification.replaceAll("-", " ")}</p>
           <h3>Test scope</h3><p>{product.testScope}</p>
           <h3>Required permissions</h3><ul>{product.requiredPermissions.map(value => <li key={value}>{value}</li>)}</ul>
           <h3>Estimated external costs</h3><p>{product.requiredCosts}</p>
