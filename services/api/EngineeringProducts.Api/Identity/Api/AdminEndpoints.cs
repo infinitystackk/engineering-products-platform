@@ -329,6 +329,8 @@ public static class AdminEndpoints
         if (vendor is null) return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
         if (decision == "approved")
         {
+            if (row.listing.PricingModel != "free" || row.listing.PriceAmount is > 0)
+                return Results.Conflict(new { error = "Paid listings cannot be approved in the free-only MVP." });
             if (!vendor.IsVendor || vendor.IsVendorSuspended || vendor.IsSuspended || !profile.IsPublic)
                 return Results.Conflict(new { error = "Vendor access must be active before a listing can be approved." });
             if (row.product.LifecycleStatus != "published" ||
