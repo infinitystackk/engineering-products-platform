@@ -15,6 +15,7 @@ public sealed record VendorListingWriteRequest(
     string[] Dependencies, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls,
     string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
     string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps,
+    bool SellerRightsConfirmed, bool ContentSafetyConfirmed,
     string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
 public sealed record VendorListingResponse(
     Guid ProductId, Guid ListingId, string Slug, string Name, string Description, string Category, string Summary,
@@ -24,6 +25,7 @@ public sealed record VendorListingResponse(
     string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions,
     string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
     string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps,
+    bool SellerRightsConfirmed, bool ContentSafetyConfirmed,
     string ProductLifecycleStatus, string? LatestPublishedVersion, DateTimeOffset UpdatedAtUtc);
 public sealed record VendorProfileWriteRequest(string BusinessName, string? Website, string Description);
 public sealed record PublicVendorProfileResponse(string Slug, string BusinessName, string? Website, string Description, IReadOnlyList<VendorListingResponse> Products);
@@ -128,6 +130,7 @@ public static class VendorCatalogueEndpoints
             ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions),
             SupportPolicy = request.SupportPolicy.Trim(), TestScope = request.TestScope.Trim(),
             RequiredCosts = request.RequiredCosts.Trim(), RollbackSteps = request.RollbackSteps.Trim(),
+            SellerRightsConfirmed = request.SellerRightsConfirmed, ContentSafetyConfirmed = request.ContentSafetyConfirmed,
             PricingModel = request.PricingModel.Trim().ToLowerInvariant(), PriceAmount = request.PriceAmount,
             Currency = request.Currency.Trim().ToUpperInvariant(), LicenseName = request.LicenseName.Trim(),
             LicenseTermsUrl = NormalizeUrl(request.LicenseTermsUrl), ReleaseNotes = request.ReleaseNotes.Trim(),
@@ -177,6 +180,7 @@ public static class VendorCatalogueEndpoints
         listing.ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions);
         listing.SupportPolicy = request.SupportPolicy.Trim(); listing.TestScope = request.TestScope.Trim();
         listing.RequiredCosts = request.RequiredCosts.Trim(); listing.RollbackSteps = request.RollbackSteps.Trim();
+        listing.SellerRightsConfirmed = request.SellerRightsConfirmed; listing.ContentSafetyConfirmed = request.ContentSafetyConfirmed;
         listing.PricingModel = request.PricingModel.Trim().ToLowerInvariant();
         listing.PriceAmount = request.PriceAmount;
         listing.Currency = request.Currency.Trim().ToUpperInvariant();
@@ -254,6 +258,7 @@ public static class VendorCatalogueEndpoints
             ReadList(listing.RequiredPermissionsJson), ReadList(listing.ThirdPartyDependenciesJson),
             ReadList(listing.DeliverablesJson), ReadList(listing.ExclusionsJson),
             listing.SupportPolicy, listing.TestScope, listing.RequiredCosts, listing.RollbackSteps,
+            listing.SellerRightsConfirmed, listing.ContentSafetyConfirmed,
             product.LifecycleStatus, version, listing.UpdatedAtUtc);
 
     private static async Task<string?> LatestVersionAsync(PlatformDbContext db, Guid productId, CancellationToken token) =>
@@ -272,7 +277,8 @@ public static class VendorCatalogueEndpoints
         !string.IsNullOrWhiteSpace(listing.SupportPolicy) &&
         !string.IsNullOrWhiteSpace(listing.TestScope) &&
         !string.IsNullOrWhiteSpace(listing.RequiredCosts) &&
-        !string.IsNullOrWhiteSpace(listing.RollbackSteps);
+        !string.IsNullOrWhiteSpace(listing.RollbackSteps) &&
+        listing.SellerRightsConfirmed && listing.ContentSafetyConfirmed;
 
     private static Dictionary<string, string[]> ValidateProfile(VendorProfileWriteRequest request)
     {
@@ -320,6 +326,8 @@ public static class VendorCatalogueEndpoints
         if (string.IsNullOrWhiteSpace(request.TestScope) || request.TestScope.Trim().Length > 2000) Add("testScope", "Test scope is required (max 2000 characters).");
         if (string.IsNullOrWhiteSpace(request.RequiredCosts) || request.RequiredCosts.Trim().Length > 2000) Add("requiredCosts", "State required costs or explicitly enter None (max 2000 characters).");
         if (string.IsNullOrWhiteSpace(request.RollbackSteps) || request.RollbackSteps.Trim().Length > 4000) Add("rollbackSteps", "Rollback steps are required (max 4000 characters).");
+        if (!request.SellerRightsConfirmed) Add("sellerRightsConfirmed", "Confirm that you own or are authorised to distribute all submitted materials.");
+        if (!request.ContentSafetyConfirmed) Add("contentSafetyConfirmed", "Confirm that the package contains no secrets, customer data, private keys or unauthorised proprietary assets.");
         if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "The Enginexa MVP accepts free listings only; paid pricing is disabled.");
         if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
