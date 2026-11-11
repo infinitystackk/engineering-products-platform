@@ -156,6 +156,8 @@ public sealed class InfrastructureModuleExportGeneratorTests
         {
             Assert.Contains(archive.Entries, entry => entry.FullName == $"terraform-iac/providers/{provider}/main.tf");
             Assert.Contains(archive.Entries, entry => entry.FullName == $"terraform-iac/providers/{provider}/module/{moduleIds[0]}/main.tf");
+            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.StartsWith("terraform-iac/bootstrap/", StringComparison.Ordinal));
+            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.StartsWith($"terraform-iac/module/{provider}/", StringComparison.Ordinal));
         }
 
         var outputDirectory = Environment.GetEnvironmentVariable("ENGINEXA_PROVIDER_EXPORT_OUTPUT_DIR");
