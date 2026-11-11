@@ -192,6 +192,7 @@ public static class InfrastructureModuleExportGenerator
                     { errors.Add("Complete provider source exceeds the 20 MiB export limit."); break; }
                     files[$"terraform-iac/providers/{provider}/{relative}"] = File.ReadAllText(sourceFile, Encoding.UTF8);
                 }
+                var moduleList = string.Join(", ", ids.OrderBy(x => x, StringComparer.Ordinal));
                 files["terraform-iac/PROVIDER-SOURCE.md"] =
                     "# Original provider source composition\n\n" +
                     "The complete original provider root is preserved under `providers/" + provider + "`. " +
