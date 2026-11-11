@@ -91,3 +91,14 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Added API coverage for the public listing metadata response; the existing paid listing test also asserts that direct product-detail lookup returns 404.
 
 **Not yet verified:** no local .NET build, EF migration execution, API tests, Next.js typecheck/build or browser tests have run. CI runner availability must be checked on this increment before merge. The download history view, full upload malware/secret/licence scanning, production identity/MFA, private object storage, legal/support policies and backup/restore/monitoring remain launch gates.
+
+### Additional MVP-3 / MVP-4 work — 2026-11-11
+
+- Buyer library now displays a buyer-scoped download history (last 100 attempts), including successful and denied outcomes.
+- Added marketplace.download_audits with buyer subject, exact release, outcome and timestamp; successful and denied authenticated download attempts are persisted.
+- Seller disclosures now include explicit attestations for distribution/licensing rights and absence of secrets, customer data, private keys and unauthorised proprietary assets. Both are required by API validation and rechecked before moderator approval.
+- Public listing detail explicitly labels evidence as publisher-supplied, not Enginexa security certification.
+- Vendor profile wording now says “Approved publisher”, avoiding an unsupported independent-verification claim.
+- Added API assertions for seller declarations and buyer-isolated download history.
+
+**Latest verification:** GitHub Actions still fails before runner allocation (runner_id: 0, zero steps); see latest run after this commit before treating the branch as validated. No build, migration execution or tests have run locally.
