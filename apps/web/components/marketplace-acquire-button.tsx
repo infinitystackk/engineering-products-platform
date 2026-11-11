@@ -5,13 +5,14 @@ import { useEffect, useState } from "react";
 export default function MarketplaceAcquireButton({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [acquired, setAcquired] = useState(false);
+  const [revoked, setRevoked] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     fetch("/api/marketplace/library", { cache: "no-store" })
       .then(async response => response.ok ? await response.json() as Array<{ slug: string; status: string }> : [])
-      .then(items => { if (active && items.some(item => item.slug === slug && item.status === "active")) setAcquired(true); })
+      .then(items => { if (!active) return; if (items.some(item => item.slug === slug && item.status === "active")) setAcquired(true); else if (items.some(item => item.slug === slug && item.status === "revoked")) setRevoked(true); })
       .catch(() => undefined);
     return () => { active = false; };
   }, [slug]);
