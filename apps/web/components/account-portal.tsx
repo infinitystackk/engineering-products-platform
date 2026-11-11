@@ -147,7 +147,7 @@ export default function AccountPortal() {
     <section className="account-card" aria-labelledby="account-title">
       <span className="eyebrow">SECURE PLATFORM ACCOUNT</span>
       <h1 id="account-title">{account ? `Welcome, ${account.displayName}` : mode === "login" ? "Welcome back" : "Create your account"}</h1>
-      <p className="account-lede">{account ? "Manage your customer profile, workspace and vendor application from one account." : "Sign in or create an account to manage your purchases, projects and vendor activity."}</p>
+      <p className="account-lede">{account ? "Manage your customer profile, workspace and vendor application from one account." : "Sign in or create an account to manage your free acquisitions, projects and publisher activity."}</p>
       {!ready ? <p role="status">Checking your account session…</p> : account ? <>
         <div className="account-summary">
           <div><span>ACCOUNT EMAIL</span><strong>{account.email}</strong></div>
