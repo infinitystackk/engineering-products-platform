@@ -9,6 +9,12 @@ type ProductDetail = {
   category: string;
   version: string;
   publishedAtUtc: string;
+  productReleaseId: string;
+  artifactSha256: string;
+  artifactBytes: number;
+  packageValidationStatus: string;
+  packageValidationEvidence: string[];
+  securityScanStatus: string;
   pricingModel: string;
   listingType: string;
   description: string;
