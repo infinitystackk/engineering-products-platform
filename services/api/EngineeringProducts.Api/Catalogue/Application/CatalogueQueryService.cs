@@ -76,7 +76,8 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             vendors.TryGetValue(x.listing.VendorSubjectId ?? string.Empty, out var vendor);
             return new CatalogueProductResponse(
                 x.product.Slug, x.product.Name, x.product.Description, x.listing.Summary, x.listing.Category,
-                x.release.Version, x.release.PublishedAtUtc!.Value, x.listing.ListingType,
+                x.release.Version, x.release.PublishedAtUtc!.Value, x.release.Id, x.release.ArtifactSha256,
+                x.release.ArtifactBytes, x.release.Status, ReadList(x.release.ValidationEvidenceJson), "not-run", x.listing.ListingType,
                 ReadList(x.listing.TagsJson), ReadList(x.listing.ScreenshotsJson), ReadList(x.listing.DocumentationUrlsJson),
                 ReadList(x.listing.SupportedPlatformsJson), ReadList(x.listing.DependenciesJson),
                 ReadList(x.listing.PrerequisitesJson), ReadList(x.listing.CompatibilityJson), ReadList(x.listing.EvidenceUrlsJson),
@@ -107,7 +108,8 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
             .SingleOrDefaultAsync(x => x.VendorSubjectId == row.listing.VendorSubjectId && x.IsPublic, cancellationToken);
         return new CatalogueProductResponse(
             row.product.Slug, row.product.Name, row.product.Description, row.listing.Summary, row.listing.Category,
-            row.release.Version, row.release.PublishedAtUtc!.Value, row.listing.ListingType,
+            row.release.Version, row.release.PublishedAtUtc!.Value, row.release.Id, row.release.ArtifactSha256,
+            row.release.ArtifactBytes, row.release.Status, ReadList(row.release.ValidationEvidenceJson), "not-run", row.listing.ListingType,
             ReadList(row.listing.TagsJson), ReadList(row.listing.ScreenshotsJson), ReadList(row.listing.DocumentationUrlsJson),
             ReadList(row.listing.SupportedPlatformsJson), ReadList(row.listing.DependenciesJson),
             ReadList(row.listing.PrerequisitesJson), ReadList(row.listing.CompatibilityJson), ReadList(row.listing.EvidenceUrlsJson),
