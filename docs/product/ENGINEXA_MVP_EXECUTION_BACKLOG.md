@@ -105,3 +105,13 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Product detail and moderation queue now expose exact release ID, SHA-256 checksum, package size, package validation state/evidence and an explicit security-scan status of not-run (no malware/secret scanner is integrated). Admin E2E fixtures were updated for the expanded review contract.
 - Paid Infrastructure full-bundle pricing affordance is also hidden; the page clearly states that only free demo exports are available during this MVP.
 - Seller metadata now requires an explicit risk/impact classification (read-only, configuration-changing, infrastructure-changing or destructive). API validation rejects unsupported production-ready, secure and zero-downtime claims; buyers and moderators see the declared risk level.
+
+### Infrastructure complete-provider export — 2026-11-11
+
+- Full provider source packaging now preserves the original provider root under `terraform-iac/providers/<provider>/`, including root `main.tf`, typed `variables.tf`, `provider.tf`, `backend.tf`, `versions.tf`, dev/qa/staging/prod tfvars examples and every module directory.
+- Export rejects symlink files/directories, VCS/Terraform working directories, unsupported file types, files over 1 MiB and source trees over 20 MiB.
+- Fixed generated documentation newlines and expanded `VALIDATION_REPORT.md` with pinned revision, provider and module inventory. Generator status remains `NOT RUN` until CI evidence exists.
+- Added a dedicated workflow to generate all three provider archives from pinned submodule revision `9edf5fb13b0fcd230f8dad406320202f513da6c6`, extract those exact archives, and run Terraform format/init/validate against provider roots and all modules. It writes a validation report into short-lived CI artifacts.
+- No plan/apply/destroy, credentials, cloud API access or provisioning. Customer-facing complete provider export remains disabled; only the authenticated three-module free demo is exposed under the free-only MVP decision.
+
+**Verification status:** workflow and tests have been committed but have not yet executed successfully. Do not mark Infrastructure complete or validated until the exact-archive workflow passes and the generated reports are available. CI runner initialization remains an existing blocker; check the new workflow run after this commit.
