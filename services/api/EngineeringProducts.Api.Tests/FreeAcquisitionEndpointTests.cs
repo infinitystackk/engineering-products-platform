@@ -68,6 +68,41 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
     }
 
     [Fact]
+    public async Task Public_listing_detail_exposes_buyer_decision_metadata()
+    {
+        var slug = await SeedPublishedProductAsync("free");
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var listing = await db.CatalogueListings.SingleAsync(x => x.ProductId == db.Products.Where(p => p.Slug == slug).Select(p => p.Id).Single());
+            listing.PrerequisitesJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Docker Desktop" });
+            listing.CompatibilityJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Kubernetes 1.30+" });
+            listing.EvidenceUrlsJson = System.Text.Json.JsonSerializer.Serialize(new[] { "https://example.test/evidence" });
+            listing.RequiredPermissionsJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Cluster admin" });
+            listing.ThirdPartyDependenciesJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Helm" });
+            listing.DeliverablesJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Helm chart" });
+            listing.ExclusionsJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Cloud hosting" });
+            listing.SupportPolicy = "Community support";
+            listing.TestScope = "Unit and integration tests";
+            listing.RequiredCosts = "None";
+            listing.RollbackSteps = "Restore previous release";
+            await db.SaveChangesAsync();
+        }
+
+        var response = await _client.GetAsync($"/api/catalogue/products/{slug}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+        Assert.Equal("Docker Desktop", root.GetProperty("prerequisites")[0].GetString());
+        Assert.Equal("Kubernetes 1.30+", root.GetProperty("compatibility")[0].GetString());
+        Assert.Equal("https://example.test/evidence", root.GetProperty("evidenceUrls")[0].GetString());
+        Assert.Equal("Community support", root.GetProperty("supportPolicy").GetString());
+        Assert.Equal("Unit and integration tests", root.GetProperty("testScope").GetString());
+        Assert.Equal("None", root.GetProperty("requiredCosts").GetString());
+        Assert.Equal("Restore previous release", root.GetProperty("rollbackSteps").GetString());
+    }
+
+    [Fact]
     public async Task Buyer_library_is_scoped_to_authenticated_subject()
     {
         var slug = await SeedPublishedProductAsync("free");
