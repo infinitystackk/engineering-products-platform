@@ -24,13 +24,19 @@ export default function BuyerLibrary() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/marketplace/library", { cache: "no-store" })
-      .then(async response => {
-        if (response.status === 401) { if (active) setSignedIn(false); return []; }
+    Promise.all([
+      fetch("/api/marketplace/library", { cache: "no-store" }),
+      fetch("/api/marketplace/download-history", { cache: "no-store" })
+    ])
+      .then(async ([response, historyResponse]) => {
+        if (response.status === 401) { if (active) setSignedIn(false); return { libraryItems: [], historyItems: [] }; }
         if (!response.ok) throw new Error("Your library could not be loaded.");
-        return await response.json() as LibraryItem[];
+        if (!historyResponse.ok) throw new Error("Your download history could not be loaded.");
+        const libraryItems = await response.json() as LibraryItem[];
+        const historyItems = await historyResponse.json() as DownloadHistoryItem[];
+        return { libraryItems, historyItems };
       })
-      .then(result => { if (active) setItems(result); })
+      .then(result => { if (active) { setItems(result.libraryItems); setHistory(result.historyItems); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Your library could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
