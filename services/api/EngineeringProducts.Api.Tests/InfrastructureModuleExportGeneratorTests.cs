@@ -150,6 +150,8 @@ public sealed class InfrastructureModuleExportGeneratorTests
 
         Assert.Contains("Status: NOT RUN", package.Files["terraform-iac/VALIDATION_REPORT.md"]);
         Assert.Contains($"Module count: {expectedModuleCount}", package.Files["terraform-iac/VALIDATION_REPORT.md"]);
+        Assert.Contains("\n", package.Files["terraform-iac/README.md"]);
+        Assert.DoesNotContain("\\n", package.Files["terraform-iac/README.md"]);
         using (var archive = new ZipArchive(new MemoryStream(Convert.FromBase64String(package.PackageBase64))))
         {
             Assert.Contains(archive.Entries, entry => entry.FullName == $"terraform-iac/providers/{provider}/main.tf");
