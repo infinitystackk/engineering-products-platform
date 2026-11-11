@@ -582,6 +582,24 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId").IsRequired();
         });
 
+        modelBuilder.Entity<MarketplaceDownloadAudit>(entity =>
+        {
+            entity.ToTable("download_audits", "marketplace", table =>
+            {
+                table.HasCheckConstraint("CK_marketplace_download_audits_Outcome", "\"Outcome\" IN ('succeeded', 'denied')");
+            });
+            entity.Property(x => x.Id).ValueGeneratedOnAdd().HasColumnType("uuid");
+            entity.Property(x => x.BuyerSubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.ProductReleaseId).HasColumnType("uuid");
+            entity.Property(x => x.Outcome).IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property(x => x.OccurredAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.OccurredAtUtc });
+            entity.HasIndex(x => x.ProductReleaseId);
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_download_audits_product_releases_ProductReleaseId").IsRequired();
+        });
+
         modelBuilder.Entity<ProductEntitlement>(entity =>
         {
             entity.ToTable("entitlements", "marketplace", table =>
