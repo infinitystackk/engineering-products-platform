@@ -336,7 +336,7 @@ public static class VendorCatalogueEndpoints
         if (string.IsNullOrWhiteSpace(request.LicenseName) || request.LicenseName.Trim().Length > 120) Add("licenseName", "License name is required and must not exceed 120 characters.");
         if (request.LicenseTermsUrl is not null && !IsHttpsUrl(request.LicenseTermsUrl)) Add("licenseTermsUrl", "License terms URL must be HTTPS.");
         if (request.ReleaseNotes is null || request.ReleaseNotes.Length > 4000) Add("releaseNotes", "Release notes must not exceed 4000 characters.");
-        var claimText = string.Join(" ", request.Name, request.Description, request.Summary, request.ReleaseNotes);
+        var claimText = string.Join(" ", request.Name, request.Description, request.Summary, request.ReleaseNotes, request.SupportPolicy, request.TestScope, request.RequiredCosts, request.RollbackSteps);
         if (new[] { "production-ready", "production ready", "secure", "zero downtime", "zero-downtime" }.Any(claim => claimText.Contains(claim, StringComparison.OrdinalIgnoreCase)))
             Add("claims", "Remove unsubstantiated production-ready, secure or zero-downtime claims. State the tested scope and provide evidence instead.");
         if (request.PriceAmount is > 0) Add("priceAmount", "Paid pricing is disabled for the Enginexa MVP; free listings cannot have a positive price.");
