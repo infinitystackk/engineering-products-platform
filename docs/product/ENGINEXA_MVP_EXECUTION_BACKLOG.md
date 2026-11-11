@@ -102,3 +102,5 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Added API assertions for seller declarations and buyer-isolated download history.
 
 **Latest verification:** GitHub Actions still fails before runner allocation (runner_id: 0, zero steps); see latest run after this commit before treating the branch as validated. No build, migration execution or tests have run locally.
+- Product detail and moderation queue now expose exact release ID, SHA-256 checksum, package size, package validation state/evidence and an explicit security-scan status of not-run (no malware/secret scanner is integrated). Admin E2E fixtures were updated for the expanded review contract.
+- Paid Infrastructure full-bundle pricing affordance is also hidden; the page clearly states that only free demo exports are available during this MVP.
