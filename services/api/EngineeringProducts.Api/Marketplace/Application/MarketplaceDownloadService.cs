@@ -87,15 +87,18 @@ public sealed class MarketplaceDownloadService(
 
         try
         {
+            var downloadedAt = DateTimeOffset.UtcNow;
+            dbContext.MarketplaceDownloadAudits.Add(new MarketplaceDownloadAudit
+            {
+                Id = Guid.NewGuid(), BuyerSubjectId = buyerSubjectId,
+                ProductReleaseId = releaseId, Outcome = "succeeded", OccurredAtUtc = downloadedAt
+            });
             dbContext.AuditEvents.Add(new PlatformAuditEvent
             {
-                Id = Guid.NewGuid(),
-                TenantId = buyerTenantId,
+                Id = Guid.NewGuid(), TenantId = buyerTenantId,
                 ActorUserId = Guid.TryParse(buyerSubjectId, out var actorId) ? actorId : null,
-                Action = "marketplace.download-succeeded",
-                Target = authorized.Entitlement.Id.ToString(),
-                Outcome = "succeeded",
-                CreatedAtUtc = DateTimeOffset.UtcNow
+                Action = "marketplace.download-succeeded", Target = authorized.Entitlement.Id.ToString(),
+                Outcome = "succeeded", CreatedAtUtc = downloadedAt
             });
             await dbContext.SaveChangesAsync(cancellationToken);
         }
