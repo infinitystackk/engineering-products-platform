@@ -105,13 +105,35 @@ export default async function CatalogueProductPage({ params }: { params: Promise
           <MarketplaceAcquireButton slug={product.slug} />
         </div>
         <div className="detail-panel">
-          <h2>Release information</h2>
-          <ul>
-            <li>Package category: {product.category.replaceAll("-", " ")}</li>
-            <li>Release version: {product.version}</li>
-            <li>Published date: {publishedDate}</li>
-            <li>Catalogue visibility: Public</li>
-          </ul>
+          <h2>What you receive</h2>
+          <p>{product.description}</p>
+          <h3>Deliverables</h3><ul>{product.deliverables.map(value => <li key={value}>{value}</li>)}</ul>
+          <h3>Not included</h3><ul>{product.exclusions.map(value => <li key={value}>{value}</li>)}</ul>
+        </div>
+        <div className="detail-panel">
+          <h2>Prerequisites and compatibility</h2>
+          <h3>Prerequisites</h3><ul>{product.prerequisites.map(value => <li key={value}>{value}</li>)}</ul>
+          <h3>Supported platforms</h3><ul>{product.supportedPlatforms.map(value => <li key={value}>{value}</li>)}</ul>
+          <h3>Compatibility</h3><ul>{product.compatibility.map(value => <li key={value}>{value}</li>)}</ul>
+          <h3>Dependencies</h3><ul>{[...product.dependencies, ...product.thirdPartyDependencies].map(value => <li key={value}>{value}</li>)}</ul>
+        </div>
+        <div className="detail-panel">
+          <h2>Trust and operating requirements</h2>
+          <h3>Validation evidence</h3><ul>{product.evidenceUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">Open evidence</a></li>)}</ul>
+          <h3>Test scope</h3><p>{product.testScope}</p>
+          <h3>Required permissions</h3><ul>{product.requiredPermissions.map(value => <li key={value}>{value}</li>)}</ul>
+          <h3>Estimated external costs</h3><p>{product.requiredCosts}</p>
+          <h3>Rollback steps</h3><p>{product.rollbackSteps}</p>
+        </div>
+        <div className="detail-panel">
+          <h2>License and support</h2>
+          <p><strong>License:</strong> {product.licenseName}</p>
+          {product.licenseTermsUrl && <p><a href={product.licenseTermsUrl} target="_blank" rel="noreferrer">Read license terms</a></p>}
+          <p><strong>Support policy:</strong> {product.supportPolicy}</p>
+          <p><strong>Release notes:</strong> {product.releaseNotes || "No release notes supplied."}</p>
+          <p><strong>Publisher:</strong> {product.vendorName || "Enginexa catalogue"}</p>
+          {product.vendorSlug && <a href={"/vendors/" + product.vendorSlug}>View publisher profile</a>}
+          {product.documentationUrls.map(url => <p key={url}><a href={url} target="_blank" rel="noreferrer">Documentation</a></p>)}
         </div>
       </section>
     </main>
