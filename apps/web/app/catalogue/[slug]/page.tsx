@@ -67,8 +67,8 @@ export default async function CatalogueProductPage({ params }: { params: Promise
     <main className="catalogue-detail-shell">
       <header className="site-header">
         <a className="brand" href="/">
-          <span className="brand-mark">EP</span>
-          <span>Engineering Products<span className="brand-muted"> Platform</span></span>
+          <span className="brand-mark">EX</span>
+          <span>Enginexa<span className="brand-muted"> Engineering the next generation.</span></span>
         </a>
         <nav aria-label="Breadcrumb navigation">
           <a href="/">Storefront</a>
