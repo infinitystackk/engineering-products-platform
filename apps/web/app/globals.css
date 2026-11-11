@@ -201,3 +201,10 @@ footer{display:flex;justify-content:space-between;padding:27px 0;font-size:8px;c
 .catalogue-detail .detail-panel h3{margin:22px 0 8px;font:700 14px Manrope,sans-serif}
 .catalogue-detail .detail-panel ul{padding-left:20px}
 .catalogue-detail .detail-panel li{margin:6px 0;color:var(--muted);line-height:1.6}
+
+.buyer-download-history{margin-top:34px;padding-top:24px;border-top:1px solid var(--line)}
+.buyer-download-history h2{font:700 20px Manrope,sans-serif}
+.buyer-download-history ol{display:grid;gap:8px;padding:0;list-style:none}
+.buyer-download-history li{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
+.buyer-download-history li small{grid-column:1/-1;color:var(--muted)}
+.download-success{color:#477b32}.download-denied{color:#a33f3f}
