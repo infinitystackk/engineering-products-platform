@@ -92,6 +92,24 @@ public sealed class InfrastructureModuleExportGeneratorTests
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("not supported", StringComparison.Ordinal));
     }
+    [Fact]
+    public void Rejects_incomplete_provider_root_when_complete_source_is_requested()
+    {
+        var source = Path.Combine(Path.GetTempPath(), "iac-incomplete-" + Guid.NewGuid().ToString("N"));
+        var module = Path.Combine(source, "providers", "azure", "module", "vnet");
+        Directory.CreateDirectory(module);
+        File.WriteAllText(Path.Combine(module, "main.tf"), "# module");
+        try
+        {
+            const string request = """
+            {"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}
+            """;
+            var result = InfrastructureModuleExportGenerator.Generate(request, source, includeProviderSource: true);
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, error => error.Contains("missing required file", StringComparison.Ordinal));
+        }
+        finally { Directory.Delete(source, recursive: true); }
+    }
     [Theory]
     [InlineData("azure", "eastus", 19)]
     [InlineData("aws", "us-east-1", 16)]
