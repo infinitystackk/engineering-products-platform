@@ -332,6 +332,10 @@ public static class AdminEndpoints
         {
             if (row.listing.PricingModel != "free" || row.listing.PriceAmount is > 0)
                 return Results.Conflict(new { error = "Paid listings cannot be approved in the free-only MVP." });
+            if (!row.listing.SellerRightsConfirmed || !row.listing.ContentSafetyConfirmed ||
+                string.IsNullOrWhiteSpace(row.listing.SupportPolicy) || string.IsNullOrWhiteSpace(row.listing.TestScope) ||
+                string.IsNullOrWhiteSpace(row.listing.RequiredCosts) || string.IsNullOrWhiteSpace(row.listing.RollbackSteps))
+                return Results.Conflict(new { error = "The seller has not completed the required rights, safety and operating disclosures." });
             if (!vendor.IsVendor || vendor.IsVendorSuspended || vendor.IsSuspended || !profile.IsPublic)
                 return Results.Conflict(new { error = "Vendor access must be active before a listing can be approved." });
             if (row.product.LifecycleStatus != "published" ||
