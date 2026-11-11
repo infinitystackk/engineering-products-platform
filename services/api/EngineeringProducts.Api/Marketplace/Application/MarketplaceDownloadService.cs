@@ -28,11 +28,14 @@ public sealed class MarketplaceDownloadService(
     private async Task RecordDeniedAsync(Guid releaseId, string subjectId, Guid? tenantId, CancellationToken token)
     {
         var occurredAt = DateTimeOffset.UtcNow;
-        dbContext.MarketplaceDownloadAudits.Add(new MarketplaceDownloadAudit
+        if (await dbContext.ProductReleases.AsNoTracking().AnyAsync(x => x.Id == releaseId, token))
         {
-            Id = Guid.NewGuid(), BuyerSubjectId = subjectId, ProductReleaseId = releaseId,
-            Outcome = "denied", OccurredAtUtc = occurredAt
-        });
+            dbContext.MarketplaceDownloadAudits.Add(new MarketplaceDownloadAudit
+            {
+                Id = Guid.NewGuid(), BuyerSubjectId = subjectId, ProductReleaseId = releaseId,
+                Outcome = "denied", OccurredAtUtc = occurredAt
+            });
+        }
         dbContext.AuditEvents.Add(new PlatformAuditEvent
         {
             Id = Guid.NewGuid(), TenantId = tenantId,
