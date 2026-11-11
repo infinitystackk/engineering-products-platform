@@ -163,42 +163,61 @@ public static class InfrastructureModuleExportGenerator
                 : new HashSet<string>(StringComparer.Ordinal);
             if (includeProviderSource && ids.Count == providerModuleIds.Count && ids.All(providerModuleIds.Contains))
             {
+                var providerDirectories = Directory.EnumerateDirectories(providerRoot, "*", SearchOption.AllDirectories).ToArray();
+                foreach (var directory in providerDirectories)
+                {
+                    var relativeDirectory = Path.GetRelativePath(providerRoot, directory).Replace(Path.DirectorySeparatorChar, '/');
+                    if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                        errors.Add($"Provider source contains a symbolic-link directory: {relativeDirectory}.");
+                    if (relativeDirectory.Split('/').Any(part => part is ".git" or ".terraform"))
+                        errors.Add($"Provider source contains a generated or VCS directory: {relativeDirectory}.");
+                }
+
+                long totalProviderBytes = 0;
                 foreach (var sourceFile in Directory.EnumerateFiles(providerRoot, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
                 {
                     if ((File.GetAttributes(sourceFile) & FileAttributes.ReparsePoint) != 0)
                     { errors.Add($"Provider source contains a symbolic link: {Path.GetRelativePath(providerRoot, sourceFile)}."); continue; }
-                    if (new FileInfo(sourceFile).Length > 1024 * 1024)
-                    { errors.Add($"Provider source file exceeds 1 MiB: {Path.GetRelativePath(providerRoot, sourceFile)}."); continue; }
                     var relative = Path.GetRelativePath(providerRoot, sourceFile).Replace(Path.DirectorySeparatorChar, '/');
-                    if (relative.Split('/').Any(x => x is "." or "..")) continue;
-                    files[$"terraform-iac/provider-source/providers/{provider}/{relative}"] = File.ReadAllText(sourceFile, Encoding.UTF8);
+                    if (relative.Split('/').Any(x => x is "." or ".."))
+                    { errors.Add($"Provider source path is unsafe: {relative}."); continue; }
+                    var extension = Path.GetExtension(sourceFile);
+                    if (extension is not (".tf" or ".hcl" or ".md" or ".example" or ".yaml" or ".yml" or ".json" or ".sh"))
+                    { errors.Add($"Provider source file type is not allowed: {relative}."); continue; }
+                    var fileBytes = new FileInfo(sourceFile).Length;
+                    if (fileBytes > 1024 * 1024)
+                    { errors.Add($"Provider source file exceeds 1 MiB: {relative}."); continue; }
+                    totalProviderBytes += fileBytes;
+                    if (totalProviderBytes > 20 * 1024 * 1024)
+                    { errors.Add("Complete provider source exceeds the 20 MiB export limit."); break; }
+                    files[$"terraform-iac/providers/{provider}/{relative}"] = File.ReadAllText(sourceFile, Encoding.UTF8);
                 }
                 files["terraform-iac/PROVIDER-SOURCE.md"] =
                     "# Original provider source composition\n\n" +
-                    "The complete original provider root is preserved under `provider-source/providers/" + provider + "`. " +
+                    "The complete original provider root is preserved under `providers/" + provider + "`. " +
                     "It includes the provider root composition, typed variables, provider/backend/version configuration, environment examples, and all module source directories. " +
                     "Run Terraform from that provider directory after reviewing and supplying environment values and configuring the backend. " +
                     "The generated `bootstrap/` directory is a separate review scaffold and does not replace this source composition.\n\n" +
                     "Pinned source revision: 9edf5fb13b0fcd230f8dad406320202f513da6c6\n";
                 files["terraform-iac/README.md"] =
-                    "# Full " + provider!.ToUpperInvariant() + " Terraform source export\\n\\n" +
-                    "This archive contains the complete selected-provider source tree from the pinned Terraform repository.\\n\\n" +
-                    "## Authoritative Terraform root\\n\\n" +
-                    "Use `provider-source/providers/" + provider + "` as the source root. It preserves the original `main.tf`, typed `variables.tf`, provider and backend configuration, version constraints, environment examples, and every provider module directory.\\n\\n" +
-                    "Review the selected environment example, supply all required values, configure the backend and identity, then run Terraform validation in an isolated environment.\\n\\n" +
-                    "The `bootstrap/` folder is a generated review scaffold only; it is not the authoritative provider composition.\\n\\n" +
-                    "## Provenance and validation\\n\\n" +
-                    "Pinned source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`. Terraform CLI validation was not run by this export endpoint. See `VALIDATION_REPORT.md`. No plan, apply, destroy, or cloud API operation was run.\\n";
+                    "# Full " + provider!.ToUpperInvariant() + " Terraform source export\n\n" +
+                    "This archive contains the complete selected-provider source tree from the pinned Terraform repository.\n\n" +
+                    "## Authoritative Terraform root\n\n" +
+                    "Use `providers/" + provider + "` as the source root. It preserves the original `main.tf`, typed `variables.tf`, provider and backend configuration, version constraints, environment examples, and every provider module directory.\n\n" +
+                    "Review the selected environment example, supply all required values, configure the backend and identity, then run Terraform validation in an isolated environment.\n\n" +
+                    "The `bootstrap/` folder is a generated review scaffold only; it is not the authoritative provider composition.\n\n" +
+                    "## Provenance and validation\n\n" +
+                    "Pinned source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`. Terraform CLI validation was not run by this export endpoint. See `VALIDATION_REPORT.md`. No plan, apply, destroy, or cloud API operation was run.\n";
                 files["terraform-iac/VALIDATION_REPORT.md"] =
-                    "# Terraform export validation report\\n\\n" +
-                    "- Status: NOT RUN\\n" +
-                    "- Source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`\\n" +
-                    "- Export: source files copied from the pinned provider repository\\n" +
-                    "- Terraform fmt: NOT RUN\\n" +
-                    "- Terraform init: NOT RUN\\n" +
-                    "- Terraform validate: NOT RUN\\n" +
-                    "- Terraform plan/apply/destroy: NOT RUN and not enabled\\n\\n" +
-                    "Do not treat source inclusion as validation or production approval. Run the listed checks in the isolated validation worker before promotion.\\n";
+                    "# Terraform export validation report\n\n" +
+                    "- Status: NOT RUN\n" +
+                    "- Source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`\n" +
+                    "- Export: source files copied from the pinned provider repository\n" +
+                    "- Terraform fmt: NOT RUN\n" +
+                    "- Terraform init: NOT RUN\n" +
+                    "- Terraform validate: NOT RUN\n" +
+                    "- Terraform plan/apply/destroy: NOT RUN and not enabled\n\n" +
+                    "Do not treat source inclusion as validation or production approval. Run the listed checks in the isolated validation worker before promotion.\n";
             }
             if (errors.Count > 0) return new(false, errors, null);
             var archive = CreateZip(files);
