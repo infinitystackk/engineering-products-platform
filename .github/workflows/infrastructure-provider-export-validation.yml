@@ -84,7 +84,7 @@ jobs:
             echo "Validating exact $provider archive source: $source_zip_sha256"
             terraform -chdir="$provider_root" fmt -check -recursive
 
-            for config in "$provider_root" "$provider_root"/module/*; do
+            for config in "$provider_root" "$provider_root/bootstrap" "$provider_root"/module/*; do
               [[ -d "$config" ]] || continue
               compgen -G "$config/*.tf" >/dev/null || continue
               echo "Initializing and validating $config"
@@ -113,8 +113,8 @@ jobs:
           - Module IDs: $module_ids
           - Source ZIP SHA-256 validated: $source_zip_sha256
           - terraform fmt -check -recursive: PASSED
-          - terraform init -backend=false: PASSED for provider root and each module
-          - terraform validate: PASSED for provider root and each module
+          - terraform init -backend=false: PASSED for provider root, original bootstrap root and each module
+          - terraform validate: PASSED for provider root, original bootstrap root and each module
           - Environment tfvars example syntax/format parsing: PASSED
           - Plan/apply/destroy: NOT RUN and not enabled
           - Cloud credentials or cloud APIs: NOT used
