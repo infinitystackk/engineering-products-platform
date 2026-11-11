@@ -146,6 +146,17 @@ export default function VendorWorkspacePage() {
         <label>Tags (comma separated)<input value={form.tags} onChange={e => update("tags", e.target.value)} placeholder="terraform, security, automation" /></label>
         <label>Supported platforms<input value={form.supportedPlatforms} onChange={e => update("supportedPlatforms", e.target.value)} placeholder="Azure, AWS, GCP" /></label>
         <label>Dependencies<input value={form.dependencies} onChange={e => update("dependencies", e.target.value)} placeholder=".NET 10, Terraform 1.9+" /></label>
+        <label>Prerequisites *<textarea required rows={2} value={form.prerequisites} onChange={e => update("prerequisites", e.target.value)} placeholder="Comma-separated prerequisites" /></label>
+        <label>Compatibility *<textarea required rows={2} value={form.compatibility} onChange={e => update("compatibility", e.target.value)} placeholder="Versions, operating systems, cloud platforms" /></label>
+        <label>Evidence URLs *<textarea required rows={2} value={form.evidenceUrls} onChange={e => update("evidenceUrls", e.target.value)} placeholder="HTTPS links to test reports or validation evidence" /></label>
+        <label>Required permissions *<textarea required rows={2} value={form.requiredPermissions} onChange={e => update("requiredPermissions", e.target.value)} placeholder="Comma-separated permissions; use None if none" /></label>
+        <label>Third-party dependencies *<textarea required rows={2} value={form.thirdPartyDependencies} onChange={e => update("thirdPartyDependencies", e.target.value)} placeholder="Dependencies and licences; use None if none" /></label>
+        <label>Deliverables *<textarea required rows={2} value={form.deliverables} onChange={e => update("deliverables", e.target.value)} /></label>
+        <label>Exclusions *<textarea required rows={2} value={form.exclusions} onChange={e => update("exclusions", e.target.value)} /></label>
+        <label>Support policy *<textarea required rows={3} maxLength={2000} value={form.supportPolicy} onChange={e => update("supportPolicy", e.target.value)} placeholder="Support scope and response expectations" /></label>
+        <label>Test scope *<textarea required rows={3} maxLength={2000} value={form.testScope} onChange={e => update("testScope", e.target.value)} placeholder="What was tested and what was not tested" /></label>
+        <label>Required costs *<textarea required rows={2} maxLength={2000} value={form.requiredCosts} onChange={e => update("requiredCosts", e.target.value)} placeholder="Cloud/service costs, or None" /></label>
+        <label>Rollback steps *<textarea required rows={3} maxLength={4000} value={form.rollbackSteps} onChange={e => update("rollbackSteps", e.target.value)} /></label>
         <label>Screenshots (HTTPS URLs)<textarea rows={2} value={form.screenshots} onChange={e => update("screenshots", e.target.value)} /></label>
         <label>Documentation URLs (HTTPS)<textarea rows={2} value={form.documentationUrls} onChange={e => update("documentationUrls", e.target.value)} /></label>
         <label>Pricing model<select value={form.pricingModel} onChange={e => update("pricingModel", e.target.value)}><option value="free">Free</option><option value="one-time">One-time</option><option value="subscription">Subscription</option><option value="quote">Quote</option></select></label>
