@@ -44,7 +44,7 @@ export default function BuyerLibrary() {
 
   return <main className="buyer-library">
     <header className="site-header">
-      <a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a>
+      <a className="brand" href="/"><span className="brand-mark">EX</span><span>Enginexa<span className="brand-muted"> Engineering the next generation.</span></span></a>
       <nav aria-label="Main navigation"><a href="/products">Catalogue</a><a href="/account">Account</a></nav>
     </header>
     <section className="buyer-library-hero">
