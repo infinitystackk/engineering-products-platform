@@ -87,6 +87,7 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
             listing.TestScope = "Unit and integration tests";
             listing.RequiredCosts = "None";
             listing.RollbackSteps = "Restore previous release";
+            listing.RiskClassification = "configuration-changing";
             listing.SellerRightsConfirmed = true;
             listing.ContentSafetyConfirmed = true;
             await db.SaveChangesAsync();
@@ -103,6 +104,7 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         Assert.Equal("Unit and integration tests", root.GetProperty("testScope").GetString());
         Assert.Equal("None", root.GetProperty("requiredCosts").GetString());
         Assert.Equal("Restore previous release", root.GetProperty("rollbackSteps").GetString());
+        Assert.Equal("configuration-changing", root.GetProperty("riskClassification").GetString());
         Assert.True(root.GetProperty("sellerRightsConfirmed").GetBoolean());
         Assert.True(root.GetProperty("contentSafetyConfirmed").GetBoolean());
         Assert.Equal(new string('a', 64), root.GetProperty("artifactSha256").GetString());
