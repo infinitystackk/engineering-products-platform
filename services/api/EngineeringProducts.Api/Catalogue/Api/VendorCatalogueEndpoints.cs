@@ -271,6 +271,11 @@ public static class VendorCatalogueEndpoints
     {
         var errors = new Dictionary<string, string[]>();
         void Add(string key, string message) => errors[key] = [message];
+        void CheckList(string key, string[]? values, int maxCount, int maxLength, bool required)
+        {
+            if (values is null || values.Length > maxCount || (required && values.Length == 0) || values.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > maxLength))
+                Add(key, "This field requires valid values within the documented count and length limits.");
+        }
         if (string.IsNullOrWhiteSpace(request.Slug) || request.Slug.Length > 120 ||
             request.Slug.Any(c => !char.IsAsciiLetterLower(c) && !char.IsAsciiDigit(c) && c != '-') ||
             request.Slug.StartsWith('-') || request.Slug.EndsWith('-') || request.Slug.Contains("--", StringComparison.Ordinal))
