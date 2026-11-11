@@ -31,6 +31,7 @@ public sealed record CatalogueProductResponse(
     string TestScope,
     string RequiredCosts,
     string RollbackSteps,
+    string RiskClassification,
     bool SellerRightsConfirmed,
     bool ContentSafetyConfirmed,
     string PricingModel,
