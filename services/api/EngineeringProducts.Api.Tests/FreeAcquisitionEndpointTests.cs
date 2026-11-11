@@ -74,7 +74,8 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-            var listing = await db.CatalogueListings.SingleAsync(x => x.ProductId == db.Products.Where(p => p.Slug == slug).Select(p => p.Id).Single());
+            var productId = await db.Products.Where(p => p.Slug == slug).Select(p => p.Id).SingleAsync();
+            var listing = await db.CatalogueListings.SingleAsync(x => x.ProductId == productId);
             listing.PrerequisitesJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Docker Desktop" });
             listing.CompatibilityJson = System.Text.Json.JsonSerializer.Serialize(new[] { "Kubernetes 1.30+" });
             listing.EvidenceUrlsJson = System.Text.Json.JsonSerializer.Serialize(new[] { "https://example.test/evidence" });
