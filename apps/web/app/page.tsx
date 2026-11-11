@@ -111,7 +111,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer><span>© 2026 Engineering Products Platform</span><span>DEMO ENVIRONMENT · NO PAYMENTS OR CUSTOMER DOWNLOADS</span></footer>
+      <footer><span>© 2026 Enginexa</span><span>DEMO ENVIRONMENT · NO PAYMENTS OR CUSTOMER DOWNLOADS</span></footer>
     </main>
   );
 }
