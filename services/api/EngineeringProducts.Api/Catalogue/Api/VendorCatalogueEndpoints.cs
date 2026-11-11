@@ -205,6 +205,11 @@ public static class VendorCatalogueEndpoints
         if (row.product.LifecycleStatus != "published" ||
             !await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
             return Results.Conflict(new { error = "Publish a validated product release through Product Factory before submitting the listing for review." });
+        if (!HasCompleteReviewMetadata(row.listing))
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["metadata"] = ["Complete prerequisites, compatibility, HTTPS evidence, permissions, third-party dependencies, deliverables, exclusions, support policy, test scope, required costs and rollback steps before submitting."]
+            });
         var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == subject && x.IsPublic, token);
         if (profile is null) return Results.Forbid();
 
@@ -254,6 +259,20 @@ public static class VendorCatalogueEndpoints
     private static async Task<string?> LatestVersionAsync(PlatformDbContext db, Guid productId, CancellationToken token) =>
         await db.ProductReleases.AsNoTracking().Where(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null)
             .OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).FirstOrDefaultAsync(token);
+
+    private static bool HasCompleteReviewMetadata(CatalogueListing listing) =>
+        ReadList(listing.PrerequisitesJson).Length > 0 &&
+        ReadList(listing.CompatibilityJson).Length > 0 &&
+        ReadList(listing.EvidenceUrlsJson).Length > 0 &&
+        ReadList(listing.EvidenceUrlsJson).All(IsHttpsUrl) &&
+        ReadList(listing.RequiredPermissionsJson).Length > 0 &&
+        ReadList(listing.ThirdPartyDependenciesJson).Length > 0 &&
+        ReadList(listing.DeliverablesJson).Length > 0 &&
+        ReadList(listing.ExclusionsJson).Length > 0 &&
+        !string.IsNullOrWhiteSpace(listing.SupportPolicy) &&
+        !string.IsNullOrWhiteSpace(listing.TestScope) &&
+        !string.IsNullOrWhiteSpace(listing.RequiredCosts) &&
+        !string.IsNullOrWhiteSpace(listing.RollbackSteps);
 
     private static Dictionary<string, string[]> ValidateProfile(VendorProfileWriteRequest request)
     {
