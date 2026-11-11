@@ -12,13 +12,18 @@ namespace EngineeringProducts.Api.Catalogue.Api;
 public sealed record VendorListingWriteRequest(
     string Slug, string Name, string Description, string Category, string Summary,
     string[] Tags, string[] Screenshots, string[] DocumentationUrls, string[] SupportedPlatforms,
-    string[] Dependencies, string PricingModel, decimal? PriceAmount, string Currency,
-    string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
+    string[] Dependencies, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls,
+    string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
+    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps,
+    string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
 public sealed record VendorListingResponse(
     Guid ProductId, Guid ListingId, string Slug, string Name, string Description, string Category, string Summary,
     string ListingType, string SubmissionStatus, bool IsPublished, string[] Tags, string[] Screenshots,
     string[] DocumentationUrls, string[] SupportedPlatforms, string[] Dependencies, string PricingModel,
     decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes,
+    string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions,
+    string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
+    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps,
     string ProductLifecycleStatus, string? LatestPublishedVersion, DateTimeOffset UpdatedAtUtc);
 public sealed record VendorProfileWriteRequest(string BusinessName, string? Website, string Description);
 public sealed record PublicVendorProfileResponse(string Slug, string BusinessName, string? Website, string Description, IReadOnlyList<VendorListingResponse> Products);
