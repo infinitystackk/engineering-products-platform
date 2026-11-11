@@ -75,9 +75,9 @@ export default function VendorWorkspacePage() {
   async function saveListing(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     const payload = {
-      ...form, tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
+      ...form, pricingModel: "free", priceAmount: null, currency: "USD", tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
       supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies), prerequisites: split(form.prerequisites), compatibility: split(form.compatibility), evidenceUrls: split(form.evidenceUrls), requiredPermissions: split(form.requiredPermissions), thirdPartyDependencies: split(form.thirdPartyDependencies), deliverables: split(form.deliverables), exclusions: split(form.exclusions),
-      priceAmount: null, currency: "USD"
+
     };
     try {
       if (editingId) await request("/api/vendor/listings/" + editingId, { method: "PUT", body: JSON.stringify(payload) });
