@@ -20,7 +20,7 @@ public sealed class InfrastructureModuleExportGeneratorTests
             const string request = """
             {"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}
             """;
-            var result = InfrastructureModuleExportGenerator.Generate(request, source);
+            var result = InfrastructureModuleExportGenerator.Generate(request, source, includeProviderSource: false);
             Assert.True(result.IsValid, string.Join("; ", result.Errors));
             var package = Assert.IsType<InfrastructureModuleExportPackage>(result.Package);
             Assert.Equal(new[] { "vnet" }, package.ModuleIds);
@@ -59,7 +59,7 @@ public sealed class InfrastructureModuleExportGeneratorTests
             var package = Assert.IsType<InfrastructureModuleExportPackage>(allowed.Package);
             Assert.Equal(3, package.ModuleIds.Count);
             Assert.Contains("terraform-iac/module/azure/vnet/main.tf", package.Files.Keys);
-            Assert.DoesNotContain(package.Files.Keys, path => path.StartsWith("terraform-iac/provider-source/", StringComparison.Ordinal));
+            Assert.DoesNotContain(package.Files.Keys, path => path.StartsWith("terraform-iac/providers/azure/", StringComparison.Ordinal));
 
             const string rejectedRequest = """
             {"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet","subnet","storage","keyvault"]}
