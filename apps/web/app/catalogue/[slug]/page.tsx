@@ -10,6 +10,7 @@ type ProductDetail = {
   version: string;
   publishedAtUtc: string;
   pricingModel: string;
+  listingType: string;
   description: string;
   tags: string[];
   screenshots: string[];
@@ -132,7 +133,7 @@ export default async function CatalogueProductPage({ params }: { params: Promise
           <p><strong>License:</strong> {product.licenseName}</p>
           {product.licenseTermsUrl && <p><a href={product.licenseTermsUrl} target="_blank" rel="noreferrer">Read license terms</a></p>}
           <p><strong>Support policy:</strong> {product.supportPolicy}</p>
-          <p><strong>Publisher declarations:</strong> {product.sellerRightsConfirmed && product.contentSafetyConfirmed ? "Rights and content-safety declarations supplied" : "Declarations unavailable"}</p>
+          {product.listingType === "third-party" && <p><strong>Publisher declarations:</strong> {product.sellerRightsConfirmed && product.contentSafetyConfirmed ? "Rights and content-safety declarations supplied" : "Declarations unavailable"}</p>}
           <p><strong>Release notes:</strong> {product.releaseNotes || "No release notes supplied."}</p>
           <p><strong>Publisher:</strong> {product.vendorName || "Enginexa catalogue"}</p>
           {product.vendorSlug && <a href={"/vendors/" + product.vendorSlug}>View publisher profile</a>}
