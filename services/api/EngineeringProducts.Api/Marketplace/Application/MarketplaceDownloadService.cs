@@ -38,7 +38,10 @@ public sealed class MarketplaceDownloadService(
         ).FirstOrDefaultAsync(cancellationToken);
 
         if (authorized is null)
+        {
+            await RecordDeniedAsync(releaseId, buyerSubjectId, buyerTenantId, cancellationToken);
             return null;
+        }
 
         Stream content;
         try
