@@ -62,6 +62,7 @@ public sealed class MarketplaceDownloadService(
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
+            await RecordDeniedAsync(releaseId, buyerSubjectId, buyerTenantId, cancellationToken);
             return null;
         }
 
