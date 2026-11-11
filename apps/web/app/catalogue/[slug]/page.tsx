@@ -10,6 +10,28 @@ type ProductDetail = {
   version: string;
   publishedAtUtc: string;
   pricingModel: string;
+  description: string;
+  tags: string[];
+  screenshots: string[];
+  documentationUrls: string[];
+  supportedPlatforms: string[];
+  dependencies: string[];
+  prerequisites: string[];
+  compatibility: string[];
+  evidenceUrls: string[];
+  requiredPermissions: string[];
+  thirdPartyDependencies: string[];
+  deliverables: string[];
+  exclusions: string[];
+  supportPolicy: string;
+  testScope: string;
+  requiredCosts: string;
+  rollbackSteps: string;
+  licenseName: string;
+  licenseTermsUrl: string | null;
+  releaseNotes: string;
+  vendorSlug: string | null;
+  vendorName: string | null;
 };
 
 async function getProduct(slug: string): Promise<ProductDetail | null> {
