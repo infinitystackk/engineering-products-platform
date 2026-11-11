@@ -180,6 +180,6 @@ export default function VendorWorkspacePage() {
         <div className="vendor-release-actions"><button className="vendor-button primary" disabled={busy || !packageFile || !version}>{busy ? "Validating package…" : "Validate and publish private release"}</button><button className="vendor-button" type="button" onClick={() => { setSelectedProduct(null); setPackageFile(null); }}>Close</button></div>
       </form>}
     </section>
-    <footer className="vendor-footer"><span>Engineering Products Platform</span><span>Vendor access is role-checked by the API · Listings remain private until moderator approval</span></footer>
+    <footer className="vendor-footer"><span>Enginexa</span><span>Vendor access is role-checked by the API · Listings remain private until moderator approval</span></footer>
   </main>;
 }
