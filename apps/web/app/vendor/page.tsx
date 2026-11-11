@@ -12,7 +12,7 @@ type Listing = {
 type ListingForm = {
   slug: string; name: string; description: string; category: string; summary: string; tags: string;
   screenshots: string; documentationUrls: string; supportedPlatforms: string; dependencies: string;
-  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean;
+  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; riskClassification: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean;
   pricingModel: string; priceAmount: string; currency: string; licenseName: string; licenseTermsUrl: string; releaseNotes: string;
 };
 const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", prerequisites: "", compatibility: "", evidenceUrls: "", requiredPermissions: "", thirdPartyDependencies: "", deliverables: "", exclusions: "", supportPolicy: "", testScope: "", requiredCosts: "", rollbackSteps: "", riskClassification: "", sellerRightsConfirmed: false, contentSafetyConfirmed: false, pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
