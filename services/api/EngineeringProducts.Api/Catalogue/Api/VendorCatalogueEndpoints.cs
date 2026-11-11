@@ -289,6 +289,18 @@ public static class VendorCatalogueEndpoints
         if (request.DocumentationUrls is null || request.DocumentationUrls.Length > 20 || request.DocumentationUrls.Any(x => !IsHttpsUrl(x))) Add("documentationUrls", "Documentation must contain at most 20 HTTPS URLs.");
         if (request.SupportedPlatforms is null || request.SupportedPlatforms.Length > 20 || request.SupportedPlatforms.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 80)) Add("supportedPlatforms", "Provide at most 20 supported platform values.");
         if (request.Dependencies is null || request.Dependencies.Length > 30 || request.Dependencies.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 120)) Add("dependencies", "Provide at most 30 dependency values.");
+        CheckList("prerequisites", request.Prerequisites, 30, 300, true);
+        CheckList("compatibility", request.Compatibility, 30, 300, true);
+        CheckList("requiredPermissions", request.RequiredPermissions, 30, 300, true);
+        CheckList("thirdPartyDependencies", request.ThirdPartyDependencies, 30, 300, true);
+        CheckList("deliverables", request.Deliverables, 30, 300, true);
+        CheckList("exclusions", request.Exclusions, 30, 300, true);
+        if (request.EvidenceUrls is null || request.EvidenceUrls.Length == 0 || request.EvidenceUrls.Length > 20 || request.EvidenceUrls.Any(x => !IsHttpsUrl(x)))
+            Add("evidenceUrls", "Provide 1 to 20 HTTPS evidence URLs.");
+        if (string.IsNullOrWhiteSpace(request.SupportPolicy) || request.SupportPolicy.Trim().Length > 2000) Add("supportPolicy", "Support policy is required (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.TestScope) || request.TestScope.Trim().Length > 2000) Add("testScope", "Test scope is required (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.RequiredCosts) || request.RequiredCosts.Trim().Length > 2000) Add("requiredCosts", "State required costs or explicitly enter None (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.RollbackSteps) || request.RollbackSteps.Trim().Length > 4000) Add("rollbackSteps", "Rollback steps are required (max 4000 characters).");
         if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "The Enginexa MVP accepts free listings only; paid pricing is disabled.");
         if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
