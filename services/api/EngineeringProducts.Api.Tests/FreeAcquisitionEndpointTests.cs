@@ -105,6 +105,9 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         Assert.Equal("Restore previous release", root.GetProperty("rollbackSteps").GetString());
         Assert.True(root.GetProperty("sellerRightsConfirmed").GetBoolean());
         Assert.True(root.GetProperty("contentSafetyConfirmed").GetBoolean());
+        Assert.Equal(new string('a', 64), root.GetProperty("artifactSha256").GetString());
+        Assert.Equal("published", root.GetProperty("packageValidationStatus").GetString());
+        Assert.Equal("not-run", root.GetProperty("securityScanStatus").GetString());
     }
 
     [Fact]
