@@ -127,10 +127,12 @@ jobs:
             sha256sum "$export_root/validated/$provider-validated.zip"
           done
 
+          sha256sum "$export_root/validated/"*-validated.zip > "$export_root/validated/SHA256SUMS"
+
       - name: Publish validated provider export artifacts
         uses: actions/upload-artifact@v4
         with:
           name: enginexa-validated-provider-exports
-          path: ${{ runner.temp }}/enginexa-provider-exports/validated/*-validated.zip
+          path: ${{ runner.temp }}/enginexa-provider-exports/validated/
           if-no-files-found: error
           retention-days: 7
