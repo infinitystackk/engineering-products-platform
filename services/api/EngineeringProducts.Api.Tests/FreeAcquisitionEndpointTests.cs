@@ -161,6 +161,19 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.Equal(expectedBytes, await allowed.Content.ReadAsByteArrayAsync());
         Assert.Equal("private, no-store", allowed.Headers.CacheControl?.ToString());
+
+        using var ownerHistoryRequest = AuthenticatedRequest(HttpMethod.Get, "/api/marketplace/download-history", "buyer-download-owner");
+        var ownerHistory = await _client.SendAsync(ownerHistoryRequest);
+        Assert.Equal(HttpStatusCode.OK, ownerHistory.StatusCode);
+        var ownerEvents = await ownerHistory.Content.ReadFromJsonAsync<List<DownloadHistoryPayload>>();
+        Assert.Single(ownerEvents!);
+        Assert.Equal("succeeded", ownerEvents[0].Outcome);
+
+        using var deniedHistoryRequest = AuthenticatedRequest(HttpMethod.Get, "/api/marketplace/download-history", "buyer-without-entitlement");
+        var deniedHistory = await _client.SendAsync(deniedHistoryRequest);
+        var deniedEvents = await deniedHistory.Content.ReadFromJsonAsync<List<DownloadHistoryPayload>>();
+        Assert.Single(deniedEvents!);
+        Assert.Equal("denied", deniedEvents[0].Outcome);
     }
 
     private async Task<string> SeedPublishedProductAsync(string pricingModel, decimal? priceAmount = null)
@@ -224,4 +237,8 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
     private sealed record LibraryPayload(
         Guid EntitlementId, Guid ProductReleaseId, string Slug, string ProductName,
         string Version, DateTimeOffset AcquiredAtUtc, string Status);
+
+    private sealed record DownloadHistoryPayload(
+        Guid Id, Guid ProductReleaseId, string Slug, string ProductName,
+        string Version, string Outcome, DateTimeOffset OccurredAtUtc);
 }
