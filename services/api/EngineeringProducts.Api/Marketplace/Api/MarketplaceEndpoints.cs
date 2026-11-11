@@ -47,6 +47,19 @@ public static class MarketplaceEndpoints
         })
         .WithName("GetBuyerLibrary");
 
+        group.MapGet("/download-history", async (
+            ClaimsPrincipal principal,
+            MarketplaceDownloadService downloads,
+            CancellationToken cancellationToken) =>
+        {
+            var subject = principal.FindFirstValue("sub");
+            if (string.IsNullOrWhiteSpace(subject))
+                return Results.Unauthorized();
+
+            return Results.Ok(await downloads.GetHistoryAsync(subject, cancellationToken));
+        })
+        .WithName("GetMarketplaceDownloadHistory");
+
         group.MapGet("/releases/{releaseId:guid}/download", async (
             Guid releaseId,
             ClaimsPrincipal principal,
