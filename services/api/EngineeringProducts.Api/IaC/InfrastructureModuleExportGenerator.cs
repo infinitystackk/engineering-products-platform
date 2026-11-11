@@ -210,14 +210,16 @@ public static class InfrastructureModuleExportGenerator
                     "Pinned source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`. Terraform CLI validation was not run by this export endpoint. See `VALIDATION_REPORT.md`. No plan, apply, destroy, or cloud API operation was run.\n";
                 files["terraform-iac/VALIDATION_REPORT.md"] =
                     "# Terraform export validation report\n\n" +
-                    "- Status: NOT RUN\n" +
+                    "- Status: NOT RUN — pending isolated CI validation\n" +
+                    "- Terraform version target: 1.10.5\n" +
                     "- Source revision: `9edf5fb13b0fcd230f8dad406320202f513da6c6`\n" +
-                    "- Export: source files copied from the pinned provider repository\n" +
-                    "- Terraform fmt: NOT RUN\n" +
-                    "- Terraform init: NOT RUN\n" +
-                    "- Terraform validate: NOT RUN\n" +
-                    "- Terraform plan/apply/destroy: NOT RUN and not enabled\n\n" +
-                    "Do not treat source inclusion as validation or production approval. Run the listed checks in the isolated validation worker before promotion.\n";
+                    "- Provider: " + provider + "\n" +
+                    "- Environment examples: dev, qa, staging, prod\n" +
+                    "- Module count: " + ids.Count + "\n" +
+                    "- Modules: " + moduleList + "\n" +
+                    "- Terraform fmt/init/validate: NOT RUN by the API\n" +
+                    "- Plan/apply/destroy: NOT RUN and not enabled\n\n" +
+                    "Source inclusion is not validation or production approval. The isolated provider-export workflow replaces this report only after validating the exact extracted archive.\n";
             }
             if (errors.Count > 0) return new(false, errors, null);
             var archive = CreateZip(files);
