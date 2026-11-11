@@ -67,5 +67,13 @@ export default function BuyerLibrary() {
               : <span>Unavailable</span>}</div>
           </article>)}
         </section>}
+    {!loading && signedIn && !error && <section className="buyer-download-history">
+      <h2>Download history</h2>
+      {history.length === 0 ? <p>No download attempts yet.</p> : <ol>{history.map(item => <li key={item.id}>
+        <span>{item.productName} · v{item.version}</span>
+        <strong className={item.outcome === "succeeded" ? "download-success" : "download-denied"}>{item.outcome === "succeeded" ? "Downloaded" : "Access denied"}</strong>
+        <small>{new Date(item.occurredAtUtc).toLocaleString()}</small>
+      </li>)}</ol>}
+    </section>}
   </main>;
 }
