@@ -112,6 +112,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.TestScope).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
             entity.Property(x => x.RequiredCosts).IsRequired().HasMaxLength(2000).HasDefaultValue("").HasColumnType("character varying(2000)");
             entity.Property(x => x.RollbackSteps).IsRequired().HasMaxLength(4000).HasDefaultValue("").HasColumnType("character varying(4000)");
+            entity.Property(x => x.SellerRightsConfirmed).IsRequired().HasColumnType("boolean");
+            entity.Property(x => x.ContentSafetyConfirmed).IsRequired().HasColumnType("boolean");
             entity.Property(x => x.PrerequisitesJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
             entity.Property(x => x.CompatibilityJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
             entity.Property(x => x.EvidenceUrlsJson).IsRequired().HasDefaultValueSql("'[]'::jsonb").HasColumnType("jsonb");
