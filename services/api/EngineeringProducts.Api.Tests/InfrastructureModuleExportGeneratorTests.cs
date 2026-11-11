@@ -92,4 +92,57 @@ public sealed class InfrastructureModuleExportGeneratorTests
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("not supported", StringComparison.Ordinal));
     }
+    [Theory]
+    [InlineData("azure", "eastus", 19)]
+    [InlineData("aws", "us-east-1", 16)]
+    [InlineData("gcp", "us-central1", 16)]
+    public void Exports_complete_provider_source_from_pinned_submodule(string provider, string region, int expectedModuleCount)
+    {
+        var sourceRoot = Environment.GetEnvironmentVariable("ENGINEXA_TERRAFORM_SOURCE_ROOT");
+        if (string.IsNullOrWhiteSpace(sourceRoot)) return;
+
+        var providerRoot = Path.Combine(sourceRoot, "providers", provider);
+        var moduleRoot = Path.Combine(providerRoot, "module");
+        Assert.True(Directory.Exists(moduleRoot), $"Pinned {provider} module source is missing.");
+        var moduleIds = Directory.GetDirectories(moduleRoot).Select(Path.GetFileName).Where(x => x is not null).Cast<string>().OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        Assert.Equal(expectedModuleCount, moduleIds.Length);
+
+        var request = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schemaVersion = "1.0", provider, environment = "dev", projectName = "enginexa-export", region, selectedModules = moduleIds
+        });
+        var result = InfrastructureModuleExportGenerator.Generate(request, sourceRoot, maxSelectedModules: 19, includeProviderSource: true);
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+        var package = Assert.IsType<InfrastructureModuleExportPackage>(result.Package);
+        Assert.Equal(moduleIds, package.ModuleIds.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+
+        foreach (var requiredRootFile in new[] { "main.tf", "variables.tf", "provider.tf", "backend.tf", "versions.tf" })
+            Assert.Contains($"terraform-iac/providers/{provider}/{requiredRootFile}", package.Files.Keys);
+        foreach (var environment in new[] { "dev", "qa", "staging", "prod" })
+            Assert.Contains($"terraform-iac/providers/{provider}/environment/{environment}.tfvars.example", package.Files.Keys);
+
+        var sourceFiles = Directory.EnumerateFiles(providerRoot, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        foreach (var sourceFile in sourceFiles)
+        {
+            var relative = Path.GetRelativePath(providerRoot, sourceFile).Replace(Path.DirectorySeparatorChar, '/');
+            var archivePath = $"terraform-iac/providers/{provider}/{relative}";
+            Assert.True(package.Files.TryGetValue(archivePath, out var exportedContent), $"Missing original source file: {relative}");
+            Assert.Equal(File.ReadAllText(sourceFile), exportedContent);
+        }
+
+        Assert.Contains("Status: NOT RUN", package.Files["terraform-iac/VALIDATION_REPORT.md"]);
+        Assert.Contains($"Module count: {expectedModuleCount}", package.Files["terraform-iac/VALIDATION_REPORT.md"]);
+        using (var archive = new ZipArchive(new MemoryStream(Convert.FromBase64String(package.PackageBase64))))
+        {
+            Assert.Contains(archive.Entries, entry => entry.FullName == $"terraform-iac/providers/{provider}/main.tf");
+            Assert.Contains(archive.Entries, entry => entry.FullName == $"terraform-iac/providers/{provider}/module/{moduleIds[0]}/main.tf");
+        }
+
+        var outputDirectory = Environment.GetEnvironmentVariable("ENGINEXA_PROVIDER_EXPORT_OUTPUT_DIR");
+        if (!string.IsNullOrWhiteSpace(outputDirectory))
+        {
+            Directory.CreateDirectory(outputDirectory);
+            File.WriteAllBytes(Path.Combine(outputDirectory, $"{provider}.zip"), Convert.FromBase64String(package.PackageBase64));
+        }
+    }
 }
