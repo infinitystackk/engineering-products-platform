@@ -120,6 +120,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.TestScope).HasMaxLength(2000).HasDefaultValue("").IsRequired();
             entity.Property(x => x.RequiredCosts).HasMaxLength(2000).HasDefaultValue("").IsRequired();
             entity.Property(x => x.RollbackSteps).HasMaxLength(4000).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.SellerRightsConfirmed).IsRequired();
+            entity.Property(x => x.ContentSafetyConfirmed).IsRequired();
             entity.Property(x => x.PricingModel).HasMaxLength(24).HasDefaultValue("free").IsRequired();
             entity.Property(x => x.PriceAmount).HasPrecision(12, 2);
             entity.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue("USD").IsRequired();
