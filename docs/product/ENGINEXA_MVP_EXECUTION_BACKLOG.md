@@ -137,3 +137,13 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Added API integration coverage for role-protected revocation, audit reason, fallback to the previous release, blocking an existing entitlement from downloading the revoked release, and duplicate-revocation conflict.
 - **Verification:** source and test changes are committed, but the new test has not been executed in this session. No new CI pass is claimed. Run the API test project locally and then rerun hosted CI when runner initialization is restored.
 - Commits: `2570d5a31594ee75139f4922783ba67284a6a731`, `b3cddc067d110b52d754ad846e013aff1a055272`, `e7ed578de80c96baadc69c822729bfc12e3cb5e8`.
+
+
+## MVP-5 follow-on — release revocation persistence and listing takedown reports (2026-11-15)
+
+- Corrected the release lifecycle database constraint to permit the `revoked` state used by moderator release revocation. Added migration `20261115100000_AllowRevokedProductReleases` and synchronized the EF model snapshot. Without this migration, the revocation endpoint would have failed at database persistence.
+- Added authenticated buyer reporting for published free listings: security, infringement, misleading, privacy or other. Reports require bounded details, are persisted with reporter/product references, and create an audit event. A reporter cannot create a second pending report for the same listing.
+- Added moderator report queue with status filtering and bounded pagination, plus decisions to resolve, dismiss or suspend a listing. Suspension hides the listing immediately; the decision and reason are audited.
+- Added an API integration test for authenticated report submission, duplicate pending-report rejection and audit persistence.
+- Migrations: `20261115100000_AllowRevokedProductReleases`, `20261115110000_AddMarketplaceListingReports`.
+- **Verification:** implementation and test source committed; no build, migration execution or test run is claimed. Run API integration tests and migrations together during the next consolidated validation pass.
