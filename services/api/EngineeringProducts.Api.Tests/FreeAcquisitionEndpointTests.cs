@@ -55,6 +55,27 @@ public sealed class FreeAcquisitionEndpointTests : IClassFixture<TestingWebAppli
     }
 
     [Fact]
+    public async Task Authenticated_buyer_can_report_a_listing_once_and_report_is_audited()
+    {
+        var slug = await SeedPublishedProductAsync("free");
+        using var request = AuthenticatedRequest(HttpMethod.Post, $"/api/marketplace/products/{slug}/reports", "reporting-buyer");
+        request.Content = JsonContent.Create(new { category = "security", details = "Package appears to contain an exposed credential." });
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var duplicate = AuthenticatedRequest(HttpMethod.Post, $"/api/marketplace/products/{slug}/reports", "reporting-buyer");
+        duplicate.Content = JsonContent.Create(new { category = "security", details = "Second pending report." });
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(duplicate)).StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var report = await db.MarketplaceListingReports.SingleAsync(x => x.ReporterSubjectId == "reporting-buyer");
+        Assert.Equal("pending", report.Status);
+        Assert.Equal("security", report.Category);
+        Assert.Contains(db.AuditEvents, x => x.Action == "marketplace.listing-reported" && x.Target == report.ProductId.ToString("N"));
+    }
+
+    [Fact]
     public async Task Paid_listing_is_not_visible_or_acquirable_in_free_only_mvp()
     {
         var slug = await SeedPublishedProductAsync("one-time", 25m);
