@@ -35,6 +35,7 @@ public sealed class AddMarketplaceListingReports : Migration
                     principalSchema: "product_registry", principalTable: "products", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
             });
         migrationBuilder.CreateIndex(name: "IX_listing_reports_ProductId_Status", schema: "marketplace", table: "listing_reports", columns: new[] { "ProductId", "Status" });
+        migrationBuilder.CreateIndex(name: "IX_listing_reports_ReporterSubjectId_ProductId", schema: "marketplace", table: "listing_reports", columns: new[] { "ReporterSubjectId", "ProductId" }, unique: true, filter: "\"Status\" = 'pending'");
         migrationBuilder.CreateIndex(name: "IX_listing_reports_ReporterSubjectId_ProductId_CreatedAtUtc", schema: "marketplace", table: "listing_reports", columns: new[] { "ReporterSubjectId", "ProductId", "CreatedAtUtc" });
     }
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.DropTable(name: "listing_reports", schema: "marketplace");
