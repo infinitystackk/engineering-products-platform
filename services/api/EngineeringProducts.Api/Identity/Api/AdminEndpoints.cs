@@ -20,6 +20,8 @@ public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
 public sealed record AdminReleaseRevocationRequest(string Reason);
+public sealed record AdminMarketplaceReportDecisionRequest(string Decision, string Reason);
+public sealed record AdminMarketplaceReportResponse(Guid Id, Guid ProductId, string Slug, string ListingName, string Category, string Details, string Status, string ReporterSubjectId, DateTimeOffset CreatedAtUtc, string? ResolutionNote, string? ResolvedBySubjectId, DateTimeOffset? ResolvedAtUtc);
 
 public static class AdminEndpoints
 {
@@ -39,6 +41,8 @@ public static class AdminEndpoints
         group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
         group.MapPost("/listings/{productId:guid}/visibility", SetListingVisibilityAsync);
         group.MapPost("/releases/{releaseId:guid}/revoke", RevokeReleaseAsync);
+        group.MapGet("/reports", ListMarketplaceReportsAsync);
+        group.MapPost("/reports/{reportId:guid}/decision", DecideMarketplaceReportAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -463,6 +467,60 @@ public static class AdminEndpoints
 
         await db.SaveChangesAsync(token);
         return Results.Ok(new { releaseId, status = release.Status, listingHidden = listing is not null && !hasAnotherPublishedRelease });
+    }
+
+    private static async Task<IResult> ListMarketplaceReportsAsync(ClaimsPrincipal principal, PlatformDbContext db, string? status, int? limit, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "support-admin", "platform-admin", "super-admin")) return Results.Forbid();
+        var query = db.MarketplaceListingReports.AsNoTracking().Join(db.Products.AsNoTracking(),
+            report => report.ProductId, product => product.Id, (report, product) => new { report, product });
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToLowerInvariant();
+            if (normalized is not ("pending" or "resolved" or "dismissed")) return Results.BadRequest(new { error = "Status must be pending, resolved or dismissed." });
+            query = query.Where(x => x.report.Status == normalized);
+        }
+        var rows = await query.OrderBy(x => x.report.Status == "pending" ? 0 : 1).ThenByDescending(x => x.report.CreatedAtUtc)
+            .Take(Math.Clamp(limit ?? 100, 1, 250))
+            .Select(x => new AdminMarketplaceReportResponse(x.report.Id, x.product.Id, x.product.Slug, x.product.Name,
+                x.report.Category, x.report.Details, x.report.Status, x.report.ReporterSubjectId, x.report.CreatedAtUtc,
+                x.report.ResolutionNote, x.report.ResolvedBySubjectId, x.report.ResolvedAtUtc)).ToListAsync(token);
+        return Results.Ok(rows);
+    }
+
+    private static async Task<IResult> DecideMarketplaceReportAsync(Guid reportId, AdminMarketplaceReportDecisionRequest request,
+        ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin")) return Results.Forbid();
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var decision = request.Decision?.Trim().ToLowerInvariant();
+        var reason = request.Reason?.Trim();
+        if (decision is not ("resolved" or "dismissed" or "suspend-listing") || string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose resolved, dismissed or suspend-listing and provide a reason of at most 1000 characters."] });
+        var report = await db.MarketplaceListingReports.SingleOrDefaultAsync(x => x.Id == reportId, token);
+        if (report is null) return Results.NotFound();
+        if (report.Status != "pending") return Results.Conflict(new { error = "Only pending reports can be decided." });
+        var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == report.ProductId, token);
+        if (decision == "suspend-listing")
+        {
+            if (listing is null || !listing.IsPublished) return Results.Conflict(new { error = "The listing is already unavailable." });
+            listing.IsPublished = false;
+            listing.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        }
+        var now = DateTimeOffset.UtcNow;
+        report.Status = decision == "dismissed" ? "dismissed" : "resolved";
+        report.ResolutionNote = reason;
+        report.ResolvedBySubjectId = subject;
+        report.ResolvedAtUtc = now;
+        db.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(), ActorUserId = Guid.TryParse(subject, out var actorId) ? actorId : null,
+            Action = decision == "suspend-listing" ? "admin.report-listing-suspended" : "admin.listing-report-" + report.Status,
+            Target = report.ProductId.ToString("N") + ":" + report.Id.ToString("N"), Outcome = "succeeded", CreatedAtUtc = now
+        });
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { report.Id, report.Status, report.ResolutionNote, report.ResolvedAtUtc, listingHidden = decision == "suspend-listing" });
     }
 
     private static string[] ReadJsonList(string json)
