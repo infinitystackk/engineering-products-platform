@@ -8,6 +8,8 @@ function allowed(segments: string[], method: string) {
   if (segments.length === 1 && segments[0] === "download-history") return method === "GET";
   if (segments.length === 3 && segments[0] === "products" &&
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(segments[1]) && segments[2] === "acquire") return method === "POST";
+  if (segments.length === 3 && segments[0] === "products" &&
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(segments[1]) && segments[2] === "reports") return method === "POST";
   if (segments.length === 3 && segments[0] === "releases" &&
       idPattern.test(segments[1]) && segments[2] === "download") return method === "GET";
   return false;
