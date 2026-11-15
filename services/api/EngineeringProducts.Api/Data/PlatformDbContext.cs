@@ -48,6 +48,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
     public DbSet<ProductEntitlement> ProductEntitlements => Set<ProductEntitlement>();
     public DbSet<MarketplaceDownloadAudit> MarketplaceDownloadAudits => Set<MarketplaceDownloadAudit>();
+    public DbSet<MarketplaceListingReport> MarketplaceListingReports => Set<MarketplaceListingReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -537,6 +538,25 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
+
+        modelBuilder.Entity<MarketplaceListingReport>(entity =>
+        {
+            entity.ToTable("listing_reports", "marketplace", table =>
+            {
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Category", "\"Category\" IN ('security', 'infringement', 'misleading', 'privacy', 'other')");
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Status", "\"Status\" IN ('pending', 'resolved', 'dismissed')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ReporterSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Details).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).HasDefaultValue("pending").IsRequired();
+            entity.Property(x => x.ResolutionNote).HasMaxLength(1000);
+            entity.Property(x => x.ResolvedBySubjectId).HasMaxLength(200);
+            entity.HasIndex(x => new { x.ProductId, x.Status });
+            entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId, x.CreatedAtUtc });
+            entity.HasOne<ProductRecord>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<MarketplaceDownloadAudit>(entity =>
         {
