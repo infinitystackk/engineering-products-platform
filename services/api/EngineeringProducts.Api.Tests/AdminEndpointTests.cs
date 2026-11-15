@@ -449,6 +449,49 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task Product_moderator_can_suspend_listing_from_a_safety_report()
+    {
+        var productId = Guid.NewGuid();
+        var reportId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = $"reported-{productId:N}", Name = "Reported listing",
+                Description = "Listing under report.", LifecycleStatus = "published",
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Category = "DevOps", Summary = "Reported listing.",
+                ListingType = "official", SubmissionStatus = "approved", IsPublished = true,
+                PricingModel = "free", PriceAmount = 0, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.MarketplaceListingReports.Add(new MarketplaceListingReport
+            {
+                Id = reportId, ProductId = productId, ReporterSubjectId = "buyer-report-test",
+                Category = "security", Details = "Possible exposed credential.", Status = "pending", CreatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = AdminRequest(HttpMethod.Post, $"/api/admin/reports/{reportId}/decision", "product-moderator");
+        request.Content = JsonContent.Create(new { decision = "suspend-listing", reason = "Temporarily hidden pending security review." });
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verify = verifyScope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        Assert.False((await verify.CatalogueListings.SingleAsync(x => x.ProductId == productId)).IsPublished);
+        var report = await verify.MarketplaceListingReports.FindAsync(reportId);
+        Assert.Equal("resolved", report!.Status);
+        Assert.Equal("Temporarily hidden pending security review.", report.ResolutionNote);
+        Assert.Contains(verify.AuditEvents, x => x.Action == "admin.report-listing-suspended");
+    }
+
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
     {
         var request = new HttpRequestMessage(method, path);
