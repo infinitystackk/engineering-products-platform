@@ -49,7 +49,7 @@ public static class MarketplaceEndpoints
                 Outcome = "succeeded", CreatedAtUtc = report.CreatedAtUtc
             });
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Created($"/api/marketplace/reports/{report.Id}", new { report.Id, report.Status, report.CreatedAtUtc });
+            return Results.Ok(new { report.Id, report.Status, report.CreatedAtUtc });
         }).WithName("ReportMarketplaceListing");
 
         group.MapPost("/products/{slug}/acquire", async (
