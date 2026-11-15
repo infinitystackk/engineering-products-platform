@@ -6,6 +6,7 @@ using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Identity.Api;
+using EngineeringProducts.Api.Marketplace.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -409,6 +410,11 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
                 ListingType = "official", SubmissionStatus = "approved", IsPublished = true,
                 PricingModel = "free", PriceAmount = 0, CreatedAtUtc = now, UpdatedAtUtc = now
             });
+            db.ProductEntitlements.Add(new ProductEntitlement
+            {
+                Id = Guid.NewGuid(), BuyerSubjectId = "release-revocation-buyer",
+                ProductReleaseId = latestReleaseId, Status = "active", AcquiredAtUtc = now
+            });
             await db.SaveChangesAsync();
         }
 
@@ -426,6 +432,11 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
             Assert.Contains(db.AuditEvents, x => x.Action == "admin.release-revoked" &&
                 x.Target.Contains("Security advisory requires withdrawal.", StringComparison.Ordinal));
         }
+
+        using var revokedDownload = new HttpRequestMessage(HttpMethod.Get, $"/api/marketplace/releases/{latestReleaseId}/download");
+        revokedDownload.Headers.Add("X-Test-Subject", "release-revocation-buyer");
+        using var revokedDownloadResponse = await _client.SendAsync(revokedDownload);
+        Assert.Equal(HttpStatusCode.NotFound, revokedDownloadResponse.StatusCode);
 
         using var detail = await _client.GetAsync($"/api/catalogue/products/{slug}");
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
