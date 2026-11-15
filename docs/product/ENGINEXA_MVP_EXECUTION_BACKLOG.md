@@ -147,3 +147,7 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Added an API integration test for authenticated report submission, duplicate pending-report rejection and audit persistence.
 - Migrations: `20261115100000_AllowRevokedProductReleases`, `20261115110000_AddMarketplaceListingReports`.
 - **Verification:** implementation and test source committed; no build, migration execution or test run is claimed. Run API integration tests and migrations together during the next consolidated validation pass.
+
+- Completed the buyer and moderator UI surface for reporting: product detail now provides a bounded concern form; the Admin Portal has a role-gated Safety reports tab with pending/resolved/dismissed filtering and resolve/dismiss/suspend actions.
+- Admin product review now includes the exact latest release ID and a dedicated “Revoke latest release” action; this avoids revoking a product by slug or accidentally targeting a different version.
+- Added integration test coverage for moderator suspension from a report, alongside the buyer report submission test.
