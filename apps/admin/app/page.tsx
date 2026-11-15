@@ -57,7 +57,7 @@ export default function AdminHome() {
     { id: "reports" as Tab, label: "Safety reports", visible: canModerate },
     { id: "audit" as Tab, label: "Audit trail", visible: canAudit },
     { id: "operations" as Tab, label: "Operations", visible: canOperations }
-  ]).filter(x => x.visible), [canUsers, canVendors, canAudit, canOperations]);
+  ]).filter(x => x.visible), [canUsers, canVendors, canModerate, canAudit, canOperations]);
   const loadDashboard = useCallback(async () => setDashboard(await api<Dashboard>("/api/admin/dashboard")), []);
   const loadUsers = useCallback(async () => setUsers(await api<UserRow[]>("/api/admin/users?search=" + encodeURIComponent(search) + "&limit=100")), [search]);
   const loadVendors = useCallback(async () => setVendors(await api<VendorRow[]>("/api/admin/vendors?" + (vendorStatus === "all" ? "" : "status=" + vendorStatus + "&") + "search=" + encodeURIComponent(search) + "&limit=100")), [search, vendorStatus]);
