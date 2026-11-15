@@ -151,3 +151,6 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - Completed the buyer and moderator UI surface for reporting: product detail now provides a bounded concern form; the Admin Portal has a role-gated Safety reports tab with pending/resolved/dismissed filtering and resolve/dismiss/suspend actions.
 - Admin product review now includes the exact latest release ID and a dedicated “Revoke latest release” action; this avoids revoking a product by slug or accidentally targeting a different version.
 - Added integration test coverage for moderator suspension from a report, alongside the buyer report submission test.
+
+- Hardened report intake with a PostgreSQL partial unique index allowing only one pending report per reporter/listing while permitting a new report after resolution; the same constraint is represented in the EF model snapshot and migration.
+- Listing suspension now notifies the publisher through the existing notification store. Admin review includes exact-release revocation, avoiding ambiguous product-level targeting.
