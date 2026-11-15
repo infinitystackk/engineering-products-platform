@@ -372,6 +372,72 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Moderator_can_revoke_exact_release_and_catalogue_falls_back_to_previous_release()
+    {
+        var productId = Guid.NewGuid();
+        var olderReleaseId = Guid.NewGuid();
+        var latestReleaseId = Guid.NewGuid();
+        var slug = $"release-revoke-{productId:N}";
+        var now = DateTimeOffset.UtcNow;
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = slug, Name = "Release revocation test",
+                Description = "Immutable release lifecycle test.", LifecycleStatus = "published",
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.ProductReleases.AddRange(
+                new ProductRelease
+                {
+                    Id = olderReleaseId, ProductId = productId, Version = "1.0.0", ManifestJson = "{}",
+                    ArtifactSha256 = new string('a', 64), Status = "published", ArtifactBytes = 10,
+                    CreatedAtUtc = now.AddDays(-1), PublishedAtUtc = now.AddDays(-1)
+                },
+                new ProductRelease
+                {
+                    Id = latestReleaseId, ProductId = productId, Version = "2.0.0", ManifestJson = "{}",
+                    ArtifactSha256 = new string('b', 64), Status = "published", ArtifactBytes = 20,
+                    CreatedAtUtc = now, PublishedAtUtc = now
+                });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Category = "DevOps", Summary = "Release lifecycle test.",
+                ListingType = "official", SubmissionStatus = "approved", IsPublished = true,
+                PricingModel = "free", PriceAmount = 0, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var revoke = AdminRequest(HttpMethod.Post, $"/api/admin/releases/{latestReleaseId}/revoke", "product-moderator");
+        revoke.Content = JsonContent.Create(new { reason = "Security advisory requires withdrawal." });
+        using var response = await _client.SendAsync(revoke);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            Assert.Equal("revoked", (await db.ProductReleases.FindAsync(latestReleaseId))!.Status);
+            Assert.Equal("published", (await db.ProductReleases.FindAsync(olderReleaseId))!.Status);
+            Assert.True((await db.CatalogueListings.SingleAsync(x => x.ProductId == productId)).IsPublished);
+            Assert.Contains(db.AuditEvents, x => x.Action == "admin.release-revoked" &&
+                x.Target.Contains("Security advisory requires withdrawal.", StringComparison.Ordinal));
+        }
+
+        using var detail = await _client.GetAsync($"/api/catalogue/products/{slug}");
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        var listing = await detail.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("1.0.0", listing.GetProperty("version").GetString());
+
+        using var duplicate = AdminRequest(HttpMethod.Post, $"/api/admin/releases/{latestReleaseId}/revoke", "product-moderator");
+        duplicate.Content = JsonContent.Create(new { reason = "Duplicate request." });
+        using var duplicateResponse = await _client.SendAsync(duplicate);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+    }
+
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)
     {
         var request = new HttpRequestMessage(method, path);
