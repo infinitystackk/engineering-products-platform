@@ -1,4 +1,5 @@
 import MarketplaceAcquireButton from "@/components/marketplace-acquire-button";
+import MarketplaceReportButton from "@/components/marketplace-report-button";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,11 @@ export default async function CatalogueProductPage({ params }: { params: Promise
           <h2>Acquire this solution</h2>
           <p>This MVP is free-only. Acquiring adds the exact published release to your buyer library.</p>
           <MarketplaceAcquireButton slug={product.slug} />
+        </div>
+        <div className="detail-panel">
+          <h2>Report a listing concern</h2>
+          <p>Tell Enginexa moderators about suspected security, privacy, infringement or misleading-content issues.</p>
+          <MarketplaceReportButton slug={product.slug} />
         </div>
         <div className="detail-panel">
           <h2>What you receive</h2>
