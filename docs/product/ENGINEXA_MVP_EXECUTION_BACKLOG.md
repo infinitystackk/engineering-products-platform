@@ -126,3 +126,14 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - The new smoke workflow is now correctly triggered on pushes to this feature branch. The failure is therefore not explained by the previous branch-filter mismatch. The available GitHub Actions interface does not expose a runner assignment diagnostic or logs for these zero-step jobs; investigate repository/organization Actions runner availability and service-side job provisioning in GitHub settings/support.
 - Latest feature head at this update: `f3fe06b13c54081fef06f3786dc1d58f1d920eec`.
 - **Verification remains blocked.** No application build, test, migration, Terraform command, or browser test has executed. Keep PR #33 draft/unmerged and Infrastructure In Progress. After runner recovery, rerun all four validation workflows against the then-current head and inspect real step logs.
+
+
+## MVP-5 increment — exact-release revocation governance (2026-11-15)
+
+- Added a moderator/platform-admin endpoint `POST /api/admin/releases/{releaseId}/revoke`. It requires an authenticated moderator-level role and a non-empty reason; repeated revocation and non-published releases return conflict.
+- Revocation changes only the selected immutable release state to `revoked`. Existing entitlements are retained as historical records, but the download endpoint already requires the exact release to remain `published`, so those entitlements can no longer download the revoked bytes.
+- If another published release exists, the listing remains visible and catalogue selection falls back to the newest remaining published release. If no published release remains, the listing is hidden.
+- The action records an audit event with the release ID and required reason. No artifact bytes are modified or deleted; no migration is required.
+- Added API integration coverage for role-protected revocation, audit reason, fallback to the previous release, blocking an existing entitlement from downloading the revoked release, and duplicate-revocation conflict.
+- **Verification:** source and test changes are committed, but the new test has not been executed in this session. No new CI pass is claimed. Run the API test project locally and then rerun hosted CI when runner initialization is restored.
+- Commits: `2570d5a31594ee75139f4922783ba67284a6a731`, `b3cddc067d110b52d754ad846e013aff1a055272`, `e7ed578de80c96baadc69c822729bfc12e3cb5e8`.
