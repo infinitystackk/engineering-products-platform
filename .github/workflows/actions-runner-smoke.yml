@@ -5,6 +5,10 @@ on:
     branches: [main, develop]
     paths:
       - ".github/workflows/actions-runner-smoke.yml"
+  push:
+    branches: [feature/enginexa-mvp-free-only]
+    paths:
+      - ".github/workflows/actions-runner-smoke.yml"
   workflow_dispatch:
 
 permissions:
