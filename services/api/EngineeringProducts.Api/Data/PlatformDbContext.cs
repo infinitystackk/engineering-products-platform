@@ -554,6 +554,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.ResolutionNote).HasMaxLength(1000);
             entity.Property(x => x.ResolvedBySubjectId).HasMaxLength(200);
             entity.HasIndex(x => new { x.ProductId, x.Status });
+            entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId }).IsUnique().HasFilter("\"Status\" = 'pending'");
             entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId, x.CreatedAtUtc });
             entity.HasOne<ProductRecord>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
