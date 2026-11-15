@@ -583,6 +583,29 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.HasOne<PlatformEnvironment>().WithMany().HasForeignKey(x => x.EnvironmentId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_dataops_pipeline_runs_environments_EnvironmentId").IsRequired();
         });
 
+        modelBuilder.Entity<MarketplaceListingReport>(entity =>
+        {
+            entity.ToTable("listing_reports", "marketplace", table =>
+            {
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Category", "\"Category\" IN ('security', 'infringement', 'misleading', 'privacy', 'other')");
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Status", "\"Status\" IN ('pending', 'resolved', 'dismissed')");
+            });
+            entity.Property(x => x.Id).HasColumnType("uuid");
+            entity.Property(x => x.ProductId).HasColumnType("uuid");
+            entity.Property(x => x.ReporterSubjectId).IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.Category).IsRequired().HasMaxLength(24).HasColumnType("character varying(24)");
+            entity.Property(x => x.Details).IsRequired().HasMaxLength(2000).HasColumnType("character varying(2000)");
+            entity.Property(x => x.Status).IsRequired().HasMaxLength(16).HasDefaultValue("pending").HasColumnType("character varying(16)");
+            entity.Property(x => x.ResolutionNote).HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.ResolvedBySubjectId).HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            entity.Property(x => x.ResolvedAtUtc).HasColumnType("timestamp with time zone");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.ProductId, x.Status });
+            entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId, x.CreatedAtUtc });
+            entity.HasOne<ProductRecord>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
         modelBuilder.Entity<MarketplaceDownloadAudit>(entity =>
         {
             entity.ToTable("download_audits", "marketplace", table =>
