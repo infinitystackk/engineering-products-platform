@@ -115,3 +115,14 @@ Committed on `feature/enginexa-mvp-free-only` after re-reading the mandatory req
 - No plan/apply/destroy, credentials, cloud API access or provisioning. Customer-facing complete provider export remains disabled; only the authenticated three-module free demo is exposed under the free-only MVP decision.
 
 **Verification status:** workflow and tests are committed. Run `43065299174` failed before runner assignment (`runner_id: 0`, zero steps). The latest observed run `43065946317` remains pending with no job records; no source test or Terraform command has executed. Do not mark Infrastructure complete or validated until the exact-archive workflow passes and the generated reports are available.
+
+### CI runner recovery investigation — 2026-11-15
+
+- Re-read the mandatory requirements baseline from `main` before this follow-up.
+- Re-ran failed jobs from the latest prior API/PostgreSQL, frontend, Terraform module and complete-provider export workflows. GitHub accepted the retries, but all jobs again failed before executing any step; the job-step API returned empty step arrays and no usable logs were available.
+- Found that `.github/workflows/actions-runner-smoke.yml` was limited to pull requests targeting `develop`, while Enginexa PR #33 targets `main`. Updated the feature-branch workflow to include `main` pull requests and a push trigger on `feature/enginexa-mvp-free-only` so runner initialization can be tested independently.
+- Diagnostic workflow commit: `603506f7da9a2826effdb20f5013e96ab7bc8f31` (PR trigger adjustment), followed by `f3fe06b13c54081fef06f3786dc1d58f1d920eec` (feature-branch push trigger).
+- Smoke run [43732251665](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/43732251665) also failed before executing any steps. The corresponding PR-triggered smoke run [43732224866](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/43732224866) did the same.
+- The new smoke workflow is now correctly triggered on pushes to this feature branch. The failure is therefore not explained by the previous branch-filter mismatch. The available GitHub Actions interface does not expose a runner assignment diagnostic or logs for these zero-step jobs; investigate repository/organization Actions runner availability and service-side job provisioning in GitHub settings/support.
+- Latest feature head at this update: `f3fe06b13c54081fef06f3786dc1d58f1d920eec`.
+- **Verification remains blocked.** No application build, test, migration, Terraform command, or browser test has executed. Keep PR #33 draft/unmerged and Infrastructure In Progress. After runner recovery, rerun all four validation workflows against the then-current head and inspect real step logs.
