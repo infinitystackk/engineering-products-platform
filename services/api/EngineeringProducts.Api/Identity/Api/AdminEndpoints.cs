@@ -19,6 +19,7 @@ public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUser
 public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions, string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, string RiskClassification, bool SellerRightsConfirmed, bool ContentSafetyConfirmed, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, string? ArtifactSha256, long? ArtifactBytes, string? PackageValidationStatus, string[] PackageValidationEvidence, string SecurityScanStatus, bool IsPublished, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
+public sealed record AdminReleaseRevocationRequest(string Reason);
 
 public static class AdminEndpoints
 {
@@ -37,6 +38,7 @@ public static class AdminEndpoints
         group.MapGet("/listings", ListListingsAsync);
         group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
         group.MapPost("/listings/{productId:guid}/visibility", SetListingVisibilityAsync);
+        group.MapPost("/releases/{releaseId:guid}/revoke", RevokeReleaseAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -412,6 +414,55 @@ public static class AdminEndpoints
             productId.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
         return Results.Ok(new { productId, row.listing.IsPublished, changed = true });
+    }
+
+    private static async Task<IResult> RevokeReleaseAsync(Guid releaseId, AdminReleaseRevocationRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var actorId))
+            return Results.Unauthorized();
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 120)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["A reason of at most 120 characters is required."] });
+
+        var release = await db.ProductReleases.SingleOrDefaultAsync(x => x.Id == releaseId, token);
+        if (release is null)
+            return Results.NotFound();
+        if (release.Status != "published" || release.PublishedAtUtc is null)
+            return Results.Conflict(new { error = "Only a currently published release can be revoked." });
+
+        var now = DateTimeOffset.UtcNow;
+        release.Status = "revoked";
+
+        var hasAnotherPublishedRelease = await db.ProductReleases.AnyAsync(
+            x => x.ProductId == release.ProductId && x.Id != releaseId && x.Status == "published" && x.PublishedAtUtc != null,
+            token);
+        var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == release.ProductId, token);
+        if (listing is not null && !hasAnotherPublishedRelease)
+        {
+            listing.IsPublished = false;
+            listing.UpdatedAtUtc = now;
+        }
+
+        Guid? tenantId = null;
+        if (listing?.VendorSubjectId is { Length: > 0 } vendorSubjectId && Guid.TryParse(vendorSubjectId, out var vendorId))
+            tenantId = await db.Users.AsNoTracking().Where(x => x.Id == vendorId).Select(x => (Guid?)x.TenantId).SingleOrDefaultAsync(token);
+
+        db.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorUserId = actorId,
+            Action = "admin.release-revoked",
+            Target = releaseId.ToString("N") + ":" + reason,
+            Outcome = "succeeded",
+            CreatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { releaseId, status = release.Status, listingHidden = listing is not null && !hasAnotherPublishedRelease });
     }
 
     private static string[] ReadJsonList(string json)
