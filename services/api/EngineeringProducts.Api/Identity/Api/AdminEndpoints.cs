@@ -507,6 +507,16 @@ public static class AdminEndpoints
             if (listing is null || !listing.IsPublished) return Results.Conflict(new { error = "The listing is already unavailable." });
             listing.IsPublished = false;
             listing.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            if (!string.IsNullOrWhiteSpace(listing.VendorSubjectId))
+            {
+                var vendorProfile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == listing.VendorSubjectId, token);
+                if (vendorProfile is not null && Guid.TryParse(listing.VendorSubjectId, out var vendorId))
+                    db.Notifications.Add(new PlatformNotification
+                    {
+                        Id = Guid.NewGuid(), TenantId = vendorProfile.TenantId, RecipientSubjectId = vendorId.ToString(),
+                        Title = "Marketplace listing temporarily suspended", Message = reason, CreatedAtUtc = listing.UpdatedAtUtc
+                    });
+            }
         }
         var now = DateTimeOffset.UtcNow;
         report.Status = decision == "dismissed" ? "dismissed" : "resolved";
