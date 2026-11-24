@@ -7,7 +7,14 @@ type CatalogueProduct = {
   category: string;
   version: string;
   publishedAtUtc: string;
+  priceMinorUnits: number;
+  currency: string;
 };
+
+function formatPrice(minorUnits: number, currency: string) {
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
+}
 
 async function getProducts(): Promise<CatalogueProduct[]> {
   const baseUrl = process.env.PLATFORM_API_URL ?? "http://localhost:8080";
@@ -26,9 +33,10 @@ function ProductCard({ product }: { product: CatalogueProduct }) {
       <div className="product-icon" aria-hidden="true">⌘</div>
       <h2>{product.name}</h2>
       <p>{product.summary}</p>
+      <div className="store-price">{formatPrice(product.priceMinorUnits, product.currency)} <span>per release</span></div>
       <div className="card-footer">
         <span>Published {new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
-        <span className="included">Package validated</span>
+        <a className="included" href={`/products/${encodeURIComponent(product.slug)}`}>View product details ↗</a>
       </div>
     </article>
   );

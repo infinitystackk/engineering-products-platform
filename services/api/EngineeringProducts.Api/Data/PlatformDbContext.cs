@@ -45,6 +45,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Category).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Summary).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.PriceMinorUnits).HasDefaultValue(0);
+            entity.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue("USD").IsRequired();
             entity.HasIndex(x => x.ProductId).IsUnique();
             entity.HasIndex(x => new { x.IsPublished, x.Category, x.SortOrder });
         });

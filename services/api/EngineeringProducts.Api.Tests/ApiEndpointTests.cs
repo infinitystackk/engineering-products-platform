@@ -102,6 +102,8 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
                 ProductId = productId,
                 Category = category,
                 Summary = "Test product listing",
+                PriceMinorUnits = 1299,
+                Currency = "USD",
                 IsPublished = true,
                 SortOrder = 1,
                 CreatedAtUtc = now,
@@ -118,10 +120,14 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         var result = Assert.Single(products!);
         Assert.Equal(slug, result.Slug);
         Assert.Equal("1.1.0", result.Version);
+        Assert.Equal(1299, result.PriceMinorUnits);
+        Assert.Equal("USD", result.Currency);
 
         var detail = await _client.GetFromJsonAsync<CatalogueProductResponse>($"/api/catalogue/products/{slug}");
         Assert.NotNull(detail);
         Assert.Equal("1.1.0", detail.Version);
+        Assert.Equal(1299, detail.PriceMinorUnits);
+        Assert.Equal("USD", detail.Currency);
     }
 
     [Fact]

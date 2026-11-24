@@ -43,7 +43,9 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 item.listing.Summary,
                 item.listing.Category,
                 item.release!.Version,
-                item.release.PublishedAtUtc!.Value))
+                item.release.PublishedAtUtc!.Value,
+                item.listing.PriceMinorUnits,
+                item.listing.Currency))
             .ToListAsync(cancellationToken);
     }
 
@@ -64,7 +66,9 @@ public sealed class CatalogueQueryService(PlatformDbContext dbContext)
                 listing.Summary,
                 listing.Category,
                 release.Version,
-                release.PublishedAtUtc.Value)
+                release.PublishedAtUtc.Value,
+                listing.PriceMinorUnits,
+                listing.Currency)
         ).FirstOrDefaultAsync(cancellationToken);
     }
 }

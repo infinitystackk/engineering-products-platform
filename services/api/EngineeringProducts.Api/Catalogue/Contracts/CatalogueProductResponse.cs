@@ -6,4 +6,6 @@ public sealed record CatalogueProductResponse(
     string Summary,
     string Category,
     string Version,
-    DateTimeOffset PublishedAtUtc);
+    DateTimeOffset PublishedAtUtc,
+    int PriceMinorUnits,
+    string Currency);

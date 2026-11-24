@@ -4,5 +4,7 @@
   "title": "Sample Cloud Foundation",
   "description": "A practical cloud landing-zone blueprint with architecture, security, deployment, and operations guidance.",
   "category": "cloud-engineering",
-  "packageFormat": "zip"
+  "packageFormat": "zip",
+  "priceMinorUnits": 4900,
+  "currency": "USD"
 }

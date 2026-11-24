@@ -58,6 +58,8 @@ public sealed class PlatformDbContextModelSnapshot : ModelSnapshot
             entity.Property(x => x.ProductId).HasColumnType("uuid");
             entity.Property(x => x.Category).IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
             entity.Property(x => x.Summary).IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)");
+            entity.Property(x => x.PriceMinorUnits).HasColumnType("integer").HasDefaultValue(0);
+            entity.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasColumnType("character varying(3)").HasDefaultValue("USD");
             entity.Property(x => x.IsPublished).HasColumnType("boolean");
             entity.Property(x => x.SortOrder).HasColumnType("integer");
             entity.Property(x => x.CreatedAtUtc).HasColumnType("timestamp with time zone");

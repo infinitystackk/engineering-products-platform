@@ -58,6 +58,18 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - No public artifact upload or download before quarantine, authorization and audit controls are implemented.
 - Simulated integrations must be labelled as simulations.
 
+## Catalogue pricing and storefront update — 2026-11-24 (main)
+
+- Integrated the preserved eight-file pricing/currency WIP into `main`; the named stash remains available and was not popped.
+- Added `PriceMinorUnits` and required three-character `Currency` mapping to the EF model snapshot and migration `20261124120000_AddCataloguePricing`. Existing rows receive `0` and `USD`, so the change is additive and preserves existing listing data.
+- Catalogue list and detail responses return price and currency. API integration coverage now checks both values on list and detail responses.
+- Storefront cards show localized prices and link to `/products/{slug}`. The detail view shows current published version, publication date, summary and price, with API error/not-found states. It explicitly says license, compatibility, release notes, checkout and downloads are not available.
+- Updated Next.js to 15.5.29 after `npm audit` identified a moderate advisory for 15.5.28; follow-up audit reported zero vulnerabilities.
+- Verified on this host: Next.js production build passes; TypeScript check passes after build; `git diff --check` passes.
+- Not verified: .NET API/worker builds and tests (only .NET 8 SDK installed; projects target .NET 10); browser E2E (Playwright Chromium installation did not finish during this run); database migration against PostgreSQL (Docker unavailable). No migration was applied to a database.
+- The `main` baseline does not contain the identity/tenant-workspace source that exists on the preserved feature branch. That branch was not merged or modified because the standing Git instruction prohibits merging it into `main`; identity/tenant functionality therefore remains an integration gap on `main`.
+- This update does not make the full platform production launch-ready. Commerce, identity and tenant authorization, secure downloads, quarantine/approval, and several engineering product workflows remain incomplete as described above.
+
 
 ## Frontend-first demo milestone (in progress)
 - [x] Existing Next.js 15.5.28/React 19/TypeScript storefront and portfolio preserved.

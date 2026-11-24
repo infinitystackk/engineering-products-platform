@@ -80,6 +80,8 @@ internal static class DemoCatalogueSeeder
                 ProductId = product.Id,
                 Category = request.Category,
                 Summary = request.Description,
+                PriceMinorUnits = request.PriceMinorUnits,
+                Currency = request.Currency,
                 IsPublished = true,
                 SortOrder = 10,
                 CreatedAtUtc = now,
@@ -90,6 +92,8 @@ internal static class DemoCatalogueSeeder
         {
             listing.Category = request.Category;
             listing.Summary = request.Description;
+            listing.PriceMinorUnits = request.PriceMinorUnits;
+            listing.Currency = request.Currency;
             listing.IsPublished = true;
             listing.UpdatedAtUtc = now;
         }

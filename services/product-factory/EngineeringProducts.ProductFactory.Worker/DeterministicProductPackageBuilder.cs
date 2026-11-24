@@ -138,6 +138,8 @@ public sealed class DeterministicProductPackageBuilder(ProductPackageInspector i
 
     private static void ValidateRequest(ProductBuildRequest request)
     {
+        if (request.PriceMinorUnits is < 0 or > 1_000_000 || request.Currency.Length != 3 || request.Currency.Any(character => character is < 'A' or > 'Z'))
+            throw new ArgumentException("Price must be between 0 and 1000000 minor units and currency must be a three-letter uppercase code.", nameof(request));
         if (request.PackageFormat != "zip")
             throw new ArgumentException("The deterministic worker currently supports ZIP packages only.", nameof(request));
 
