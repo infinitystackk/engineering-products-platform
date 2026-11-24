@@ -10,8 +10,16 @@ The ASP.NET Core 10 API in `EngineeringProducts.Api/` currently provides:
 - Environment-based database connection configuration.
 - Explicit EF Core migrations; the API does not migrate the database at startup.
 - Problem Details exception handling and a non-root multi-stage container image.
+- Development account registration/login with password hashing, short-lived HTTP-only signed sessions, tenant ownership, role claims and security audit events. Production OIDC/SSO and account recovery controls are not yet implemented.
+- Tenant-scoped project and environment APIs with validated slugs/tiers, persisted lifecycle state, archive operations and audit events. Every request derives tenant scope from the authenticated session; tenant IDs supplied by clients are not accepted.
 
-The initial migration creates the empty `catalogue` and `product_registry` schemas. Domain entities and business endpoints are not implemented yet.
+Migrations create the `catalogue`, `product_registry`, `platform_identity` and `platform_workspace` schemas. Catalogue reads are public; identity self-service and `/api/workspaces/*` require a valid session cookie and tenant-admin role. Local registration/login is available only as development functionality; see [identity security scope](../../docs/security/IDENTITY_OIDC_RBAC.md).
+
+Workspace routes currently support project list/detail/create/update/archive and environment list/create/update/archive under `/api/workspaces/projects`. Project and environment records are isolated by tenant and project ownership. A cross-tenant project ID returns 404, avoiding object-existence disclosure.
+
+The Next.js console uses the same-origin `/api/workspaces/*` BFF allowlist for authenticated project/environment selection and create/archive interactions. Signed-out visitors see the clearly labeled demo context and can open `/account` to sign in; the account cookie is forwarded only to the allowlisted workspace routes.
+
+The Development API creates a random ephemeral session-signing key if none is configured. This is safe for localhost exploration and invalidates sessions on API restart. Production requires `Authentication:Jwt:SigningKey` from a secret store and must not use the local-password endpoints until OIDC is implemented.
 
 ## Local run
 

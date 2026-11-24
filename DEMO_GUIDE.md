@@ -1,5 +1,9 @@
 # Demo Guide — Localhost Development
 
+## IaC configuration generation
+
+Open **Infrastructure as Code** in the console to select Azure, AWS or Google Cloud and configure a development, test, staging or production network baseline. With the API running, the workspace validates the input and returns a downloadable Terraform ZIP with a file preview. Generation is offline and does not call Terraform or a provider. The generated backend file is a placeholder example; state storage must be separately bootstrapped. Terraform CLI validation and plan/apply are not performed. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
+
 ## Prerequisites
 
 - Git
@@ -120,6 +124,18 @@ The storefront currently has a read-only catalogue and portfolio. Product detail
 ## Credentials and security
 
 No passwords or tokens are documented. Do not use the placeholder password outside isolated local development. No production login/payment credentials exist in the demo. Keep secrets in local ignored `.env` or approved secret managers, never in tracked files.
+
+## Current account and catalogue capabilities — 2026-11-25
+
+- `/account` offers Development-only registration/login and sign-out through same-origin BFF routes. Passwords are hashed by ASP.NET Identity; signed short-lived JWTs are held in HTTP-only cookies. Production local-password endpoints return 503 until OIDC is configured.
+- Signed-in tenant administrators can create, update and archive persisted projects/environments from the console. A different tenant receives 404 for another tenant's project IDs.
+- `/catalogue` supports published-only search, category, currency, sorting and pagination. Product detail pages show current release metadata and SHA-256 evidence.
+- The workspace console's nine product cards still contain sample data and simulated actions except the wired IaC package generator. This is visibly demo behavior, not a live operational integration.
+- Customer account recovery, invitations, OIDC/SSO, cart/checkout, payments, orders, entitlements, package quarantine/approval, and customer downloads are not implemented. No successful payment is simulated.
+
+## About experience — 2026-11-25
+
+The public `/about` page presents the platform's May 2023 starting point, the owner-supplied figures of 1M+ downloads and 100+ services delivered, and its unified ecosystem mission and vision. AI and automation capabilities are explicitly framed as a direction under development; the page links to the actual `/catalogue` route. Motion is CSS-only, restrained, and disabled when reduced motion is requested. The local Playwright browser could not be extracted on this host, so responsive browser verification remains pending.
 
 ## Verification update — 2026-11-06
 

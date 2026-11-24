@@ -27,6 +27,7 @@ services:
       dockerfile: Dockerfile
     profiles: ["demo"]
     environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:8080:8080"
@@ -43,6 +44,7 @@ services:
       - ./:/workspace
       - ./artifacts/demo:/artifacts
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
     entrypoint:
       - /bin/bash

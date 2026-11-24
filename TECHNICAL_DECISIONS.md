@@ -1,5 +1,9 @@
 # Technical Decisions and Constraints
 
+## IaC factory boundary
+
+The current IaC factory generates a reviewable network-baseline Terraform package for Azure, AWS and GCP. It performs input validation only and does not run Terraform, access credentials, bootstrap state, estimate cost, or deploy resources. The catalogue must identify unsupported services as planned; plan validation is allowlisted to resources actually represented by modules. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
+
 This handover captures decisions in `DECISIONS.md`, `AGENTS.md`, `FRONTEND_DEMO_PLAN.md` and current implementation. Do not silently reverse accepted choices.
 
 ## Accepted architectural decisions

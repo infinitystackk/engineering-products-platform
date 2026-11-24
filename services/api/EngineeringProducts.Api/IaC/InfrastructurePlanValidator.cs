@@ -13,10 +13,10 @@ public static class InfrastructurePlanValidator
         ["schemaVersion", "planId", "provider", "environment", "moduleId", "state", "identityMode", "approvalRequired", "resourceTypes"];
     private static readonly HashSet<string> Providers = ["azure", "aws", "gcp"];
     private static readonly HashSet<string> Environments = ["dev", "test", "staging", "production"];
-    private static readonly HashSet<string> Modules = ["network-baseline", "container-platform", "managed-postgres", "object-storage", "observability-baseline"];
+    private static readonly HashSet<string> Modules = ["network-baseline"];
     private static readonly HashSet<string> IdentityModes = ["oidc", "managed-identity", "workload-identity"];
     private static readonly HashSet<string> ResourceTypes =
-        ["network", "kubernetes", "postgresql", "object-storage", "container-registry", "monitoring"];
+        ["network"];
 
     public static InfrastructurePlanValidationResult Validate(string json)
     {

@@ -10,6 +10,9 @@ internal static class DemoCatalogueSeeder
 {
     public static async Task SeedAsync(ProductBuildRequest request, ProductPackageBuildResult build)
     {
+        if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Demo catalogue seeding is only allowed in the Development environment.");
+
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Postgres");
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException("Set ConnectionStrings__Postgres to seed the demo catalogue.");
@@ -63,12 +66,9 @@ internal static class DemoCatalogueSeeder
             };
             db.ProductReleases.Add(release);
         }
-        else
+        else if (release.Status != "published" || release.ArtifactSha256 != build.Sha256 || release.ManifestJson != manifestJson)
         {
-            release.ManifestJson = manifestJson;
-            release.ArtifactSha256 = build.Sha256;
-            release.Status = "published";
-            release.PublishedAtUtc ??= now;
+            throw new InvalidOperationException("The existing product version differs from this demo build; published releases cannot be replaced.");
         }
 
         var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == product.Id);

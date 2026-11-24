@@ -12,8 +12,12 @@ type CatalogueProduct = {
 };
 
 function formatPrice(minorUnits: number, currency: string) {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
+  try {
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
+  } catch {
+    return `${currency} ${(minorUnits / 100).toFixed(2)}`;
+  }
 }
 
 async function getProducts(): Promise<CatalogueProduct[]> {
@@ -61,6 +65,8 @@ export default async function Home() {
         </a>
         <nav aria-label="Main navigation">
           <a href="#catalogue">Catalogue</a>
+          <a href="/about">About</a>
+          <a href="/account">Account</a>
           <a href="/products">Products</a>
           <a href="/console">Console</a>
           <a href="#how-it-works">How it works</a>
@@ -93,7 +99,7 @@ export default async function Home() {
       <section className="catalogue-section" id="catalogue">
         <div className="section-heading">
           <div><span className="eyebrow">THE CATALOGUE</span><h2>Tools for the work ahead.</h2></div>
-          <span className="result-count">{products.length.toString().padStart(2, "0")} PRODUCTS</span>
+          <a className="result-count" href="/catalogue">SEARCH ALL PRODUCTS ↗</a>
         </div>
 
         {apiError ? (

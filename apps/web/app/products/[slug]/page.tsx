@@ -3,17 +3,23 @@ export const dynamic = "force-dynamic";
 type CatalogueProduct = {
   slug: string;
   name: string;
+  description: string;
   summary: string;
   category: string;
   version: string;
   publishedAtUtc: string;
   priceMinorUnits: number;
   currency: string;
+  artifactSha256: string;
 };
 
 function formatPrice(minorUnits: number, currency: string) {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
+  try {
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
+  } catch {
+    return `${currency} ${(minorUnits / 100).toFixed(2)}`;
+  }
 }
 
 async function getProduct(slug: string): Promise<CatalogueProduct | null> {
@@ -49,12 +55,13 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
           <span className="eyebrow">{product.category.replaceAll("-", " ")}</span>
           <h1>{product.name}</h1>
           <p className="detail-summary">{product.summary}</p>
+          <p className="detail-description">{product.description}</p>
           <div className="detail-facts">
             <div><span>Current release</span><strong>v{product.version}</strong></div>
             <div><span>Published</span><strong>{new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</strong></div>
             <div><span>Listed price</span><strong>{formatPrice(product.priceMinorUnits, product.currency)}</strong></div>
           </div>
-          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, release notes, and customer downloads are not currently provided by the platform.</p></section>
+          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, release notes, and customer downloads are not currently provided by the platform.</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
           <p className="detail-demo">Catalogue preview · Checkout and downloads are not enabled.</p>
         </article>
       ) : (

@@ -1,6 +1,24 @@
 # Implementation Status
 
-Last updated: 2026-11-06
+## Master mission and current work — 2026-11-07
+
+The active objective is full platform implementation plus a verified local running application, tracked in [MASTER_IMPLEMENTATION_CHECKLIST.md](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). This is a multi-milestone effort; this file and `NEXT_TASK.md` are continuation state, not completion evidence.
+
+## Identity foundation — implemented on draft PR #10
+
+Adds PostgreSQL tenants, users and security audit events; ASP.NET password hashing; 15-minute signed JWT sessions in HttpOnly SameSite=Strict cookies; authentication and tenant-admin policy; per-IP auth rate limiting; Development-only password registration/login; a same-origin Next.js account page; and identity API/browser tests. Production password endpoints return 503 until an OIDC provider is implemented, and production startup requires a configured signing key. The identity API/browser tests passed; the CI local-stack container now explicitly selects Development. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker. OIDC/SSO, recovery, email verification, MFA, invitations, revocation and tenant switching remain incomplete.
+
+## Tenant workspace API — implemented on draft PR #10
+
+Adds project and environment list/detail/create/update/archive endpoints with PostgreSQL persistence, validated slugs/tiers, session-derived tenant scoping, cross-tenant 404 behavior and audit events. Migration, all 74 API tests, API image, endpoint smoke and integrated Compose smoke passed in run [42289581701](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42289581701); Terraform module validation passed. The frontend end-to-end run is still in progress. The console has not yet been connected to persisted projects/environments. Local API/Compose tests remain unavailable because this host has .NET 8 and no Docker.
+
+## IaC factory vertical slice — implemented on draft PR #10
+
+Feature branch `codex/multicloud-infra-factory` adds API-backed Azure/AWS/GCP capability data, network-baseline-only package generation, input/private-CIDR validation, a ZIP download and generated-file preview in the IaC workspace. PR #10 CI passed: API/PostgreSQL/Compose, worker, checked-in Terraform modules and all 7 Playwright tests. Generated-code CLI validation and plan/apply/approval execution, state bootstrap, cost, inventory and drift remain unavailable. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md). PR #10 remains draft; no production deployment occurred.
+
+Follow-up commit `5bdfd603ea79a91fed70891a3c96619f5119e570` accepts aligned subnets whose ranges include either boundary of the configured network and adds regression cases. `git diff --check` passed. CI passed on the subsequent documentation head `c5b1bb008809a38760f086e672d110426a8e9635`: frontend/typecheck/build/Playwright [42282304650](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304650), API/PostgreSQL/tests/container/endpoint and integrated Compose smoke [42282304633](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304633), and Terraform validation [42282304504](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42282304504). The API tests could not run locally because this host has .NET SDK 8.0.129 while the project targets .NET 10.
+
+Last updated: 2026-11-07
 Integration branch: `develop`
 Stable branch: `main`
 
@@ -37,7 +55,7 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - Dependency upgrade: Next.js 15.5.28. npm transitive audit and lockfile reproducibility still need a completed verification run.
 
 ## Not yet implemented or not yet verified
-- OIDC runtime configuration, customer identity, scoped RBAC, tenant persistence/isolation and protected admin APIs.
+- OIDC runtime configuration, customer identity, complete scoped RBAC and tenant isolation across product APIs; tenant-scoped projects/environments and protected admin APIs.
 - Marketplace customer accounts, orders, sandbox payment provider/webhooks, entitlements and secure downloads.
 - Product Factory declarative templates, allowlisted build orchestration, hardened isolation, quarantine, SBOM/provenance and approved publishing.
 - Complete product workflows for MLOps, AIOps, DBOps, LLMOps, ArgoCD, Helm, Monitoring and IaC; current portfolio cards are a discovery/roadmap surface, not proof of those workflows. DevOps and IaC now have functional plan-validation slices but no pipeline execution, infrastructure plan generation or provider apply adapters.
@@ -58,17 +76,21 @@ The frontend-first integrated demo is implemented and merged to `develop`; PR-he
 - No public artifact upload or download before quarantine, authorization and audit controls are implemented.
 - Simulated integrations must be labelled as simulations.
 
-## Catalogue pricing and storefront update — 2026-11-24 (main)
+## Current main integration — 2026-11-25
 
-- Integrated the preserved eight-file pricing/currency WIP into `main`; the named stash remains available and was not popped.
-- Added `PriceMinorUnits` and required three-character `Currency` mapping to the EF model snapshot and migration `20261124120000_AddCataloguePricing`. Existing rows receive `0` and `USD`, so the change is additive and preserves existing listing data.
-- Catalogue list and detail responses return price and currency. API integration coverage now checks both values on list and detail responses.
-- Storefront cards show localized prices and link to `/products/{slug}`. The detail view shows current published version, publication date, summary and price, with API error/not-found states. It explicitly says license, compatibility, release notes, checkout and downloads are not available.
-- Updated Next.js to 15.5.29 after `npm audit` identified a moderate advisory for 15.5.28; follow-up audit reported zero vulnerabilities.
-- Verified on this host: Next.js production build passes; TypeScript check passes after build; `git diff --check` passes.
-- Not verified: .NET API/worker builds and tests (only .NET 8 SDK installed; projects target .NET 10); browser E2E (Playwright Chromium installation did not finish during this run); database migration against PostgreSQL (Docker unavailable). No migration was applied to a database.
-- The `main` baseline does not contain the identity/tenant-workspace source that exists on the preserved feature branch. That branch was not merged or modified because the standing Git instruction prohibits merging it into `main`; identity/tenant functionality therefore remains an integration gap on `main`.
-- This update does not make the full platform production launch-ready. Commerce, identity and tenant authorization, secure downloads, quarantine/approval, and several engineering product workflows remain incomplete as described above.
+This section supersedes the older branch-specific snapshots and CI notes below where they conflict.
+
+- Current commit before this work: `06c1f92` on `main`, one commit ahead of `origin/main`; the work in progress selectively ports compatible work from the preserved `codex/multicloud-infra-factory` branch without switching to or merging it.
+- Catalogue: pricing/currency, public published-only search, category filtering, sorting, bounded pagination, product details, release version/date and artifact SHA-256 are implemented. Details explicitly identify absent license, compatibility, release-note, checkout and download support.
+- Identity/workspaces: Development-only registration/login, password hashing, short-lived HTTP-only signed cookie, tenant-admin-protected project/environment CRUD/archive, audit events, and cross-tenant 404 behavior are implemented. Production registration/login fail closed until an OIDC provider is configured. Password recovery, email verification, invitations, MFA, user membership, platform admin workflows and OIDC are not implemented.
+- IaC Factory: offline Azure/AWS/GCP network Terraform package generation is wired through the API and console, with input validation and deterministic downloadable ZIP. It does not run Terraform, contact providers, provision state or perform cloud actions.
+- Product Factory remains a deterministic package builder plus manifest/archive inspection and demo seed. Upload-to-private-quarantine, scanners/SBOM/provenance, human approval, release lifecycle management and controlled publication are not implemented. The seeded package is demo data, not evidence of a production approval workflow.
+- Current local verification: full API/worker suite passed 78/78 against a disposable PostgreSQL 16 database; migrations from empty schema and the catalogue constraint migration applied; EF reported no pending model changes; frontend TypeScript check and Next.js 15.5.29 production build passed; a prior dependency audit reported zero vulnerabilities.
+- Package outputs for an existing product version are immutable: identical rebuilds are idempotent and changed content cannot replace the existing archive. Demo catalogue seeding is restricted to Development and refuses to rewrite a different published artifact.
+- The `/about` experience presents the approved platform history, supplied impact figures, and future ecosystem direction. It links to the existing catalogue and labels future capabilities as vision rather than current functionality.
+- Not verified: existing-main-schema upgrade sequence, local Playwright browser execution (the browser installation/download has not completed), full Compose integration, and production deployment. No cloud apply or production deployment was performed.
+- Current launch classification: **not yet launch-ready**. Commerce/payments, secure entitlements/downloads, OIDC production identity, quarantine and release approvals, high-assurance operational security, and full product workflows are open. No public deployment or push was made.
+- The named pricing stash remains `engineering-catalog-pre-main-wip-2026-11-24`; keep it until its original eight-file patch is independently confirmed in committed history. The original feature branch remains unchanged.
 
 
 ## Frontend-first demo milestone (in progress)
