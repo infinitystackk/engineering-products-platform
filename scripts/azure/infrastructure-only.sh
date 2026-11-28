@@ -24,8 +24,7 @@ if ! container="$(az storage container show "${container_args[@]}" \
   fi
   auth_mode=key
   export AZURE_STORAGE_KEY="$BACKEND_STORAGE_KEY" ARM_ACCESS_KEY="$BACKEND_STORAGE_KEY"
-  container_args[-1]=key
-  container="$(az storage container show "${container_args[@]}" \
+  container="$(az storage container show --account-name "$AZURE_STATE_ACCOUNT" --name "$AZURE_STATE_CONTAINER" --auth-mode key \
     --query '{name:name,publicAccess:properties.publicAccess}' -o json)"
 fi
 unset BACKEND_STORAGE_KEY
@@ -104,8 +103,8 @@ case "$STACK" in
     for setting in AZURE_NAME_PREFIX AZURE_DEPLOYMENT_PRINCIPAL_ID AZURE_NETWORK_CIDR AZURE_APPS_CIDR AZURE_PRIVATE_ENDPOINT_CIDR \
       AZURE_DATABASE_CIDR AZURE_DATABASE_SKU AZURE_DATABASE_ADMIN_LOGIN AZURE_DATABASE_PASSWORD_VERSION \
       AZURE_ALERT_EMAIL AZURE_MONTHLY_BUDGET AZURE_BUDGET_START_DATE; do
-      suffix="${setting#AZURE_}"
-      tf_var="TF_VAR_${suffix,,}"
+      suffix="$(printf '%s' "${setting#AZURE_}" | tr '[:upper:]' '[:lower:]')"
+      tf_var="TF_VAR_$suffix"
       if [[ -z "${!tf_var:-}" ]]; then
         echo "Required repository configuration is missing: $setting" >&2
         missing_config=true
@@ -132,6 +131,7 @@ esac
 umask 077
 scratch="$(mktemp -d "${RUNNER_TEMP:?}/azure-infra.XXXXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
+export TF_DATA_DIR="$scratch/terraform"
 tf=(terraform "-chdir=infrastructure/terraform/azure/$STACK")
 "${tf[@]}" init -input=false -lockfile=readonly \
   "-backend-config=storage_account_name=$AZURE_STATE_ACCOUNT" \
@@ -179,7 +179,7 @@ else
   printf '%s\n' "${TEMPORARY_ADDRESSES:-[]}" > "$approval_context"
 fi
 
-if ! "${tf[@]}" plan -input=false -lock-timeout=30s "${plan_args[@]}" -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
+if ! "${tf[@]}" plan -input=false -lock-timeout=30s ${plan_args[@]+"${plan_args[@]}"} -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
   echo "Terraform plan failed for $STACK. Raw diagnostics were not published." >&2
   exit 1
 fi
@@ -189,7 +189,7 @@ fingerprint="$(
   { printf '%s\n' "$GITHUB_SHA" "$STACK" "$EXPECTED_STATE_LINEAGE" "$EXPECTED_STATE_SERIAL" "$cleanup" "${CREATION_RUN:-}"
     jq -cS . "$approval_context"
     jq -cS 'del(.timestamp)' "$scratch/plan.json"
-  } | sha256sum | cut -d ' ' -f 1
+  } | shasum -a 256 | cut -d ' ' -f 1
 )"
 {
   printf '### Azure infrastructure · %s\n\n' "$STACK"

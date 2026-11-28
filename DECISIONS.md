@@ -88,3 +88,7 @@ The dedicated infrastructure workflow uses a fresh main-only dispatch and an exa
 ### Fresh West India foundation amendment
 
 Use the existing backend infrastructure with newly initialized workload state and deploy workloads only to West India. The reviewed foundation plan can create its declared resources and private networking. Keep create-only apply, protected cleanup provenance and exact deletion checks. Prefer identity-based Blob access and support an optional existing account key solely for the state backend.
+
+### Self-hosted runner amendment
+
+Route the sole active workflow to the dedicated Apple Silicon runner. Validate its identity and architecture and isolate Azure and Terraform data for each job.

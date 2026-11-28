@@ -212,3 +212,7 @@ The GitHub Free path supersedes the protection and environment prerequisites abo
 ### Fresh West India deployment gate
 
 Run the dedicated preflight to verify the existing OIDC identity, backend controls and West India provider availability. Foundation plans require the configured network, including a separate private endpoint subnet, the database administrator secret, the existing deployment principal object ID, and approved budget and operator contact inputs. Preserve the backend and keep the 12 launch workflows disabled.
+
+### Self-hosted launch gate
+
+Use the online `engineering-products-mac` runner to verify OIDC, backend and West India preflight. Foundation configuration still needs repository variables for network, resource names, database settings and the approved budget. The OIDC, database administrator and optional backend key secret names are present.

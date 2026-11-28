@@ -312,3 +312,7 @@ The dedicated workflow now uses branch-bound immutable OIDC, verifies the existi
 ### Fresh Azure foundation in West India
 
 The infrastructure workflow supports initial state creation in the existing backend and a reviewed create-only foundation plan. West India is gated on actual subscription provider availability. Vault and artifact storage use private access and artifact diagnostics cover both Blob and Queue services. See the [fresh infrastructure handoff](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md#fresh-west-india-infrastructure).
+
+### Apple Silicon Azure runner integration
+
+The main-only infrastructure workflow targets the verified repository runner and isolates Azure CLI credentials and Terraform working data from the Mac account's default configuration.

@@ -44,8 +44,11 @@ concurrency:
 
 jobs:
   infrastructure:
+    defaults:
+      run:
+        shell: bash
     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, macOS, azure-terraform]
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
@@ -76,6 +79,23 @@ jobs:
       TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
       TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
     steps:
+      - name: Verify runner and prepare isolated deployment tools
+        run: |
+          test "$RUNNER_NAME" = engineering-products-mac
+          test "$RUNNER_OS" = macOS
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = arm64
+          export PATH="/opt/homebrew/bin:$PATH"
+          if ! command -v az >/dev/null; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install azure-cli
+          fi
+          for tool in az jq python3 curl shasum; do command -v "$tool"; done
+          az version
+          umask 077
+          session="$(mktemp -d "$RUNNER_TEMP/azure-session.XXXXXXXX")"
+          mkdir "$session/cli" "$session/terraform"
+          printf '%s\n' /opt/homebrew/bin >> "$GITHUB_PATH"
+          printf 'AZURE_SESSION=%s\nAZURE_CONFIG_DIR=%s/cli\n' "$session" "$session" >> "$GITHUB_ENV"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -84,6 +104,9 @@ jobs:
           bash scripts/azure/check-infrastructure-dispatch.sh
           python3 scripts/azure/check-oidc.py
       - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        env:
+          AZURE_LOGIN_PRE_CLEANUP: "false"
+          AZURE_LOGIN_POST_CLEANUP: "false"
         with:
           client-id: ${{ env.ARM_CLIENT_ID }}
           tenant-id: ${{ env.ARM_TENANT_ID }}
@@ -102,6 +125,7 @@ jobs:
           terraform fmt -check -recursive infrastructure/terraform/azure
           for stack in bootstrap foundation migration release; do
             root="infrastructure/terraform/azure/$stack"
+            export TF_DATA_DIR="$AZURE_SESSION/terraform/$stack"
             terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$root" validate
           done
@@ -129,7 +153,7 @@ jobs:
           CREATION_RUN: ${{ inputs.creation_run }}
           API_DIGEST: ${{ inputs.api_digest }}
           WEB_DIGEST: ${{ inputs.web_digest }}
-          BACKEND_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          BACKEND_STORAGE_KEY: ${{ secrets.ARM_ACCESS_KEY }}
           TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
         run: bash scripts/azure/infrastructure-only.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -139,3 +163,9 @@ jobs:
           path: ${{ runner.temp }}/verified-cleanup.json
           if-no-files-found: error
           retention-days: 7
+      - name: Remove this run's local Azure credentials and Terraform cache
+        if: always()
+        run: |
+          if [[ -n "${AZURE_SESSION:-}" && "$AZURE_SESSION" == "$RUNNER_TEMP"/azure-session.* ]]; then
+            rm -rf -- "$AZURE_SESSION"
+          fi
