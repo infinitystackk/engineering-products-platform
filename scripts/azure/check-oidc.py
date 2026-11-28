@@ -27,7 +27,8 @@ required = {
 if any(claims.get(key) != value for key, value in required.items()):
     raise SystemExit("Unexpected issuer, audience, repository, environment or ref.")
 # This comparison guards configuration drift. azure/login performs the signed exchange.
-print(json.dumps({key: claims.get(key) for key in ("iss", "aud", "sub")}))
+if os.environ.get("OIDC_QUIET") != "1":
+    print(json.dumps({key: claims.get(key) for key in ("iss", "aud", "sub")}))
 expected_subject = os.environ.get("EXPECTED_AZURE_OIDC_SUBJECT")
 if not expected_subject or claims.get("sub") != expected_subject:
     raise SystemExit("OIDC subject does not match the approved Entra credential.")

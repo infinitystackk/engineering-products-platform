@@ -83,3 +83,28 @@ Estimated **USD 30–35/month** with low usage inside available Container Apps g
 | Marketplace readiness | **BLOCKED.** Existing product malware and publication controls were preserved. Azure Blob runtime adapter, production customer identity and isolated product workflows remain open for a full marketplace launch. Existing private packages were not published. |
 
 Before deployment, obtain an authenticated preflight, evidence of usable credit and quota, repository review and workflow publication authorization, and resolution or explicit approval for the open security decisions. An approved, non-destructive live plan is required, followed by successful image and identity checks. Leave the subscription billing plan and all existing state intact.
+
+## Infrastructure-only deployment handoff — 2026-11-28
+
+The published source inspected for this phase was `eff226efba32d7a49a3fcd8cb971b241e8723e59`. Authenticated GitHub readback listed 12 active workflows and no queued or in-progress runs at inspection. It reported an unprotected `main`, returned HTTP 404 for the `production` environment and branch-policy lookups, and confirmed immutable OIDC subjects and the repository secret names `CLIENT_ID`, `TENANT_ID`, and `SUBSCRIPTION_ID`. The expected environment subject is `repo:Ravi-kumar532@72733112/engineering-products-platform@1448161197:environment:production`. Compare it to the existing `github-engineering-marketplace-deployer` federated credential before proceeding. The live Entra credential and Azure subscription were not accessible during this preflight.
+
+### Launch freeze and dedicated deployment
+
+The local change introduces `.github/workflows/azure-infrastructure.yml` as the sole dispatchable infrastructure workflow. Other definitions have inert triggers that match no push branch or tag. Their original definitions are retained as comments. At launch, restore the original source by stripping the `#| ` prefix after the marker (bare `#|` represents an empty line), then explicitly re-enable the appropriate workflows after authorization.
+
+**The freeze is not in force on GitHub.** Automatic approval review rejected the API request to disable all 12 workflows because it viewed the persistent suspension as too broad. No settings or remote workflow files were changed. Before publishing this change, an authorized repository administrator must disable the existing workflow registrations and verify that no run remains queued or active. Confirm protected `main` and the protected `production` environment, with `main` as the sole deployment branch, independent reviewers, self-review prevention and administrator bypass disabled.
+
+The infrastructure workflow is manual, production-gated and serialized. It runs Terraform formatting and backend-free schema validation before invoking the selected infrastructure operation. It has no application build, test, migration execution, image publishing or release automation. The preflight operation lists existing state metadata and storage protections without initializing an Azure backend. Plan and apply require an existing, unlocked state blob matching the approved lineage and serial. They never create a parallel backend. Migration and release infrastructure plans additionally require independently verified existing image digests. Foundation planning requires the existing protected PostgreSQL administrator password secret.
+
+Plan results contain resource actions, proposed SKU labels where available and a fingerprint. Raw plan and state are not published. Following explicit spend approval, a fresh production apply dispatch takes the reviewed fingerprint and applies its runner-local saved plan only when the canonical plan matches; a changed plan, deletion, replacement or import fails closed. Review the exact source commit, existing Azure inventory and cost before providing a fingerprint. An infrastructure apply can define a migration job without executing it.
+
+| Readiness check | Status |
+| --- | --- |
+| Dedicated workflow and local trigger freeze | Implemented locally. GitHub publication and disabled state are blocked. |
+| Authenticated Azure preflight and OIDC | Blocked. Azure credit/expiry, current resources, state ownership and leases, live federation, quotas and effective permissions are unverified. |
+| Plan reviewed, spend approved and infrastructure deployed | Blocked. No cloud plan, apply or live Azure resource verification occurred. |
+| Application deployment and launch | No application workflow or migration was started in this phase. Launch readiness is not established. |
+
+The earlier Central India estimate of USD 30–35/month for low usage or USD 46–52/month for the modeled moderate workload remains provisional. Confirm actual credit, supported SKU, exact planned resources and security residuals before authorizing spend.
+
+Local infrastructure checks passed for Terraform formatting, all four provider-schema validations, workflow lint and Bash syntax. Checkov reported 32 passes and 26 failures, with no suppressions. The [finding-by-finding security review](#security-review-and-checkov-disposition) remains applicable. Public Key Vault and registry access need a decision, ACR continuity depends on tier and recovery requirements, and the PostgreSQL private-endpoint rule does not account for the existing delegated private subnet design.

@@ -73,3 +73,10 @@ This file records decisions that materially affect architecture or delivery. Add
 - Date: 2026-11-28
 - Decision: Correct the production backend to `tfstaterk/tfstate`, retain isolated local bootstrap state, and make container creation an explicit plan option after absence is proven. Prefer Central India Consumption and Basic ACR for the baseline. Verify candidate image signatures against the production workflow identity and source commit before migration, deployment or rollback.
 - Consequences: Legacy state remains under its current owner. Confirm regional capacity, credits, private-network requirements, and accepted security controls before any production change.
+
+## ADR-0011: Limit pre-launch workflow execution to Azure infrastructure
+
+- Status: Implemented locally. Remote freeze and deployment remain blocked.
+- Date: 2026-11-28
+- Decision: Preserve existing workflow definitions under an inert launch freeze and use one manual protected dispatch for infrastructure preflight, plan and approved apply. Require an unlocked state blob with approved lineage and serial, reject unsafe changes, and bind apply to the reviewed plan fingerprint.
+- Consequences: Publish only after existing GitHub workflow registrations are verified disabled. Keep plan and state contents off GitHub artifacts. Application workflows resume only after explicit launch authorization.

@@ -1,80 +1,98 @@
-name: Azure production application rollback
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - Azure production application rollback"
 
 on:
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Known-good release tag from the successful deployment summary
-        type: string
-        required: true
-      api_digest:
-        description: Confirm the known-good API digest from the deployment summary
-        type: string
-        required: true
-      web_digest:
-        description: Confirm the known-good web digest from the deployment summary
-        type: string
-        required: true
-      schema_compatible:
-        description: Confirm the running database schema is compatible with both rollback images
-        type: boolean
-        required: true
-        default: false
+  push:
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-permissions:
-  contents: read
-  id-token: write
-  actions: read
-
-concurrency:
-  group: azure-production
-  cancel-in-progress: false
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
-  ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
-  ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
-  ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
-  ARM_USE_OIDC: "true"
-  ARM_USE_AZUREAD: "true"
-  TF_IN_AUTOMATION: "true"
-  AZURE_CORE_OUTPUT: none
-  AZURE_STATE_ACCOUNT: tfstaterk
-  AZURE_STATE_CONTAINER: tfstate
-  TF_VAR_resource_group: engineerings-product-platform-rg
-  TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+permissions: {}
 
 jobs:
-  rollback:
-    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.schema_compatible
+  frozen:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
-    environment: production
-    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/azure-production
-      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
-        with:
-          cosign-release: v3.1.6
-      - name: Resolve and verify the approved rollback images
-        id: images
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: bash scripts/azure/publish-images.sh resolve "$RELEASE_TAG"
-      - name: Verify known-good digests and restore application revisions
-        env:
-          EXPECTED_API: ${{ inputs.api_digest }}
-          EXPECTED_WEB: ${{ inputs.web_digest }}
-          API_DIGEST: ${{ steps.images.outputs.api }}
-          WEB_DIGEST: ${{ steps.images.outputs.web }}
-        run: |
-          [[ "$EXPECTED_API" == "$API_DIGEST" && "$EXPECTED_WEB" == "$WEB_DIGEST" ]]
-          TF_VAR_image_digests="$(jq -cn --arg api "$API_DIGEST" --arg web "$WEB_DIGEST" '{api:$api,web:$web}')" \
-            bash scripts/azure/terraform-stack.sh release apply
-      - name: Smoke-test the recovered application
-        env:
-          TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
-        run: bash scripts/azure/smoke-release.sh
+      - run: exit 1
+
+# BEGIN ORIGINAL WORKFLOW
+#| name: Azure production application rollback
+#|
+#| on:
+#|   workflow_dispatch:
+#|     inputs:
+#|       release_tag:
+#|         description: Known-good release tag from the successful deployment summary
+#|         type: string
+#|         required: true
+#|       api_digest:
+#|         description: Confirm the known-good API digest from the deployment summary
+#|         type: string
+#|         required: true
+#|       web_digest:
+#|         description: Confirm the known-good web digest from the deployment summary
+#|         type: string
+#|         required: true
+#|       schema_compatible:
+#|         description: Confirm the running database schema is compatible with both rollback images
+#|         type: boolean
+#|         required: true
+#|         default: false
+#|
+#| permissions:
+#|   contents: read
+#|   id-token: write
+#|   actions: read
+#|
+#| concurrency:
+#|   group: azure-production
+#|   cancel-in-progress: false
+#|
+#| env:
+#|   GH_TOKEN: ${{ github.token }}
+#|   EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
+#|   ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+#|   ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+#|   ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+#|   ARM_USE_OIDC: "true"
+#|   ARM_USE_AZUREAD: "true"
+#|   TF_IN_AUTOMATION: "true"
+#|   AZURE_CORE_OUTPUT: none
+#|   AZURE_STATE_ACCOUNT: tfstaterk
+#|   AZURE_STATE_CONTAINER: tfstate
+#|   TF_VAR_resource_group: engineerings-product-platform-rg
+#|   TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+#|
+#| jobs:
+#|   rollback:
+#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.schema_compatible
+#|     runs-on: ubuntu-24.04
+#|     environment: production
+#|     timeout-minutes: 90
+#|     steps:
+#|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+#|         with:
+#|           persist-credentials: false
+#|       - uses: ./.github/actions/azure-production
+#|       - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
+#|         with:
+#|           cosign-release: v3.1.6
+#|       - name: Resolve and verify the approved rollback images
+#|         id: images
+#|         env:
+#|           RELEASE_TAG: ${{ inputs.release_tag }}
+#|         run: bash scripts/azure/publish-images.sh resolve "$RELEASE_TAG"
+#|       - name: Verify known-good digests and restore application revisions
+#|         env:
+#|           EXPECTED_API: ${{ inputs.api_digest }}
+#|           EXPECTED_WEB: ${{ inputs.web_digest }}
+#|           API_DIGEST: ${{ steps.images.outputs.api }}
+#|           WEB_DIGEST: ${{ steps.images.outputs.web }}
+#|         run: |
+#|           [[ "$EXPECTED_API" == "$API_DIGEST" && "$EXPECTED_WEB" == "$WEB_DIGEST" ]]
+#|           TF_VAR_image_digests="$(jq -cn --arg api "$API_DIGEST" --arg web "$WEB_DIGEST" '{api:$api,web:$web}')" \
+#|             bash scripts/azure/terraform-stack.sh release apply
+#|       - name: Smoke-test the recovered application
+#|         env:
+#|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
+#|         run: bash scripts/azure/smoke-release.sh

@@ -1,137 +1,155 @@
-name: Azure production application deployment
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - Azure production application deployment"
 
 on:
-  workflow_dispatch:
-    inputs:
-      migration_reviewed:
-        description: Confirm migrations are backward-compatible and the backup/recovery evidence was reviewed
-        type: boolean
-        default: false
-        required: true
+  push:
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-permissions:
-  contents: read
-
-concurrency:
-  group: azure-production
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  build:
-    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+  frozen:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    outputs:
-      archive_sha256: ${{ steps.package.outputs.archive_sha256 }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 22
-      - name: Check frontend dependencies and types
-        working-directory: apps/web
-        run: |
-          npm ci --no-fund
-          npm audit --audit-level=high
-          npm run lint
-      - name: Check deployment contracts
-        run: python3 -m unittest discover -s tools/tests -p test_azure_deployment.py
-      - name: Build API and web images
-        run: |
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag marketplace/api:build services/api/EngineeringProducts.Api
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag marketplace/web:build apps/web
-      - name: Verify migrations, readiness and runtime configuration in built images
-        run: bash scripts/azure/test-images.sh
-      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
-        with:
-          version: v0.76.2
-      - name: Generate SBOMs and gate production images
-        run: |
-          mkdir -p "$RUNNER_TEMP/azure-images"
-          for image in api web; do
-            ref="marketplace/$image:build"
-            trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$ref"
-            trivy image --image-src docker --scanners secret --format json --exit-code 1 \
-              --output "$RUNNER_TEMP/$image.secret-scan.json" "$ref"
-            trivy image --image-src docker --format cyclonedx \
-              --output "$RUNNER_TEMP/azure-images/$image.cdx.json" "$ref"
-          done
-      - name: Package the tested images
-        id: package
-        run: |
-          mkdir -p "$RUNNER_TEMP/azure-images"
-          cd "$RUNNER_TEMP/azure-images"
-          docker save --output images.tar marketplace/api:build marketplace/web:build
-          printf '%s\n' "$GITHUB_SHA" > source-sha
-          sha256sum images.tar source-sha api.cdx.json web.cdx.json > images.sha256
-          printf 'archive_sha256=%s\n' "$(sha256sum images.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: azure-images-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/azure-images
-          if-no-files-found: error
-          retention-days: 2
+      - run: exit 1
 
-  deploy:
-    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.migration_reviewed
-    runs-on: ubuntu-24.04
-    environment: production
-    timeout-minutes: 90
-    needs: build
-    permissions:
-      contents: read
-      id-token: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
-      ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
-      ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
-      ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
-      ARM_USE_OIDC: "true"
-      ARM_USE_AZUREAD: "true"
-      TF_IN_AUTOMATION: "true"
-      AZURE_CORE_OUTPUT: none
-      AZURE_STATE_ACCOUNT: tfstaterk
-      AZURE_STATE_CONTAINER: tfstate
-      TF_VAR_resource_group: engineerings-product-platform-rg
-      TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/azure-production
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: azure-images-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/azure-images
-      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
-        with:
-          cosign-release: v3.1.6
-      - name: Push candidates, sign and verify their immutable digests
-        id: images
-        env:
-          EXPECTED_ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
-        run: bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
-      - name: Update the migration job and wait for a successful database migration
-        env:
-          TF_VAR_api_digest: ${{ steps.images.outputs.api }}
-        run: |
-          bash scripts/azure/terraform-stack.sh migration apply
-          bash scripts/azure/run-migration.sh
-      - name: Deploy by verified image digest
-        env:
-          TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
-        run: bash scripts/azure/terraform-stack.sh release apply
-      - name: Smoke-test the live application through same-origin routing
-        env:
-          TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
-        run: bash scripts/azure/smoke-release.sh
-      - name: Record the healthy image pair for rollback
-        env:
-          TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
-        run: bash scripts/azure/publish-images.sh record
+# BEGIN ORIGINAL WORKFLOW
+#| name: Azure production application deployment
+#|
+#| on:
+#|   workflow_dispatch:
+#|     inputs:
+#|       migration_reviewed:
+#|         description: Confirm migrations are backward-compatible and the backup/recovery evidence was reviewed
+#|         type: boolean
+#|         default: false
+#|         required: true
+#|
+#| permissions:
+#|   contents: read
+#|
+#| concurrency:
+#|   group: azure-production
+#|   cancel-in-progress: false
+#|
+#| jobs:
+#|   build:
+#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+#|     runs-on: ubuntu-24.04
+#|     timeout-minutes: 60
+#|     outputs:
+#|       archive_sha256: ${{ steps.package.outputs.archive_sha256 }}
+#|     steps:
+#|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+#|         with:
+#|           persist-credentials: false
+#|       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+#|         with:
+#|           node-version: 22
+#|       - name: Check frontend dependencies and types
+#|         working-directory: apps/web
+#|         run: |
+#|           npm ci --no-fund
+#|           npm audit --audit-level=high
+#|           npm run lint
+#|       - name: Check deployment contracts
+#|         run: python3 -m unittest discover -s tools/tests -p test_azure_deployment.py
+#|       - name: Build API and web images
+#|         run: |
+#|           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+#|             --tag marketplace/api:build services/api/EngineeringProducts.Api
+#|           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+#|             --tag marketplace/web:build apps/web
+#|       - name: Verify migrations, readiness and runtime configuration in built images
+#|         run: bash scripts/azure/test-images.sh
+#|       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+#|         with:
+#|           version: v0.76.2
+#|       - name: Generate SBOMs and gate production images
+#|         run: |
+#|           mkdir -p "$RUNNER_TEMP/azure-images"
+#|           for image in api web; do
+#|             ref="marketplace/$image:build"
+#|             trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$ref"
+#|             trivy image --image-src docker --scanners secret --format json --exit-code 1 \
+#|               --output "$RUNNER_TEMP/$image.secret-scan.json" "$ref"
+#|             trivy image --image-src docker --format cyclonedx \
+#|               --output "$RUNNER_TEMP/azure-images/$image.cdx.json" "$ref"
+#|           done
+#|       - name: Package the tested images
+#|         id: package
+#|         run: |
+#|           mkdir -p "$RUNNER_TEMP/azure-images"
+#|           cd "$RUNNER_TEMP/azure-images"
+#|           docker save --output images.tar marketplace/api:build marketplace/web:build
+#|           printf '%s\n' "$GITHUB_SHA" > source-sha
+#|           sha256sum images.tar source-sha api.cdx.json web.cdx.json > images.sha256
+#|           printf 'archive_sha256=%s\n' "$(sha256sum images.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+#|       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+#|         with:
+#|           name: azure-images-${{ github.run_attempt }}
+#|           path: ${{ runner.temp }}/azure-images
+#|           if-no-files-found: error
+#|           retention-days: 2
+#|
+#|   deploy:
+#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.migration_reviewed
+#|     runs-on: ubuntu-24.04
+#|     environment: production
+#|     timeout-minutes: 90
+#|     needs: build
+#|     permissions:
+#|       contents: read
+#|       id-token: write
+#|       actions: read
+#|     env:
+#|       GH_TOKEN: ${{ github.token }}
+#|       EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
+#|       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+#|       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+#|       ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+#|       ARM_USE_OIDC: "true"
+#|       ARM_USE_AZUREAD: "true"
+#|       TF_IN_AUTOMATION: "true"
+#|       AZURE_CORE_OUTPUT: none
+#|       AZURE_STATE_ACCOUNT: tfstaterk
+#|       AZURE_STATE_CONTAINER: tfstate
+#|       TF_VAR_resource_group: engineerings-product-platform-rg
+#|       TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+#|     steps:
+#|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+#|         with:
+#|           persist-credentials: false
+#|       - uses: ./.github/actions/azure-production
+#|       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+#|         with:
+#|           name: azure-images-${{ github.run_attempt }}
+#|           path: ${{ runner.temp }}/azure-images
+#|       - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
+#|         with:
+#|           cosign-release: v3.1.6
+#|       - name: Push candidates, sign and verify their immutable digests
+#|         id: images
+#|         env:
+#|           EXPECTED_ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
+#|         run: bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
+#|       - name: Update the migration job and wait for a successful database migration
+#|         env:
+#|           TF_VAR_api_digest: ${{ steps.images.outputs.api }}
+#|         run: |
+#|           bash scripts/azure/terraform-stack.sh migration apply
+#|           bash scripts/azure/run-migration.sh
+#|       - name: Deploy by verified image digest
+#|         env:
+#|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
+#|         run: bash scripts/azure/terraform-stack.sh release apply
+#|       - name: Smoke-test the live application through same-origin routing
+#|         env:
+#|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
+#|         run: bash scripts/azure/smoke-release.sh
+#|       - name: Record the healthy image pair for rollback
+#|         env:
+#|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
+#|         run: bash scripts/azure/publish-images.sh record

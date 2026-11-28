@@ -1,51 +1,69 @@
-name: Frontend demo validation
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - Frontend demo validation"
 
 on:
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "apps/web/**"
-      - ".github/workflows/web-validation.yml"
   push:
-    branches: [develop]
-    paths:
-      - "apps/web/**"
-      - ".github/workflows/web-validation.yml"
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-permissions:
-  contents: read
-
-concurrency:
-  group: web-validation-${{ github.ref }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  frontend:
-    name: Typecheck and production build
+  frozen:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
-      - name: Check out repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm ci --no-fund
-      - name: Audit production and development dependencies
-        run: npm audit --audit-level=high
-      - name: Type-check
-        run: npm run lint
-      - name: Build production frontend
-        run: npm run build
-      - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
-      - name: Run frontend end-to-end tests
-        run: npm run test
-      - name: Verify failure with missing API configuration
-        env:
-          PLAYWRIGHT_OFFLINE_API: "1"
-        run: npm run test -- --grep "catalogue and product detail show a clear service error"
+      - run: exit 1
+
+# BEGIN ORIGINAL WORKFLOW
+#| name: Frontend demo validation
+#|
+#| on:
+#|   pull_request:
+#|     branches: [main, develop]
+#|     paths:
+#|       - "apps/web/**"
+#|       - ".github/workflows/web-validation.yml"
+#|   push:
+#|     branches: [develop]
+#|     paths:
+#|       - "apps/web/**"
+#|       - ".github/workflows/web-validation.yml"
+#|
+#| permissions:
+#|   contents: read
+#|
+#| concurrency:
+#|   group: web-validation-${{ github.ref }}
+#|   cancel-in-progress: true
+#|
+#| jobs:
+#|   frontend:
+#|     name: Typecheck and production build
+#|     runs-on: ubuntu-24.04
+#|     defaults:
+#|       run:
+#|         working-directory: apps/web
+#|     steps:
+#|       - name: Check out repository
+#|         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+#|       - name: Set up Node.js
+#|         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+#|         with:
+#|           node-version: 22
+#|       - name: Install dependencies
+#|         run: npm ci --no-fund
+#|       - name: Audit production and development dependencies
+#|         run: npm audit --audit-level=high
+#|       - name: Type-check
+#|         run: npm run lint
+#|       - name: Build production frontend
+#|         run: npm run build
+#|       - name: Install Chromium for browser tests
+#|         run: npx playwright install --with-deps chromium
+#|       - name: Run frontend end-to-end tests
+#|         run: npm run test
+#|       - name: Verify failure with missing API configuration
+#|         env:
+#|           PLAYWRIGHT_OFFLINE_API: "1"
+#|         run: npm run test -- --grep "catalogue and product detail show a clear service error"

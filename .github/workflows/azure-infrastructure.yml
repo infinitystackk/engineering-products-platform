@@ -1,0 +1,95 @@
+name: Azure infrastructure only
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [preflight, plan, apply]
+        required: true
+      stack:
+        type: choice
+        options: [foundation, migration, release]
+        required: true
+      state_lineage:
+        type: string
+        description: Reviewed existing state lineage (plan or apply)
+      state_serial:
+        type: string
+        description: Reviewed existing state serial (plan or apply)
+      reviewed_plan_sha256:
+        type: string
+        description: Fingerprint from a reviewed plan and explicit spend approval (apply)
+      api_digest:
+        type: string
+        description: Independently verified existing ACR API digest (migration and release)
+      web_digest:
+        type: string
+        description: Independently verified existing ACR web digest (release)
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
+      OIDC_QUIET: "1"
+      ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      TF_IN_AUTOMATION: "true"
+      AZURE_CORE_OUTPUT: none
+      AZURE_STATE_ACCOUNT: tfstaterk
+      AZURE_STATE_CONTAINER: tfstate
+      TF_VAR_resource_group: engineerings-product-platform-rg
+      TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+      TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
+      TF_VAR_secret_operator_group: ${{ vars.AZURE_SECRET_OPERATOR_GROUP }}
+      TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
+      TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
+      TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
+      TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
+      TF_VAR_database_sku: ${{ vars.AZURE_DATABASE_SKU }}
+      TF_VAR_database_admin_login: ${{ vars.AZURE_DATABASE_ADMIN_LOGIN }}
+      TF_VAR_database_password_version: ${{ vars.AZURE_DATABASE_PASSWORD_VERSION }}
+      TF_VAR_alert_email: ${{ vars.AZURE_ALERT_EMAIL }}
+      TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
+      TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/azure-production
+      - name: Format and validate infrastructure
+        run: |
+          terraform fmt -check -recursive infrastructure/terraform/azure
+          for stack in bootstrap foundation migration release; do
+            root="infrastructure/terraform/azure/$stack"
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate
+          done
+      - name: Verify backend and review infrastructure plan
+        env:
+          OPERATION: ${{ inputs.operation }}
+          STACK: ${{ inputs.stack }}
+          EXPECTED_STATE_LINEAGE: ${{ inputs.state_lineage }}
+          EXPECTED_STATE_SERIAL: ${{ inputs.state_serial }}
+          REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
+          API_DIGEST: ${{ inputs.api_digest }}
+          WEB_DIGEST: ${{ inputs.web_digest }}
+          TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
+        run: bash scripts/azure/infrastructure-only.sh

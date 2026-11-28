@@ -1,197 +1,215 @@
-name: API and PostgreSQL validation
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - API and PostgreSQL validation"
 
 on:
-  pull_request:
-    branches: [main, develop]
   push:
-    branches: ["**"]
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  foundation:
-    name: Test API and validate PostgreSQL migrations
-    runs-on: ubuntu-latest
-    env:
-      POSTGRES_DB: engineering_products
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: ci-only-not-a-secret
-      ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=engineering_products;Username=app;Password=ci-only-not-a-secret
+  frozen:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
     steps:
-      - name: Check out repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - run: exit 1
 
-      - name: Validate Compose configuration
-        run: docker compose config --quiet
-
-      - name: Start PostgreSQL and wait for health
-        run: docker compose up -d --wait
-
-      - name: Verify PostgreSQL readiness
-        run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
-
-      - name: Restore tools, apply migrations, and run API tests
-        run: |
-          docker run --rm --network host \
-            -e ConnectionStrings__Postgres \
-            -v "$PWD:/src" -w /src \
-            mcr.microsoft.com/dotnet/sdk:10.0 \
-            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release"
-
-      - name: Build API container
-        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
-
-      - name: Start API container
-        run: |
-          docker run --detach --name engineering-products-api-ci --network host \
-            --env ConnectionStrings__Postgres \
-            engineering-products-api:ci
-
-      - name: Smoke test API endpoints
-        run: |
-          for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:8080/health/live; then
-              curl --fail --silent http://127.0.0.1:8080/health/ready
-              curl --fail --silent http://127.0.0.1:8080/
-              curl --fail --silent -H "Content-Type: application/json" --data-binary @products/devops-cicd/examples/pipeline-plan.json http://127.0.0.1:8080/api/devops/pipelines/validate | grep -q "true"
-              curl --fail --silent -H "Content-Type: application/json" --data-binary @shared/templates/cloud-foundation-starter/1.0.0/template.json http://127.0.0.1:8080/api/product-factory/templates/validate | grep -q "true"
-              curl --fail --silent -H "Content-Type: application/json" --data-binary @products/iac/examples/dev-azure-network.plan.json http://127.0.0.1:8080/api/iac/plans/validate | grep -q "true"
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs engineering-products-api-ci
-          exit 1
-
-      - name: Stop local services
-        if: always()
-        run: |
-          docker stop engineering-products-api-ci || true
-          docker compose down -v
-
-  demo:
-    name: Build and smoke-test integrated demo
-    runs-on: ubuntu-latest
-    env:
-      POSTGRES_DB: engineering_products
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: ci-only-not-a-secret
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-
-      - name: Start demo stack
-        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
-
-      - name: Smoke test API, seeded catalogue, storefront and workspaces
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          diagnose() {
-            echo "::error::$1"
-            echo "---- API logs ----"
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs api || true
-            echo "---- Demo seed logs ----"
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs demo-seed || true
-            echo "---- PostgreSQL migration-history location ----"
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db \
-              psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
-              -c "SELECT current_database(), current_schema(), current_setting('search_path'); SELECT schemaname, tablename FROM pg_tables WHERE tablename = '__EFMigrationsHistory';" || true
-            exit 1
-          }
-
-          echo "Checkpoint 1/5: wait for API database readiness"
-          api_ready=false
-          for attempt in {1..30}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:8080/health/ready > /tmp/api-ready.json; then
-              api_ready=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$api_ready" != true ]; then
-            diagnose "API readiness did not become healthy within 60 seconds"
-          fi
-          cat /tmp/api-ready.json
-
-          echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
-          if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
-            diagnose "Unfiltered catalogue API request failed"
-          fi
-          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
-            diagnose "Unfiltered catalogue API response is missing the seeded sample product"
-          fi
-          if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
-            diagnose "Category-filtered catalogue API request failed"
-          fi
-          if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
-            diagnose "Category-filtered catalogue API response is missing the seeded sample product"
-          fi
-          cat /tmp/catalogue-all.json
-
-          echo "Checkpoint 3/6: verify web container API connectivity and runtime configuration"
-          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T web \
-            node -e 'const url = process.env.PLATFORM_API_URL; if (!url) throw new Error("PLATFORM_API_URL is not set in the web container"); fetch(url + "/api/catalogue/products").then(async response => { const body = await response.text(); console.log("PLATFORM_API_URL=" + url); console.log("Catalogue HTTP " + response.status + ": " + body); if (!response.ok || !body.includes("sample-cloud-foundation")) process.exit(1); }).catch(error => { console.error("Web-container catalogue fetch failed:", error); process.exit(1); });' ||
-            diagnose "Web container cannot fetch the seeded catalogue API using its runtime PLATFORM_API_URL"
-
-          echo "Checkpoint 4/6: verify storefront server-rendered product"
-          storefront_ready=false
-          for attempt in {1..24}; do
-            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
-              grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
-              storefront_ready=true
-              break
-            fi
-            sleep 5
-          done
-          if [ "$storefront_ready" != true ]; then
-            echo "---- storefront response excerpt ----"
-            head -c 12000 /tmp/storefront.html || true
-            diagnose "Storefront did not render the seeded product despite a successful catalogue API check"
-          fi
-
-          echo "Checkpoint 5/6: verify console and all nine product workspaces"
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
-            diagnose "Console route returned a non-success response"
-          grep -q "Engineering control plane" /tmp/console.html ||
-            diagnose "Console route did not render the expected dashboard content"
-
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
-            diagnose "Product catalogue route returned a non-success response"
-          grep -q "Engineering products" /tmp/product-catalogue.html ||
-            diagnose "Product catalogue route did not render its heading"
-          grep -q "Search products and capabilities" /tmp/product-catalogue.html ||
-            diagnose "Product catalogue search control is missing its accessible label"
-
-          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
-            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
-              diagnose "Workspace route /console/products/$slug returned a non-success response"
-            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
-              diagnose "Workspace route /console/products/$slug did not render expected workspace content"
-          done
-          curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
-            diagnose "API liveness endpoint failed"
-
-          echo "Checkpoint 6/6: all integrated demo smoke assertions passed"
-      - name: Collect demo logs on failure
-        if: failure()
-        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
-
-      - name: Stop demo stack and remove disposable CI volume
-        if: always()
-        run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
-
-  reusable-worker-validation:
-    name: Reusable worker build
-    uses: ./.github/workflows/reusable-dotnet.yml
-    with:
-      project: services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj
-      configuration: Release
+# BEGIN ORIGINAL WORKFLOW
+#| name: API and PostgreSQL validation
+#|
+#| on:
+#|   pull_request:
+#|     branches: [main, develop]
+#|   push:
+#|     branches: ["**"]
+#|
+#| concurrency:
+#|   group: ${{ github.workflow }}-${{ github.ref }}
+#|   cancel-in-progress: true
+#|
+#| permissions:
+#|   contents: read
+#|
+#| jobs:
+#|   foundation:
+#|     name: Test API and validate PostgreSQL migrations
+#|     runs-on: ubuntu-latest
+#|     env:
+#|       POSTGRES_DB: engineering_products
+#|       POSTGRES_USER: app
+#|       POSTGRES_PASSWORD: ci-only-not-a-secret
+#|       ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=engineering_products;Username=app;Password=ci-only-not-a-secret
+#|     steps:
+#|       - name: Check out repository
+#|         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+#|
+#|       - name: Validate Compose configuration
+#|         run: docker compose config --quiet
+#|
+#|       - name: Start PostgreSQL and wait for health
+#|         run: docker compose up -d --wait
+#|
+#|       - name: Verify PostgreSQL readiness
+#|         run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+#|
+#|       - name: Restore tools, apply migrations, and run API tests
+#|         run: |
+#|           docker run --rm --network host \
+#|             -e ConnectionStrings__Postgres \
+#|             -v "$PWD:/src" -w /src \
+#|             mcr.microsoft.com/dotnet/sdk:10.0 \
+#|             bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release"
+#|
+#|       - name: Build API container
+#|         run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
+#|
+#|       - name: Start API container
+#|         run: |
+#|           docker run --detach --name engineering-products-api-ci --network host \
+#|             --env ConnectionStrings__Postgres \
+#|             engineering-products-api:ci
+#|
+#|       - name: Smoke test API endpoints
+#|         run: |
+#|           for attempt in {1..20}; do
+#|             if curl --fail --silent http://127.0.0.1:8080/health/live; then
+#|               curl --fail --silent http://127.0.0.1:8080/health/ready
+#|               curl --fail --silent http://127.0.0.1:8080/
+#|               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/devops-cicd/examples/pipeline-plan.json http://127.0.0.1:8080/api/devops/pipelines/validate | grep -q "true"
+#|               curl --fail --silent -H "Content-Type: application/json" --data-binary @shared/templates/cloud-foundation-starter/1.0.0/template.json http://127.0.0.1:8080/api/product-factory/templates/validate | grep -q "true"
+#|               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/iac/examples/dev-azure-network.plan.json http://127.0.0.1:8080/api/iac/plans/validate | grep -q "true"
+#|               exit 0
+#|             fi
+#|             sleep 2
+#|           done
+#|           docker logs engineering-products-api-ci
+#|           exit 1
+#|
+#|       - name: Stop local services
+#|         if: always()
+#|         run: |
+#|           docker stop engineering-products-api-ci || true
+#|           docker compose down -v
+#|
+#|   demo:
+#|     name: Build and smoke-test integrated demo
+#|     runs-on: ubuntu-latest
+#|     env:
+#|       POSTGRES_DB: engineering_products
+#|       POSTGRES_USER: app
+#|       POSTGRES_PASSWORD: ci-only-not-a-secret
+#|     steps:
+#|       - name: Check out repository
+#|         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+#|
+#|       - name: Start demo stack
+#|         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+#|
+#|       - name: Smoke test API, seeded catalogue, storefront and workspaces
+#|         shell: bash
+#|         run: |
+#|           set -euo pipefail
+#|
+#|           diagnose() {
+#|             echo "::error::$1"
+#|             echo "---- API logs ----"
+#|             docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs api || true
+#|             echo "---- Demo seed logs ----"
+#|             docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs demo-seed || true
+#|             echo "---- PostgreSQL migration-history location ----"
+#|             docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db \
+#|               psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+#|               -c "SELECT current_database(), current_schema(), current_setting('search_path'); SELECT schemaname, tablename FROM pg_tables WHERE tablename = '__EFMigrationsHistory';" || true
+#|             exit 1
+#|           }
+#|
+#|           echo "Checkpoint 1/5: wait for API database readiness"
+#|           api_ready=false
+#|           for attempt in {1..30}; do
+#|             if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:8080/health/ready > /tmp/api-ready.json; then
+#|               api_ready=true
+#|               break
+#|             fi
+#|             sleep 2
+#|           done
+#|           if [ "$api_ready" != true ]; then
+#|             diagnose "API readiness did not become healthy within 60 seconds"
+#|           fi
+#|           cat /tmp/api-ready.json
+#|
+#|           echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
+#|           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
+#|             "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
+#|             diagnose "Unfiltered catalogue API request failed"
+#|           fi
+#|           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
+#|             diagnose "Unfiltered catalogue API response is missing the seeded sample product"
+#|           fi
+#|           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
+#|             "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
+#|             diagnose "Category-filtered catalogue API request failed"
+#|           fi
+#|           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
+#|             diagnose "Category-filtered catalogue API response is missing the seeded sample product"
+#|           fi
+#|           cat /tmp/catalogue-all.json
+#|
+#|           echo "Checkpoint 3/6: verify web container API connectivity and runtime configuration"
+#|           docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml exec -T web \
+#|             node -e 'const url = process.env.PLATFORM_API_URL; if (!url) throw new Error("PLATFORM_API_URL is not set in the web container"); fetch(url + "/api/catalogue/products").then(async response => { const body = await response.text(); console.log("PLATFORM_API_URL=" + url); console.log("Catalogue HTTP " + response.status + ": " + body); if (!response.ok || !body.includes("sample-cloud-foundation")) process.exit(1); }).catch(error => { console.error("Web-container catalogue fetch failed:", error); process.exit(1); });' ||
+#|             diagnose "Web container cannot fetch the seeded catalogue API using its runtime PLATFORM_API_URL"
+#|
+#|           echo "Checkpoint 4/6: verify storefront server-rendered product"
+#|           storefront_ready=false
+#|           for attempt in {1..24}; do
+#|             if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
+#|               grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
+#|               storefront_ready=true
+#|               break
+#|             fi
+#|             sleep 5
+#|           done
+#|           if [ "$storefront_ready" != true ]; then
+#|             echo "---- storefront response excerpt ----"
+#|             head -c 12000 /tmp/storefront.html || true
+#|             diagnose "Storefront did not render the seeded product despite a successful catalogue API check"
+#|           fi
+#|
+#|           echo "Checkpoint 5/6: verify console and all nine product workspaces"
+#|           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
+#|             diagnose "Console route returned a non-success response"
+#|           grep -q "Engineering control plane" /tmp/console.html ||
+#|             diagnose "Console route did not render the expected dashboard content"
+#|
+#|           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
+#|             diagnose "Product catalogue route returned a non-success response"
+#|           grep -q "Engineering products" /tmp/product-catalogue.html ||
+#|             diagnose "Product catalogue route did not render its heading"
+#|           grep -q "Search products and capabilities" /tmp/product-catalogue.html ||
+#|             diagnose "Product catalogue search control is missing its accessible label"
+#|
+#|           for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
+#|             curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
+#|               diagnose "Workspace route /console/products/$slug returned a non-success response"
+#|             grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
+#|               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
+#|           done
+#|           curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
+#|             diagnose "API liveness endpoint failed"
+#|
+#|           echo "Checkpoint 6/6: all integrated demo smoke assertions passed"
+#|       - name: Collect demo logs on failure
+#|         if: failure()
+#|         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
+#|
+#|       - name: Stop demo stack and remove disposable CI volume
+#|         if: always()
+#|         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
+#|
+#|   reusable-worker-validation:
+#|     name: Reusable worker build
+#|     uses: ./.github/workflows/reusable-dotnet.yml
+#|     with:
+#|       project: services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj
+#|       configuration: Release

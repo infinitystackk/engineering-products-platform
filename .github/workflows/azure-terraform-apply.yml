@@ -1,58 +1,76 @@
-name: Azure Terraform foundation apply
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - Azure Terraform foundation apply"
 
 on:
-  workflow_dispatch:
+  push:
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-permissions:
-  contents: read
-  id-token: write
-  actions: read
-
-concurrency:
-  group: azure-production
-  cancel-in-progress: false
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
-  ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
-  ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
-  ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
-  ARM_USE_OIDC: "true"
-  ARM_USE_AZUREAD: "true"
-  TF_IN_AUTOMATION: "true"
-  AZURE_CORE_OUTPUT: none
-  AZURE_STATE_ACCOUNT: tfstaterk
-  AZURE_STATE_CONTAINER: tfstate
-  TF_VAR_resource_group: engineerings-product-platform-rg
-  TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
-  TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
-  TF_VAR_secret_operator_group: ${{ vars.AZURE_SECRET_OPERATOR_GROUP }}
-  TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
-  TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
-  TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
-  TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
-  TF_VAR_database_sku: ${{ vars.AZURE_DATABASE_SKU }}
-  TF_VAR_database_admin_login: ${{ vars.AZURE_DATABASE_ADMIN_LOGIN }}
-  TF_VAR_database_password_version: ${{ vars.AZURE_DATABASE_PASSWORD_VERSION }}
-  TF_VAR_alert_email: ${{ vars.AZURE_ALERT_EMAIL }}
-  TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
-  TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
+permissions: {}
 
 jobs:
-  apply:
-    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+  frozen:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
-    environment: production
-    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/azure-production
-      - name: Apply foundational resources and scoped RBAC
-        env:
-          TF_VAR_database_admin_password: ${{ secrets.AZURE_DATABASE_ADMIN_PASSWORD }}
-        run: |
-          : "${TF_VAR_database_admin_password:?Missing protected PostgreSQL administrator password}"
-          bash scripts/azure/terraform-stack.sh foundation apply
+      - run: exit 1
+
+# BEGIN ORIGINAL WORKFLOW
+#| name: Azure Terraform foundation apply
+#|
+#| on:
+#|   workflow_dispatch:
+#|
+#| permissions:
+#|   contents: read
+#|   id-token: write
+#|   actions: read
+#|
+#| concurrency:
+#|   group: azure-production
+#|   cancel-in-progress: false
+#|
+#| env:
+#|   GH_TOKEN: ${{ github.token }}
+#|   EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
+#|   ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+#|   ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+#|   ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+#|   ARM_USE_OIDC: "true"
+#|   ARM_USE_AZUREAD: "true"
+#|   TF_IN_AUTOMATION: "true"
+#|   AZURE_CORE_OUTPUT: none
+#|   AZURE_STATE_ACCOUNT: tfstaterk
+#|   AZURE_STATE_CONTAINER: tfstate
+#|   TF_VAR_resource_group: engineerings-product-platform-rg
+#|   TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+#|   TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
+#|   TF_VAR_secret_operator_group: ${{ vars.AZURE_SECRET_OPERATOR_GROUP }}
+#|   TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
+#|   TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
+#|   TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
+#|   TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
+#|   TF_VAR_database_sku: ${{ vars.AZURE_DATABASE_SKU }}
+#|   TF_VAR_database_admin_login: ${{ vars.AZURE_DATABASE_ADMIN_LOGIN }}
+#|   TF_VAR_database_password_version: ${{ vars.AZURE_DATABASE_PASSWORD_VERSION }}
+#|   TF_VAR_alert_email: ${{ vars.AZURE_ALERT_EMAIL }}
+#|   TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
+#|   TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
+#|
+#| jobs:
+#|   apply:
+#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+#|     runs-on: ubuntu-24.04
+#|     environment: production
+#|     timeout-minutes: 90
+#|     steps:
+#|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+#|         with:
+#|           persist-credentials: false
+#|       - uses: ./.github/actions/azure-production
+#|       - name: Apply foundational resources and scoped RBAC
+#|         env:
+#|           TF_VAR_database_admin_password: ${{ secrets.AZURE_DATABASE_ADMIN_PASSWORD }}
+#|         run: |
+#|           : "${TF_VAR_database_admin_password:?Missing protected PostgreSQL administrator password}"
+#|           bash scripts/azure/terraform-stack.sh foundation apply

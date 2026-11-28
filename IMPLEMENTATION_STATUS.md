@@ -296,3 +296,9 @@ Local `main` now references the existing Azure group, `tfstaterk/tfstate` and En
 ## Azure launch implementation — 2026-11-28
 
 Local `main` now targets `tfstaterk/tfstate` with default read-only lookup and an explicit absent-container bootstrap path, keeping bootstrap state local. Central India plans use Basic ACR, Consumption scale-to-zero, private PostgreSQL with explicit subnet NSGs, ZRS artifact storage, audit logs and four actual budget thresholds. Release now gates migration and deployment on SBOM/image scans, identity-bound Cosign verification and an explicit migration review. See the [launch verification report](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md) for tests and open findings. No live Azure plan, state change, provisioning, commit or push occurred.
+
+## Azure infrastructure-only workflow — 2026-11-28
+
+Prepared the dedicated infrastructure dispatch and reversible launch freeze locally. Authenticated GitHub inspection found 12 active registrations, an unprotected main branch, HTTP 404 for production environment lookup and immutable OIDC subjects. Automatic review rejected the workflow-disable request. The freeze is unpublished and no GitHub or Azure mutation or workflow run occurred. See the [infrastructure handoff](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md#infrastructure-only-deployment-handoff--2026-11-28).
+
+The owner explicitly authorized suspension through launch. GitHub confirmed all 12 existing registrations manually disabled and zero queued, waiting, pending, requested or in-progress runs before publication. This does not authorize an Azure apply or application deployment.

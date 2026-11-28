@@ -1,52 +1,70 @@
-name: AI and Data package validation
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - AI and Data package validation"
 
 on:
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "products/ai-data/**"
-      - "products/package_delivery.py"
-      - "tools/solution_standards/**"
-      - "shared/schemas/**"
-      - "services/product-factory/EngineeringProducts.ProductFactory.Worker/DeliveryCandidateSeeder.cs"
-      - ".github/workflows/ai-data-package-validation.yml"
   push:
-    branches: [develop]
-    paths:
-      - "products/ai-data/**"
-      - "products/package_delivery.py"
-      - "tools/solution_standards/**"
-      - "shared/schemas/**"
-      - "services/product-factory/EngineeringProducts.ProductFactory.Worker/DeliveryCandidateSeeder.cs"
-      - ".github/workflows/ai-data-package-validation.yml"
-  workflow_dispatch:
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-permissions:
-  contents: read
-
-concurrency:
-  group: ai-data-package-${{ github.ref }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  package:
-    name: Test and verify extracted AI and Data deliverable
+  frozen:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.11"
-          cache: "false"
-      - name: Install ClamAV and refresh official signatures
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes clamav clamav-freshclam
-          sudo systemctl stop clamav-freshclam || true
-          sudo freshclam --stdout
-      - name: Test scanner, quarantine, freshness, and evidence gates
-        run: python -m unittest tools.solution_standards.tests.test_checks -v
-      - name: Build, test and verify all delivery candidate packages
-        run: python products/package_delivery.py
+      - run: exit 1
+
+# BEGIN ORIGINAL WORKFLOW
+#| name: AI and Data package validation
+#|
+#| on:
+#|   pull_request:
+#|     branches: [main, develop]
+#|     paths:
+#|       - "products/ai-data/**"
+#|       - "products/package_delivery.py"
+#|       - "tools/solution_standards/**"
+#|       - "shared/schemas/**"
+#|       - "services/product-factory/EngineeringProducts.ProductFactory.Worker/DeliveryCandidateSeeder.cs"
+#|       - ".github/workflows/ai-data-package-validation.yml"
+#|   push:
+#|     branches: [develop]
+#|     paths:
+#|       - "products/ai-data/**"
+#|       - "products/package_delivery.py"
+#|       - "tools/solution_standards/**"
+#|       - "shared/schemas/**"
+#|       - "services/product-factory/EngineeringProducts.ProductFactory.Worker/DeliveryCandidateSeeder.cs"
+#|       - ".github/workflows/ai-data-package-validation.yml"
+#|   workflow_dispatch:
+#|
+#| permissions:
+#|   contents: read
+#|
+#| concurrency:
+#|   group: ai-data-package-${{ github.ref }}
+#|   cancel-in-progress: true
+#|
+#| jobs:
+#|   package:
+#|     name: Test and verify extracted AI and Data deliverable
+#|     runs-on: ubuntu-24.04
+#|     steps:
+#|       - name: Check out repository
+#|         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+#|       - name: Set up Python
+#|         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+#|         with:
+#|           python-version: "3.11"
+#|           cache: "false"
+#|       - name: Install ClamAV and refresh official signatures
+#|         run: |
+#|           sudo apt-get update
+#|           sudo apt-get install --yes clamav clamav-freshclam
+#|           sudo systemctl stop clamav-freshclam || true
+#|           sudo freshclam --stdout
+#|       - name: Test scanner, quarantine, freshness, and evidence gates
+#|         run: python -m unittest tools.solution_standards.tests.test_checks -v
+#|       - name: Build, test and verify all delivery candidate packages
+#|         run: python products/package_delivery.py

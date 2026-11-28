@@ -198,3 +198,7 @@ Keep bootstrap local and encrypted. Obtain approval for authenticated read-only 
 ## Azure launch handoff — 2026-11-28
 
 Use `tfstaterk/tfstate` only after authenticated existence and ownership verification. Preserve the legacy container and keep bootstrap state encrypted and local. Confirm usable credit and expiry, resolve security decisions, and get review before publishing workflows from local `main`. Then verify the existing OIDC trust and review a non-destructive Azure plan. See the [launch evidence and blockers](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md).
+
+## Infrastructure-only deployment gate — 2026-11-28
+
+Verify that all existing workflow registrations are disabled and there are no queued or active runs before publishing the local freeze and dedicated dispatch. Configure protected main and the production environment and confirm the live existing federation. Verify resources, credits and state lineage before planning, then review exact non-destructive resources and cost before any apply.

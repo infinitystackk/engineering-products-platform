@@ -1,35 +1,53 @@
-name: PowerShell automation tests
+# Launch freeze. Remove this stub and unwrap the original YAML only after launch approval.
+name: "Frozen - PowerShell automation tests"
 
 on:
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "scripts/powershell/**"
-      - ".github/workflows/powershell-validation.yml"
   push:
-    branches: [main, develop]
-    paths:
-      - "scripts/powershell/**"
-      - ".github/workflows/powershell-validation.yml"
+    branches-ignore: ['**']
+    tags-ignore: ['**']
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  pester:
-    runs-on: ubuntu-latest
+  frozen:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
     steps:
-      - name: Check out source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install Pester
-        shell: pwsh
-        run: |
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force
-      - name: Run Pester tests
-        shell: pwsh
-        run: Invoke-Pester -Path scripts/powershell/tests -CI
+      - run: exit 1
+
+# BEGIN ORIGINAL WORKFLOW
+#| name: PowerShell automation tests
+#|
+#| on:
+#|   pull_request:
+#|     branches: [main, develop]
+#|     paths:
+#|       - "scripts/powershell/**"
+#|       - ".github/workflows/powershell-validation.yml"
+#|   push:
+#|     branches: [main, develop]
+#|     paths:
+#|       - "scripts/powershell/**"
+#|       - ".github/workflows/powershell-validation.yml"
+#|
+#| concurrency:
+#|   group: ${{ github.workflow }}-${{ github.ref }}
+#|   cancel-in-progress: true
+#|
+#| permissions:
+#|   contents: read
+#|
+#| jobs:
+#|   pester:
+#|     runs-on: ubuntu-latest
+#|     steps:
+#|       - name: Check out source
+#|         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+#|       - name: Install Pester
+#|         shell: pwsh
+#|         run: |
+#|           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+#|           Install-Module -Name Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force
+#|       - name: Run Pester tests
+#|         shell: pwsh
+#|         run: Invoke-Pester -Path scripts/powershell/tests -CI
