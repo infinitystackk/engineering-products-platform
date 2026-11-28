@@ -21,9 +21,18 @@ required = {
     "aud": audience,
     "repository_id": "1448161197",
     "repository_owner_id": "72733112",
-    "environment": "production",
     "ref": "refs/heads/main",
 }
+if os.environ.get("OIDC_CONTEXT") == "main-infrastructure":
+    required["event_name"] = "workflow_dispatch"
+    required["workflow_ref"] = (
+        "Ravi-kumar532/engineering-products-platform/.github/workflows/"
+        "azure-infrastructure.yml@refs/heads/main"
+    )
+    if "environment" in claims:
+        raise SystemExit("Expected branch-bound OIDC without an environment.")
+else:
+    required["environment"] = "production"
 if any(claims.get(key) != value for key, value in required.items()):
     raise SystemExit("Unexpected issuer, audience, repository, environment or ref.")
 # This comparison guards configuration drift. azure/login performs the signed exchange.

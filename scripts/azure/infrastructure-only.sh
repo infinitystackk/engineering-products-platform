@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "${OPERATION:?}" in preflight|plan|apply) ;; *) exit 2 ;; esac
+case "${OPERATION:?}" in preflight|plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
 case "${STACK:?}" in foundation|migration|release) ;; *) exit 2 ;; esac
 [[ "$AZURE_STATE_ACCOUNT" == tfstaterk && "$AZURE_STATE_CONTAINER" == tfstate ]]
 account=(--account-name "$AZURE_STATE_ACCOUNT" --container-name "$AZURE_STATE_CONTAINER" --auth-mode login)
 
+container="$(az storage container show --account-name "$AZURE_STATE_ACCOUNT" --name "$AZURE_STATE_CONTAINER" --auth-mode login \
+  --query '{name:name,publicAccess:properties.publicAccess}' --output json)"
+storage="$(az storage account show --name "$AZURE_STATE_ACCOUNT" --resource-group "$TF_VAR_resource_group" \
+  --query '{region:primaryLocation,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,sharedKeys:allowSharedKeyAccess,encryption:encryption.services.blob.enabled}' --output json)"
+recovery="$(az storage account blob-service-properties show --account-name "$AZURE_STATE_ACCOUNT" \
+  --resource-group "$TF_VAR_resource_group" \
+  --query '{versioning:isVersioningEnabled,blobSoftDelete:deleteRetentionPolicy,containerSoftDelete:containerDeleteRetentionPolicy}' --output json)"
+if ! jq -e '.name == "tfstate" and .publicAccess == null' <<< "$container" >/dev/null ||
+   ! jq -e '.region == "centralindia" and .https and .encryption and
+     (.tls == "TLS1_2" or .tls == "TLS1_3") and .sharedKeys == false' <<< "$storage" >/dev/null ||
+   ! jq -e '.versioning and .blobSoftDelete.enabled and .containerSoftDelete.enabled' <<< "$recovery" >/dev/null; then
+  echo 'State backend scope, security, or recovery prerequisites failed.' >&2
+  exit 1
+fi
 if [[ "$OPERATION" == preflight ]]; then
-  az storage container show --account-name "$AZURE_STATE_ACCOUNT" --name "$AZURE_STATE_CONTAINER" --auth-mode login \
-    --query '{name:name,publicAccess:properties.publicAccess}' --output json
-  az storage account show --name "$AZURE_STATE_ACCOUNT" --resource-group "$TF_VAR_resource_group" \
-    --query '{region:primaryLocation,sku:sku.name,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,sharedKeys:allowSharedKeyAccess,encryption:encryption.services.blob.enabled}' --output json
-  az storage account blob-service-properties show --account-name "$AZURE_STATE_ACCOUNT" \
-    --resource-group "$TF_VAR_resource_group" \
-    --query '{versioning:isVersioningEnabled,blobSoftDelete:deleteRetentionPolicy,containerSoftDelete:containerDeleteRetentionPolicy}' --output json
+  printf '%s\n' "$container" "$storage" "$recovery"
   az storage blob list "${account[@]}" --num-results '*' --include v \
     --query '[].{key:name,version:versionId,lease:properties.lease}' --output json
   exit 0
@@ -32,11 +40,24 @@ jq -e '.properties.lease.status == "unlocked" and .properties.lease.state == "av
   echo "Provide the lineage and serial from the approved existing state inventory." >&2
   exit 1
 }
-if [[ "$OPERATION" == apply ]]; then
+if [[ "$OPERATION" == apply || "$OPERATION" == cleanup ]]; then
   [[ "${REVIEWED_PLAN_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] || {
     echo "Apply requires the fingerprint from the reviewed plan and explicit spend approval." >&2
     exit 1
   }
+fi
+
+cleanup=false
+if [[ "$OPERATION" == cleanup-plan || "$OPERATION" == cleanup ]]; then
+  cleanup=true
+  [[ "$STACK" == migration ]] || {
+    echo "Cleanup supports only explicitly temporary, verified manual Container Apps jobs." >&2
+    exit 1
+  }
+fi
+if [[ "$OPERATION" == apply && "$STACK" == release ]]; then
+  echo "Applying release starts application workloads and is outside this infrastructure-only workflow." >&2
+  exit 1
 fi
 
 case "$STACK" in
@@ -62,20 +83,45 @@ tf=(terraform "-chdir=infrastructure/terraform/azure/$STACK")
 "${tf[@]}" init -input=false -lockfile=readonly \
   "-backend-config=storage_account_name=$AZURE_STATE_ACCOUNT" \
   "-backend-config=container_name=$AZURE_STATE_CONTAINER" "-backend-config=key=$key"
-"${tf[@]}" state pull | jq -e --arg lineage "$EXPECTED_STATE_LINEAGE" --arg serial "$EXPECTED_STATE_SERIAL" \
-  '.lineage == $lineage and (.serial | tostring) == $serial' >/dev/null || {
-  echo 'Existing state does not match the reviewed lineage and serial.' >&2
-  exit 1
+check_serial() {
+  jq -e --arg lineage "$EXPECTED_STATE_LINEAGE" --arg serial "$EXPECTED_STATE_SERIAL" \
+    '.lineage == $lineage and (.serial | tostring) == $serial' >/dev/null || {
+    echo 'Existing state does not match the reviewed lineage and serial.' >&2
+    exit 1
+  }
 }
 
-if ! "${tf[@]}" plan -input=false -lock-timeout=30s -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
-  echo "Terraform plan failed for $STACK. The runner discarded raw diagnostics to avoid revealing secrets." >&2
+snapshot() {
+  "${tf[@]}" state pull >"$scratch/state.json"
+  jq -e --arg lineage "$EXPECTED_STATE_LINEAGE" '.lineage == $lineage' "$scratch/state.json" >/dev/null
+  "${tf[@]}" show -json "$scratch/state.json" >"$scratch/show.json"
+}
+snapshot
+check_serial <"$scratch/state.json"
+approval_context="$scratch/context.json"
+plan_args=()
+if [[ "$cleanup" == true ]]; then
+  ledger="$RUNNER_TEMP/infra-cleanup-source/verified-cleanup.json"
+  python3 scripts/azure/infrastructure-safety.py cleanup-context "$ledger" "$scratch/show.json" >"$approval_context"
+  if [[ "$(jq length "$approval_context")" == 0 ]]; then
+    echo 'Verified temporary resources are already absent from state.' >> "$GITHUB_STEP_SUMMARY"
+    exit 0
+  fi
+  plan_args+=(-destroy)
+  while IFS= read -r address; do plan_args+=("-target=$address"); done < <(jq -r '.[].address' "$approval_context")
+else
+  printf '%s\n' "${TEMPORARY_ADDRESSES:-[]}" > "$approval_context"
+fi
+
+if ! "${tf[@]}" plan -input=false -lock-timeout=30s "${plan_args[@]}" -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
+  echo "Terraform plan failed for $STACK. Raw diagnostics were not published." >&2
   exit 1
 fi
 
 "${tf[@]}" show -json "$scratch/review.tfplan" >"$scratch/plan.json"
 fingerprint="$(
-  { printf '%s\n' "$GITHUB_SHA" "$STACK" "$EXPECTED_STATE_LINEAGE" "$EXPECTED_STATE_SERIAL"
+  { printf '%s\n' "$GITHUB_SHA" "$STACK" "$EXPECTED_STATE_LINEAGE" "$EXPECTED_STATE_SERIAL" "$cleanup" "${CREATION_RUN:-}"
+    jq -cS . "$approval_context"
     jq -cS 'del(.timestamp)' "$scratch/plan.json"
   } | sha256sum | cut -d ' ' -f 1
 )"
@@ -89,20 +135,17 @@ fingerprint="$(
       if type == "string" then . else "" end)] | "| " + join(" | ") + " |"' "$scratch/plan.json"
 } >> "$GITHUB_STEP_SUMMARY"
 
-jq -e 'all(.resource_changes[]?; (.change.actions | index("delete")) == null and .change.importing == null)' \
-  "$scratch/plan.json" >/dev/null || {
-  echo "Plan includes a deletion, replacement or import. Apply prohibited." >&2
-  exit 1
-}
-[[ "$OPERATION" == apply ]] || exit 0
+python3 scripts/azure/infrastructure-safety.py check-plan "$scratch/plan.json" "$approval_context"
+[[ "$OPERATION" == apply || "$OPERATION" == cleanup ]] || exit 0
 [[ "$fingerprint" == "$REVIEWED_PLAN_SHA256" ]] || {
   echo "Replanned changes differ from the approved fingerprint. Apply prohibited." >&2
   exit 1
 }
+"${tf[@]}" state pull | check_serial
 if ! "${tf[@]}" apply -input=false -lock-timeout=30s "$scratch/review.tfplan" >"$scratch/apply.log" 2>&1; then
-  echo "Terraform apply failed for $STACK. Inspect Azure and state before retrying." >&2
+  echo "Terraform apply failed for $STACK. No cleanup record was produced; inspect Azure and state." >&2
   exit 1
 fi
-"${tf[@]}" state pull | jq -e --arg lineage "$EXPECTED_STATE_LINEAGE" \
-  'select(.lineage == $lineage) | {lineage,serial,resource_count:(.resources|length)}'
-printf '\nTerraform apply completed. See the production preflight for independent Azure verification.\n' >> "$GITHUB_STEP_SUMMARY"
+snapshot
+python3 scripts/azure/infrastructure-safety.py verify "$scratch/plan.json" "$approval_context" "$scratch/show.json" "$scratch/state.json"
+jq '{lineage,serial,resource_count:(.resources|length)}' "$scratch/state.json"

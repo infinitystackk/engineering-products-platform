@@ -110,3 +110,17 @@ Plan results contain resource actions, proposed SKU labels where available and a
 The earlier Central India estimate of USD 30–35/month for low usage or USD 46–52/month for the modeled moderate workload remains provisional. Confirm actual credit, supported SKU, exact planned resources and security residuals before authorizing spend.
 
 Local infrastructure checks passed for Terraform formatting, all four provider-schema validations, workflow lint and Bash syntax. Checkov reported 32 passes and 26 failures, with no suppressions. The [finding-by-finding security review](#security-review-and-checkov-disposition) remains applicable. Public Key Vault and registry access need a decision, ACR continuity depends on tier and recovery requirements, and the PostgreSQL private-endpoint rule does not account for the existing delegated private subnet design.
+
+## GitHub Free infrastructure dispatch
+
+The only active workflow accepts fresh manual dispatches on `main`. It verifies the 12-workflow freeze through GitHub's authenticated API and checks the immutable branch subject
+`repo:Ravi-kumar532@72733112/engineering-products-platform@1448161197:ref:refs/heads/main`.
+The three existing GitHub secrets supply OIDC identifiers. The existing Entra federation must accept this exact issuer, audience and subject. Live acceptance, backend ownership and state inventory are unverified.
+
+The workflow checks storage security and recovery controls in Central India before using `tfstaterk/tfstate`. The reviewed lineage, serial, stack, source SHA and plan content bind each apply to its plan. Plans that introduce a potentially billable resource, modify or replace existing resources, import or move state, or show drift fail closed. The release stack cannot apply through this infrastructure workflow because release would start application workloads.
+
+Only `azurerm_container_app_job.migration` can be opted into cleanup. An apply must create it and verify the same resource in Terraform state and Azure. A seven-day GitHub artifact records its Azure ID and run/state provenance. Run `cleanup-plan` against its creation run and current state metadata, then use the reviewed fingerprint for `cleanup` on the same workflow revision. Cleanup checks for any recorded job executions, validates the precise ID in the destroy plan and confirms absence in Azure and state. It preserves resources when verification fails.
+
+Terraform format and validation passed in all four roots. Workflow lint, shell syntax and four focused plan-guard tests passed. Checkov reported 32 passes and 26 failures with zero skips. The existing scan findings remain open, including ACR network isolation and supply-chain controls, vault and storage network isolation, storage logging, and geo-redundant backup. PostgreSQL uses a delegated subnet with public access disabled. The subnet NSGs use a module. Those implementations should be considered when evaluating the private-endpoint and NSG findings.
+
+No live Terraform plan, apply, application deployment or cleanup was performed.

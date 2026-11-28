@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [preflight, plan, apply]
+        options: [preflight, plan, apply, cleanup-plan, cleanup]
         required: true
       stack:
         type: choice
@@ -20,6 +20,12 @@ on:
       reviewed_plan_sha256:
         type: string
         description: Fingerprint from a reviewed plan and explicit spend approval (apply)
+      temporary_addresses:
+        type: string
+        description: JSON array of explicitly temporary new Terraform addresses (plan and apply)
+      creation_run:
+        type: string
+        description: Successful infrastructure apply run ID containing the verified cleanup record
       api_digest:
         type: string
         description: Independently verified existing ACR API digest (migration and release)
@@ -40,11 +46,11 @@ jobs:
   infrastructure:
     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: production
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      EXPECTED_AZURE_OIDC_SUBJECT: ${{ vars.AZURE_OIDC_SUBJECT }}
+      OIDC_CONTEXT: main-infrastructure
+      EXPECTED_AZURE_OIDC_SUBJECT: repo:Ravi-kumar532@72733112/engineering-products-platform@1448161197:ref:refs/heads/main
       OIDC_QUIET: "1"
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
@@ -73,7 +79,24 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: ./.github/actions/azure-production
+      - name: Check infrastructure dispatch and branch OIDC claims
+        run: |
+          bash scripts/azure/check-infrastructure-dispatch.sh
+          python3 scripts/azure/check-oidc.py
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+      - name: Confirm Azure account
+        run: |
+          az account show --output json | jq -e --arg subscription "$ARM_SUBSCRIPTION_ID" \
+            --arg tenant "$ARM_TENANT_ID" '.id == $subscription and .tenantId == $tenant and
+            .user.type == "servicePrincipal" and .state == "Enabled"' >/dev/null
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
       - name: Format and validate infrastructure
         run: |
           terraform fmt -check -recursive infrastructure/terraform/azure
@@ -82,14 +105,36 @@ jobs:
             terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$root" validate
           done
-      - name: Verify backend and review infrastructure plan
+      - name: Verify provenance of the cleanup record
+        if: inputs.operation == 'cleanup-plan' || inputs.operation == 'cleanup'
+        env:
+          CREATION_RUN: ${{ inputs.creation_run }}
+        run: bash scripts/azure/check-infrastructure-dispatch.sh cleanup-source
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.operation == 'cleanup-plan' || inputs.operation == 'cleanup'
+        with:
+          name: verified-infrastructure-cleanup
+          run-id: ${{ inputs.creation_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/infra-cleanup-source
+      - name: Execute selected infrastructure operation
+        id: execute
         env:
           OPERATION: ${{ inputs.operation }}
           STACK: ${{ inputs.stack }}
           EXPECTED_STATE_LINEAGE: ${{ inputs.state_lineage }}
           EXPECTED_STATE_SERIAL: ${{ inputs.state_serial }}
           REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
+          TEMPORARY_ADDRESSES: ${{ inputs.temporary_addresses }}
+          CREATION_RUN: ${{ inputs.creation_run }}
           API_DIGEST: ${{ inputs.api_digest }}
           WEB_DIGEST: ${{ inputs.web_digest }}
           TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
         run: bash scripts/azure/infrastructure-only.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.operation == 'apply' && steps.execute.outputs.cleanup_record == 'true'
+        with:
+          name: verified-infrastructure-cleanup
+          path: ${{ runner.temp }}/verified-cleanup.json
+          if-no-files-found: error
+          retention-days: 7

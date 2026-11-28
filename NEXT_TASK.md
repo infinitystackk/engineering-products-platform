@@ -204,3 +204,7 @@ Use `tfstaterk/tfstate` only after authenticated existence and ownership verific
 Verify that all existing workflow registrations are disabled and there are no queued or active runs before publishing the local freeze and dedicated dispatch. Configure protected main and the production environment and confirm the live existing federation. Verify resources, credits and state lineage before planning, then review exact non-destructive resources and cost before any apply.
 
 The freeze is published and verified. Keep it in place. Resolve private-repository GitHub protection eligibility, identify an independent deployment reviewer, and obtain authenticated read-only Azure evidence before dispatching the dedicated workflow.
+
+### Current infrastructure dispatch gate
+
+The GitHub Free path supersedes the protection and environment prerequisites above for the dedicated infrastructure workflow. Before dispatch, confirm that the existing Entra credential matches the immutable main-branch subject and confirm ownership of the selected backend state. Keep all 12 launch workflow registrations disabled.

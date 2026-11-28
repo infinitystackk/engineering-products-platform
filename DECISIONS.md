@@ -80,3 +80,7 @@ This file records decisions that materially affect architecture or delivery. Add
 - Date: 2026-11-28
 - Decision: Preserve existing workflow definitions under an inert launch freeze and use one manual protected dispatch for infrastructure preflight, plan and approved apply. Require an unlocked state blob with approved lineage and serial, reject unsafe changes, and bind apply to the reviewed plan fingerprint.
 - Consequences: Publish only after existing GitHub workflow registrations are verified disabled. Keep plan and state contents off GitHub artifacts. Application workflows resume only after explicit launch authorization.
+
+### GitHub Free amendment
+
+The dedicated infrastructure workflow uses a fresh main-only dispatch and an exact immutable branch OIDC subject without GitHub environment or branch-protection dependencies. Apply permits only narrowly defined infrastructure creates. Cleanup requires a verified creation record and a reviewed deletion plan for the explicitly temporary manual migration job. Other workflows remain frozen until launch authorization.

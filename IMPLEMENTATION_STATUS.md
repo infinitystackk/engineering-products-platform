@@ -304,3 +304,7 @@ Prepared the dedicated infrastructure dispatch and reversible launch freeze loca
 The owner explicitly authorized suspension through launch. GitHub confirmed all 12 existing registrations manually disabled and zero queued, waiting, pending, requested or in-progress runs before publication. This does not authorize an Azure apply or application deployment.
 
 After publication GitHub verified all 12 preserved workflows manually disabled and the dedicated infrastructure workflow as the sole active registration. GitHub Free returned 403 for protection and branch rules on this private repository. Production remains absent and live federation and Azure preflight remain blocked. No dispatch occurred.
+
+### GitHub Free dispatch and temporary cleanup
+
+The dedicated workflow now uses branch-bound immutable OIDC, verifies the existing workflow freeze, and binds infrastructure apply and cleanup to reviewed plans. Terraform formatting and all four root validations passed. Workflow lint, shell syntax and four plan-guard tests passed. Checkov reported 32 passes and 26 failures. Live federation and state ownership verification remain blocked. See the [GitHub Free infrastructure dispatch](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md#github-free-infrastructure-dispatch).
