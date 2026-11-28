@@ -92,7 +92,9 @@ The published source inspected for this phase was `eff226efba32d7a49a3fcd8cb971b
 
 The local change introduces `.github/workflows/azure-infrastructure.yml` as the sole dispatchable infrastructure workflow. Other definitions have inert triggers that match no push branch or tag. Their original definitions are retained as comments. At launch, restore the original source by stripping the `#| ` prefix after the marker (bare `#|` represents an empty line), then explicitly re-enable the appropriate workflows after authorization.
 
-**The freeze is not in force on GitHub.** Automatic approval review rejected the API request to disable all 12 workflows because it viewed the persistent suspension as too broad. No settings or remote workflow files were changed. Before publishing this change, an authorized repository administrator must disable the existing workflow registrations and verify that no run remains queued or active. Confirm protected `main` and the protected `production` environment, with `main` as the sole deployment branch, independent reviewers, self-review prevention and administrator bypass disabled.
+**The freeze is in force on GitHub.** Following explicit authorization, GitHub confirmed that all 12 existing workflow registrations are manually disabled and that `azure-infrastructure.yml` is the sole active registration. The reversible freeze was published at `954a11db2747aef071c1621c73ec14ba7e47d14e`. No queued or active runs and no run on that commit were found.
+
+The private repository uses GitHub Free. Both branch protection and branch-rules endpoints returned HTTP 403 with an upgrade-or-public-repository requirement. The `production` environment still returns HTTP 404, and the owner is the sole listed collaborator. The repository needs supported branch protection and an eligible private-repository environment with independent reviewers before dispatch. No hosting plan, repository visibility, secret or collaborator access changed.
 
 The infrastructure workflow is manual, production-gated and serialized. It runs Terraform formatting and backend-free schema validation before invoking the selected infrastructure operation. It has no application build, test, migration execution, image publishing or release automation. The preflight operation lists existing state metadata and storage protections without initializing an Azure backend. Plan and apply require an existing, unlocked state blob matching the approved lineage and serial. They never create a parallel backend. Migration and release infrastructure plans additionally require independently verified existing image digests. Foundation planning requires the existing protected PostgreSQL administrator password secret.
 
@@ -100,8 +102,8 @@ Plan results contain resource actions, proposed SKU labels where available and a
 
 | Readiness check | Status |
 | --- | --- |
-| Dedicated workflow and local trigger freeze | Implemented locally. GitHub publication and disabled state are blocked. |
-| Authenticated Azure preflight and OIDC | Blocked. Azure credit/expiry, current resources, state ownership and leases, live federation, quotas and effective permissions are unverified. |
+| Dedicated workflow and local trigger freeze | Published and verified. Only the dedicated manual workflow is active. |
+| Authenticated Azure preflight and OIDC | Blocked by GitHub protection eligibility and access to live Azure evidence. Immutable GitHub subject settings and three required secret names were verified without reading values. |
 | Plan reviewed, spend approved and infrastructure deployed | Blocked. No cloud plan, apply or live Azure resource verification occurred. |
 | Application deployment and launch | No application workflow or migration was started in this phase. Launch readiness is not established. |
 
