@@ -1,0 +1,13 @@
+{
+  "organization": "your-organization",
+  "projects": [],
+  "repositories": [],
+  "yamlPaths": [],
+  "searchTerm": "VARIABLE_NAME",
+  "matchMode": "exact",
+  "caseSensitive": false,
+  "includeRepositoryYaml": false,
+  "authMode": "environment-token",
+  "outputFormat": "json",
+  "outputPath": "./variable-search-report.json"
+}

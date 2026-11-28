@@ -20,7 +20,7 @@ The repository is organized by deployable application, product domain, shared co
 | `shared/contracts/` | Cross-module and integration contracts |
 | `shared/templates/` | Reusable product and project templates |
 | `infrastructure/docker/` | Container build assets |
-| `infrastructure/terraform/` | Platform network-baseline roots plus the pinned `multi-cloud/` Terraform submodule (Azure, AWS, GCP) |
+| `infrastructure/terraform/` | Infrastructure-as-code modules and environments |
 | `infrastructure/deployment/` | Deployment configuration and operational manifests |
 | `tests/unit/` | Fast isolated unit tests |
 | `tests/integration/` | Database and service integration tests |

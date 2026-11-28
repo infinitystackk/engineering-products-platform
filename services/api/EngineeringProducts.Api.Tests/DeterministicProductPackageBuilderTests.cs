@@ -46,6 +46,39 @@ public sealed class DeterministicProductPackageBuilderTests
     }
 
     [Fact]
+    public async Task Rebuilding_identical_version_is_idempotent_and_changed_content_cannot_replace_it()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var source = Path.Combine(root, "source");
+            var output = Path.Combine(root, "output");
+            Directory.CreateDirectory(source);
+            var sourceFile = Path.Combine(source, "README.md");
+            await File.WriteAllTextAsync(sourceFile, "version one\n");
+
+            var builder = new DeterministicProductPackageBuilder(new ProductPackageInspector());
+            var request = ValidRequest();
+            var first = await builder.BuildAsync(source, output, request);
+            var originalArtifact = await File.ReadAllBytesAsync(first.ArtifactPath);
+            var originalManifest = await File.ReadAllBytesAsync(first.ManifestPath);
+
+            var repeated = await builder.BuildAsync(source, output, request);
+            Assert.Equal(first.Sha256, repeated.Sha256);
+            Assert.Equal(originalArtifact, await File.ReadAllBytesAsync(first.ArtifactPath));
+
+            await File.WriteAllTextAsync(sourceFile, "changed content for same version\n");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => builder.BuildAsync(source, output, request));
+            Assert.Equal(originalArtifact, await File.ReadAllBytesAsync(first.ArtifactPath));
+            Assert.Equal(originalManifest, await File.ReadAllBytesAsync(first.ManifestPath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Archive_entries_are_sorted_and_have_normalized_timestamps()
     {
         var root = CreateTemporaryDirectory();
@@ -63,7 +96,7 @@ public sealed class DeterministicProductPackageBuilderTests
             using var archive = ZipFile.OpenRead(result.ArtifactPath);
             var entries = archive.Entries.ToArray();
             Assert.Equal(new[] { "a-folder/a.txt", "z-folder/z.txt" }, entries.Select(x => x.FullName));
-            Assert.All(entries, entry => Assert.Equal(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero), entry.LastWriteTime));
+            Assert.All(entries, entry => Assert.Equal(new DateTime(1980, 1, 1, 0, 0, 0), entry.LastWriteTime.DateTime));
         }
         finally
         {

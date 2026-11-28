@@ -1,3 +1,7 @@
+import { platformApiBase } from "@/lib/platform-api";
+
+import { MarketplaceProductCard } from "@/components/product-presentation";
+
 export const dynamic = "force-dynamic";
 
 type CatalogueProduct = {
@@ -7,31 +11,15 @@ type CatalogueProduct = {
   category: string;
   version: string;
   publishedAtUtc: string;
+  priceMinorUnits: number;
+  currency: string;
 };
 
 async function getProducts(): Promise<CatalogueProduct[]> {
-  const baseUrl = process.env.PLATFORM_API_URL ?? "http://localhost:8080";
+  const baseUrl = platformApiBase();
   const response = await fetch(`${baseUrl}/api/catalogue/products`, { cache: "no-store" });
   if (!response.ok) throw new Error(`Catalogue API returned HTTP ${response.status}`);
   return response.json() as Promise<CatalogueProduct[]>;
-}
-
-function ProductCard({ product }: { product: CatalogueProduct }) {
-  return (
-    <a className="product-card" href={`/catalogue/${encodeURIComponent(product.slug)}`} aria-label={`View ${product.name} product details`}>
-      <div className="card-topline">
-        <span className="category">{product.category.replaceAll("-", " ")}</span>
-        <span className="version">v{product.version}</span>
-      </div>
-      <div className="product-icon" aria-hidden="true">⌘</div>
-      <h2>{product.name}</h2>
-      <p>{product.summary}</p>
-      <div className="card-footer">
-        <span>Published {new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
-        <span className="included">Package validated</span>
-      </div>
-    </a>
-  );
 }
 
 export default async function Home() {
@@ -48,14 +36,15 @@ export default async function Home() {
     <main>
       <header className="site-header">
         <a className="brand" href="/">
-          <span className="brand-mark">EX</span>
-          <span>Enginexa<span className="brand-muted"> Engineering the next generation.</span></span>
+          <span className="brand-mark">EP</span>
+          <span>Engineering Products<span className="brand-muted"> Platform</span></span>
         </a>
         <nav aria-label="Main navigation">
           <a href="#catalogue">Catalogue</a>
+          <a href="/about">About</a>
+          <a href="/account">Account</a>
           <a href="/products">Products</a>
           <a href="/console">Console</a>
-          <a href="/account">Account</a>
           <a href="#how-it-works">How it works</a>
           <span className="demo-pill">DEMO</span>
         </nav>
@@ -86,7 +75,7 @@ export default async function Home() {
       <section className="catalogue-section" id="catalogue">
         <div className="section-heading">
           <div><span className="eyebrow">THE CATALOGUE</span><h2>Tools for the work ahead.</h2></div>
-          <span className="result-count">{products.length.toString().padStart(2, "0")} PRODUCTS</span>
+          <a className="result-count" href="/catalogue">SEARCH ALL PRODUCTS ↗</a>
         </div>
 
         {apiError ? (
@@ -97,7 +86,7 @@ export default async function Home() {
         ) : products.length === 0 ? (
           <div className="state-panel"><strong>The catalogue is ready for its first release.</strong><p>No published products were returned by the API.</p></div>
         ) : (
-          <div className="product-grid">{products.map(product => <ProductCard key={product.slug} product={product} />)}</div>
+          <div className="product-grid">{products.map(product => <MarketplaceProductCard key={product.slug} product={product} />)}</div>
         )}
       </section>
 
@@ -111,7 +100,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer><span>© 2026 Enginexa</span><span>FREE-ONLY MVP · SECURE ENTITLED DOWNLOADS · NO PAID CHECKOUT</span></footer>
+      <footer><span>© 2026 Engineering Products Platform</span><span>DEVELOPMENT DEMO · SIMULATED CHECKOUT · NO REAL PAYMENTS</span></footer>
     </main>
   );
 }

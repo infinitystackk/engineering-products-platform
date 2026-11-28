@@ -1,0 +1,3 @@
+number,title,state,labels,created_at,updated_at,comments
+101,Example deployment issue,open,operations;deployment,2026-11-20T10:00:00Z,2026-11-21T10:00:00Z,2
+102,Example resolved build issue,closed,build;ci,2026-10-01T10:00:00Z,2026-11-01T10:00:00Z,4

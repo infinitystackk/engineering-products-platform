@@ -57,6 +57,8 @@ public sealed class DeterministicProductPackageBuilder(ProductPackageInspector i
         var temporaryArtifactPath = Path.Combine(outputRoot, $".{artifactFileName}.{Guid.NewGuid():N}.tmp");
         var temporaryManifestPath = Path.Combine(outputRoot, $".{manifestFileName}.{Guid.NewGuid():N}.tmp");
 
+        var artifactMoved = false;
+        var manifestMoved = false;
         try
         {
             await using (var output = new FileStream(
@@ -121,14 +123,35 @@ public sealed class DeterministicProductPackageBuilder(ProductPackageInspector i
             var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, ManifestJsonOptions);
             await File.WriteAllBytesAsync(temporaryManifestPath, manifestBytes, cancellationToken);
 
-            File.Move(temporaryArtifactPath, artifactPath, overwrite: true);
-            File.Move(temporaryManifestPath, manifestPath, overwrite: true);
+            var artifactExists = File.Exists(artifactPath);
+            var manifestExists = File.Exists(manifestPath);
+            if (artifactExists || manifestExists)
+            {
+                if (artifactExists && manifestExists)
+                {
+                    var existingArtifact = await File.ReadAllBytesAsync(artifactPath, cancellationToken);
+                    var existingManifest = await File.ReadAllBytesAsync(manifestPath, cancellationToken);
+                    var generatedArtifact = await File.ReadAllBytesAsync(temporaryArtifactPath, cancellationToken);
+                    if (existingArtifact.AsSpan().SequenceEqual(generatedArtifact) &&
+                        existingManifest.AsSpan().SequenceEqual(manifestBytes))
+                        return new ProductPackageBuildResult(artifactPath, manifestPath, manifest, digest, packageBytes, files.Count);
+                }
+
+                throw new InvalidOperationException("A different or incomplete artifact already exists for this product version; releases are immutable.");
+            }
+
+            File.Move(temporaryArtifactPath, artifactPath);
+            artifactMoved = true;
+            File.Move(temporaryManifestPath, manifestPath);
+            manifestMoved = true;
 
             return new ProductPackageBuildResult(
                 artifactPath, manifestPath, manifest, digest, packageBytes, files.Count);
         }
         finally
         {
+            if (artifactMoved && !manifestMoved && File.Exists(artifactPath))
+                File.Delete(artifactPath);
             if (File.Exists(temporaryArtifactPath))
                 File.Delete(temporaryArtifactPath);
             if (File.Exists(temporaryManifestPath))
@@ -138,6 +161,8 @@ public sealed class DeterministicProductPackageBuilder(ProductPackageInspector i
 
     private static void ValidateRequest(ProductBuildRequest request)
     {
+        if (request.PriceMinorUnits is < 0 or > 1_000_000 || request.Currency is null || request.Currency.Length != 3 || request.Currency.Any(character => character is < 'A' or > 'Z'))
+            throw new ArgumentException("Price must be between 0 and 1000000 minor units and currency must be a three-letter uppercase code.", nameof(request));
         if (request.PackageFormat != "zip")
             throw new ArgumentException("The deterministic worker currently supports ZIP packages only.", nameof(request));
 

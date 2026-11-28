@@ -1,40 +1,41 @@
+import { platformApiBase } from "@/lib/platform-api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
 type RouteContext = { params: Promise<{ segments: string[] }> };
-const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const versionPattern = /^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$/;
-function allowed(segments: string[], method: string) {
-  if (method !== "POST" || segments[0] !== "products") return false;
-  if (segments.length === 3 && idPattern.test(segments[1]) && segments[2] === "versions") return true;
-  if (segments.length === 5 && idPattern.test(segments[1]) && segments[2] === "versions" && versionPattern.test(segments[3]) && segments[4] === "publish") return true;
-  return false;
+const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function allowed(parts: string[], method: string) {
+  if (parts.length === 1 && ["dashboard", "opportunities", "score-weights", "drafts"].includes(parts[0])) return method === "GET";
+  if (parts.length === 1 && parts[0] === "research") return method === "POST";
+  if (parts.length === 2 && parts[0] === "drafts" && parts[1] === "build") return method === "POST";
+  if (parts.length === 3 && parts[0] === "drafts" && id.test(parts[1]) && parts[2] === "submit-for-approval") return method === "POST";
+  if (parts.length === 3 && parts[0] === "opportunities" && id.test(parts[1]) && ["validate", "score", "solutions"].includes(parts[2])) return parts[2] === "solutions" ? method === "GET" || method === "POST" : method === "POST";
+  return parts.length === 3 && parts[0] === "drafts" && id.test(parts[1]) && parts[2] === "artifact" && method === "GET";
 }
+
 async function proxy(request: Request, context: RouteContext) {
   const { segments } = await context.params;
-  if (!allowed(segments, request.method)) return Response.json({ error: "Product Factory route not found or method not allowed." }, { status: 404, headers: { "cache-control": "no-store" } });
-  const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
+  if (!allowed(segments, request.method)) return Response.json({ error: "Product Factory route not found or method not allowed." }, { status: 404 });
   const headers = new Headers({ "cache-control": "no-store" });
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
-  let body: BodyInit | undefined;
-  if (segments.length === 3) {
-    const form = await request.formData();
-    const forward = new FormData();
-    for (const [key, value] of form.entries()) forward.append(key, value);
-    body = forward;
-  } else {
-    headers.set("content-type", "application/json");
-  }
+  if (request.method !== "GET") headers.set("content-type", "application/json");
   try {
-    const upstream = await fetch(apiBase + "/api/product-factory/" + segments.join("/"), {
-      method: request.method, headers, body: body ?? await request.text(),
-      cache: "no-store", signal: AbortSignal.timeout(120_000)
+    const apiBase = platformApiBase();
+    const upstream = await fetch(`${apiBase}/api/product-factory/${segments.join("/")}`, {
+      method: request.method, headers, body: request.method === "GET" ? undefined : await request.text(),
+      cache: "no-store", signal: AbortSignal.timeout(45_000),
     });
-    const responseHeaders = new Headers({ "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" });
-    if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
+    const responseHeaders = new Headers({ "cache-control": "no-store", "content-type": upstream.headers.get("content-type") || "application/json" });
+    const disposition = upstream.headers.get("content-disposition");
+    if (disposition) responseHeaders.set("content-disposition", disposition);
     return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: "Product Factory API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
   }
 }
+
+export async function GET(request: Request, context: RouteContext) { return proxy(request, context); }
 export async function POST(request: Request, context: RouteContext) { return proxy(request, context); }

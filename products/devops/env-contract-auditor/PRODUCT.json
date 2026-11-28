@@ -1,0 +1,15 @@
+{
+  "slug": "environment-contract-auditor",
+  "name": "Environment Contract Auditor",
+  "version": "1.0.0",
+  "status": "tested-candidate-unpublished",
+  "problem": "Environment configuration often diverges between documented contracts and deployment files.",
+  "summary": "Offline environment key audit that reports missing/extra/empty names without exposing values.",
+  "technologies": ["Python 3.9+", "dotenv-style assignments"],
+  "platforms": ["Linux", "macOS", "Windows"],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "src/env_contract_auditor.py",
+  "license": "MIT"
+}

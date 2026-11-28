@@ -1,5 +1,4 @@
 using EngineeringProducts.Api.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace EngineeringProducts.Api.Health;
@@ -12,9 +11,6 @@ public sealed class DatabaseHealthCheck(PlatformDbContext dbContext) : IHealthCh
     {
         try
         {
-            if (!dbContext.Database.IsRelational())
-                return HealthCheckResult.Healthy("Non-relational test database provider is active.");
-
             var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
             return canConnect
                 ? HealthCheckResult.Healthy("PostgreSQL is reachable.")

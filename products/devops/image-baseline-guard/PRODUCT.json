@@ -1,0 +1,15 @@
+{
+  "slug": "image-baseline-guard",
+  "name": "Image Baseline Guard",
+  "version": "1.0.0",
+  "status": "tested-candidate-unpublished",
+  "problem": "Mutable container image references and unsafe Dockerfile patterns undermine reproducible builds.",
+  "summary": "Offline Dockerfile checks for unpinned base images, root users, remote ADD and pipe-to-shell.",
+  "technologies": ["Python 3.9+", "Dockerfile"],
+  "platforms": ["Linux", "macOS", "Windows"],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "src/image_baseline_guard.py",
+  "license": "MIT"
+}

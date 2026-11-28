@@ -23,16 +23,14 @@ jobs:
       POSTGRES_PASSWORD: ci-only-not-a-secret
       ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=engineering_products;Username=app;Password=ci-only-not-a-secret
     steps:
-      - name: Check out repository and Terraform submodule
+      - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-        with:
-          submodules: recursive
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
       - name: Start PostgreSQL and wait for health
-        run: docker compose up -d --wait db
+        run: docker compose up -d --wait
 
       - name: Verify PostgreSQL readiness
         run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
@@ -43,27 +41,15 @@ jobs:
             -e ConnectionStrings__Postgres \
             -v "$PWD:/src" -w /src \
             mcr.microsoft.com/dotnet/sdk:10.0 \
-            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release && dotnet build services/infrastructure/EngineeringProducts.Infrastructure.Worker/EngineeringProducts.Infrastructure.Worker.csproj --configuration Release && dotnet build services/dataops/EngineeringProducts.DataOps.Worker/EngineeringProducts.DataOps.Worker.csproj --configuration Release"
+            bash -lc "dotnet tool restore && dotnet restore services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet ef database update --project services/api/EngineeringProducts.Api/EngineeringProducts.Api.csproj && dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --configuration Release && dotnet build services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj --configuration Release"
 
       - name: Build API container
-        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile .
-
-      - name: Build isolated Terraform worker container
-        run: docker build --tag engineering-products-infrastructure-worker:ci --file services/infrastructure/EngineeringProducts.Infrastructure.Worker/Dockerfile .
-
-      - name: Build isolated DataOps worker container
-        run: docker build --tag engineering-products-dataops-worker:ci --file services/dataops/EngineeringProducts.DataOps.Worker/Dockerfile .
-
-      - name: Build and parse allowlisted registry proxy
-        run: |
-          docker build --tag engineering-products-iac-registry-proxy:ci --file services/infrastructure/registry-proxy/Dockerfile services/infrastructure/registry-proxy
-          docker run --rm --entrypoint squid engineering-products-iac-registry-proxy:ci -k parse -f /etc/squid/squid.conf
+        run: docker build --tag engineering-products-api:ci --file services/api/EngineeringProducts.Api/Dockerfile services/api/EngineeringProducts.Api
 
       - name: Start API container
         run: |
           docker run --detach --name engineering-products-api-ci --network host \
             --env ConnectionStrings__Postgres \
-            --env ASPNETCORE_ENVIRONMENT=Development \
             engineering-products-api:ci
 
       - name: Smoke test API endpoints
@@ -75,12 +61,6 @@ jobs:
               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/devops-cicd/examples/pipeline-plan.json http://127.0.0.1:8080/api/devops/pipelines/validate | grep -q "true"
               curl --fail --silent -H "Content-Type: application/json" --data-binary @shared/templates/cloud-foundation-starter/1.0.0/template.json http://127.0.0.1:8080/api/product-factory/templates/validate | grep -q "true"
               curl --fail --silent -H "Content-Type: application/json" --data-binary @products/iac/examples/dev-azure-network.plan.json http://127.0.0.1:8080/api/iac/plans/validate | grep -q "true"
-              curl --fail --silent --cookie-jar /tmp/iac-demo-cookies.txt -H "Content-Type: application/json" --data '{"email":"iac-demo@example.test","password":"Demo-Password-2026!","displayName":"IaC Demo","tenantName":"IaC Demo Workspace"}' http://127.0.0.1:8080/api/identity/register > /tmp/iac-demo-account.json
-              curl --fail --silent --cookie /tmp/iac-demo-cookies.txt -H "Content-Type: application/json" --data '{"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}' http://127.0.0.1:8080/api/iac/modules/demo-export > /tmp/iac-demo-export.json
-              grep -q "terraform-iac/module/azure/vnet/main.tf" /tmp/iac-demo-export.json
-              paid_status=$(curl --silent --output /tmp/iac-paid-export.json --write-out "%{http_code}" --cookie /tmp/iac-demo-cookies.txt -H "Content-Type: application/json" --data '{"schemaVersion":"1.0","provider":"azure","environment":"dev","projectName":"platform-net","region":"eastus","selectedModules":["vnet"]}' http://127.0.0.1:8080/api/iac/modules/export)
-              test "$paid_status" = "402"
-              grep -q "purchase_required" /tmp/iac-paid-export.json
               exit 0
             fi
             sleep 2
@@ -101,17 +81,9 @@ jobs:
       POSTGRES_DB: engineering_products
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ci-only-not-a-secret
-      API_HOST_BIND: 127.0.0.1
-      API_HOST_PORT: 18080
-      WEB_HOST_BIND: 127.0.0.1
-      WEB_HOST_PORT: 13000
-      ADMIN_HOST_BIND: 127.0.0.1
-      ADMIN_HOST_PORT: 13001
     steps:
-      - name: Check out repository and Terraform submodule
+      - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-        with:
-          submodules: recursive
 
       - name: Start demo stack
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml up --build -d
@@ -137,7 +109,7 @@ jobs:
           echo "Checkpoint 1/5: wait for API database readiness"
           api_ready=false
           for attempt in {1..30}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:18080/health/ready > /tmp/api-ready.json; then
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:8080/health/ready > /tmp/api-ready.json; then
               api_ready=true
               break
             fi
@@ -148,30 +120,16 @@ jobs:
           fi
           cat /tmp/api-ready.json
 
-          echo "Checkpoint 1b/6: wait for the Admin Portal frontend"
-          admin_ready=false
-          for attempt in {1..30}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:13001/ > /tmp/admin.html; then
-              admin_ready=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$admin_ready" != true ]; then
-            diagnose "Admin Portal did not become healthy within 60 seconds"
-          fi
-          grep -q "Engineering Platform" /tmp/admin.html
-
           echo "Checkpoint 2/6: verify unfiltered and category-filtered catalogue API responses"
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:18080/api/catalogue/products" > /tmp/catalogue-all.json; then
+            "http://127.0.0.1:8080/api/catalogue/products" > /tmp/catalogue-all.json; then
             diagnose "Unfiltered catalogue API request failed"
           fi
           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-all.json; then
             diagnose "Unfiltered catalogue API response is missing the seeded sample product"
           fi
           if ! curl --connect-timeout 2 --max-time 10 --fail --silent \
-            "http://127.0.0.1:18080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
+            "http://127.0.0.1:8080/api/catalogue/products?category=cloud-engineering" > /tmp/catalogue-category.json; then
             diagnose "Category-filtered catalogue API request failed"
           fi
           if ! grep -q "sample-cloud-foundation" /tmp/catalogue-category.json; then
@@ -187,7 +145,7 @@ jobs:
           echo "Checkpoint 4/6: verify storefront server-rendered product"
           storefront_ready=false
           for attempt in {1..24}; do
-            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/ > /tmp/storefront.html &&
+            if curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/ > /tmp/storefront.html &&
               grep -q "Sample Cloud Foundation" /tmp/storefront.html; then
               storefront_ready=true
               break
@@ -201,115 +159,28 @@ jobs:
           fi
 
           echo "Checkpoint 5/6: verify console and all nine product workspaces"
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/console > /tmp/console.html ||
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
             diagnose "Console route returned a non-success response"
-          grep -q "Operational pulse" /tmp/console.html ||
+          grep -q "Engineering control plane" /tmp/console.html ||
             diagnose "Console route did not render the expected dashboard content"
 
-          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:13000/console/products > /tmp/product-catalogue.html ||
+          curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
             diagnose "Product catalogue route returned a non-success response"
           grep -q "Engineering products" /tmp/product-catalogue.html ||
             diagnose "Product catalogue route did not render its heading"
           grep -q "Search products and capabilities" /tmp/product-catalogue.html ||
             diagnose "Product catalogue search control is missing its accessible label"
 
-          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac dataops; do
-            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:13000/console/products/$slug" > "/tmp/console-$slug.html" ||
+          for slug in mlops aiops dbops llmops devops argocd helm monitoring iac; do
+            curl --connect-timeout 2 --max-time 10 --fail --silent "http://127.0.0.1:3000/console/products/$slug" > "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug returned a non-success response"
-            workspace_marker="Included in this workspace"
-            if [ "$slug" = "iac" ]; then
-              workspace_marker="Safe generation mode"
-            fi
-            if [ "$slug" = "dataops" ]; then
-              workspace_marker="DataOps workspace"
-            fi
-            if [ "$slug" = "mlops" ]; then
-              workspace_marker="MLOps workspace"
-            fi
-            grep -q "$workspace_marker" "/tmp/console-$slug.html" ||
+            grep -q "Included in this workspace" "/tmp/console-$slug.html" ||
               diagnose "Workspace route /console/products/$slug did not render expected workspace content"
           done
-          curl --fail --silent http://127.0.0.1:18080/health/live > /dev/null ||
+          curl --fail --silent http://127.0.0.1:8080/health/live > /dev/null ||
             diagnose "API liveness endpoint failed"
 
-          echo "Checkpoint 6/7: verify isolated Terraform worker container is running"
-          worker_running=false
-          for attempt in {1..15}; do
-            if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running infrastructure-worker | grep -q infrastructure-worker; then
-              worker_running=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$worker_running" != true ]; then
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs infrastructure-worker || true
-            diagnose "Isolated Terraform validation worker did not remain running"
-          fi
-          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs infrastructure-worker | grep -q "Infrastructure worker started" ||
-            diagnose "Infrastructure validation worker did not report successful startup"
-
-          echo "Checkpoint 6b/8: verify isolated DataOps batch worker is running"
-          dataops_worker_running=false
-          for attempt in {1..15}; do
-            if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running dataops-worker | grep -q dataops-worker; then
-              dataops_worker_running=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$dataops_worker_running" != true ]; then
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs dataops-worker || true
-            diagnose "Isolated DataOps worker did not remain running"
-          fi
-          docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs dataops-worker | grep -q "DataOps PostgreSQL batch worker started" ||
-            diagnose "DataOps worker did not report successful startup"
-
-          echo "Checkpoint 7/9: verify Prometheus scrape and Grafana dashboard service"
-          prometheus_ready=false
-          for attempt in {1..20}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:9090/-/ready > /dev/null; then
-              prometheus_ready=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$prometheus_ready" != true ]; then
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs prometheus || true
-            diagnose "Prometheus did not become ready"
-          fi
-          curl --fail --silent 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22dataops-worker%22%7D' |
-            jq -e '.data.result[0].value[1] == "1"' > /dev/null ||
-            diagnose "Prometheus is not scraping the DataOps worker"
-          grafana_ready=false
-          for attempt in {1..20}; do
-            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3002/api/health > /tmp/grafana-health.json; then
-              grafana_ready=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$grafana_ready" != true ]; then
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs grafana || true
-            diagnose "Grafana did not become ready"
-          fi
-          grep -q '"database":"ok"' /tmp/grafana-health.json ||
-            diagnose "Grafana health check did not report a ready database"
-
-          echo "Checkpoint 8/9: verify constrained Terraform Registry proxy is running"
-          proxy_running=false
-          for attempt in {1..15}; do
-            if docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml ps --status running iac-registry-proxy | grep -q iac-registry-proxy; then
-              proxy_running=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$proxy_running" != true ]; then
-            docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs iac-registry-proxy || true
-            diagnose "Terraform Registry allowlist proxy did not remain running"
-          fi
-
-          echo "Checkpoint 9/9: all integrated demo smoke assertions passed"
+          echo "Checkpoint 6/6: all integrated demo smoke assertions passed"
       - name: Collect demo logs on failure
         if: failure()
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml logs
@@ -319,15 +190,8 @@ jobs:
         run: docker compose --profile demo -f docker-compose.yml -f docker-compose.demo.yml down -v
 
   reusable-worker-validation:
-    name: Infrastructure worker build
+    name: Reusable worker build
     uses: ./.github/workflows/reusable-dotnet.yml
     with:
-      project: services/infrastructure/EngineeringProducts.Infrastructure.Worker/EngineeringProducts.Infrastructure.Worker.csproj
-      configuration: Release
-
-  dataops-worker-validation:
-    name: DataOps worker build
-    uses: ./.github/workflows/reusable-dotnet.yml
-    with:
-      project: services/dataops/EngineeringProducts.DataOps.Worker/EngineeringProducts.DataOps.Worker.csproj
+      project: services/product-factory/EngineeringProducts.ProductFactory.Worker/EngineeringProducts.ProductFactory.Worker.csproj
       configuration: Release

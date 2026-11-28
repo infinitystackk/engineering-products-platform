@@ -27,15 +27,17 @@ services:
       dockerfile: Dockerfile
     profiles: ["demo"]
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
-      Authentication__Authority: ${OIDC_AUTHORITY:-}
-      Authentication__Audience: ${OIDC_AUDIENCE:-}
-      ArtifactStorage__RootPath: /var/lib/engineering-products/artifacts
+      ProductRegistry__ArtifactsPath: /artifacts
+      ProductRegistry__DeliveryArtifactsPath: /delivery-artifacts
+      ProductRegistry__UploadArtifactsPath: /uploads
     volumes:
-      - product_artifacts:/var/lib/engineering-products/artifacts
+      - ./artifacts/demo:/artifacts:ro
+      - ./artifacts/delivery-products:/delivery-artifacts:ro
+      - ./artifacts/uploads:/uploads
     ports:
-      - "${API_HOST_BIND:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -48,13 +50,18 @@ services:
     volumes:
       - ./:/workspace
       - ./artifacts/demo:/artifacts
+      - ./artifacts/delivery-products:/delivery-artifacts:ro
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      ProductRegistry__ArtifactsPath: /artifacts
+      ProductRegistry__DeliveryArtifactsPath: /delivery-artifacts
     entrypoint:
       - /bin/bash
       - -euc
       - |
         dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-demo products/cloud-engineering/sample-cloud-foundation services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json /artifacts/sample-cloud-foundation/1.0.0
+        dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-delivery-candidates
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -68,28 +75,10 @@ services:
     environment:
       PLATFORM_API_URL: http://api:8080
     ports:
-      - "${WEB_HOST_BIND:-127.0.0.1}:${WEB_HOST_PORT:-3000}:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       api:
         condition: service_started
       demo-seed:
         condition: service_completed_successfully
     restart: unless-stopped
-
-
-  admin:
-    profiles: ["demo"]
-    build:
-      context: apps/admin
-      dockerfile: Dockerfile
-    environment:
-      PLATFORM_API_URL: http://api:8080
-    ports:
-      - "${ADMIN_HOST_BIND:-127.0.0.1}:${ADMIN_HOST_PORT:-3001}:3000"
-    depends_on:
-      api:
-        condition: service_started
-    restart: unless-stopped
-
-volumes:
-  product_artifacts:

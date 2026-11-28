@@ -1,0 +1,221 @@
+{
+  "slug": "engineering-ai-data",
+  "name": "Engineering AI & Data",
+  "manifestSchemaVersion": "1.0",
+  "version": "1.0.2",
+  "status": "tested-candidate-unpublished",
+  "problem": "Engineering teams need explainable, portable workflows for AI and data operations without hidden cloud dependencies.",
+  "summary": "An offline AIOps signal analysis CLI that detects robust metric anomalies, correlates events and emits evidence-linked root-cause candidates.",
+  "technologies": [
+    "Python 3.9+",
+    "CSV",
+    "JSON",
+    "Robust statistics"
+  ],
+  "platforms": [
+    "Linux",
+    "macOS",
+    "Windows"
+  ],
+  "domains": {
+    "aiops": {
+      "status": "PACKAGE_VALIDATED",
+      "solutions": [
+        "signal-analyzer"
+      ]
+    },
+    "mlops": {
+      "status": "PLANNED",
+      "solutions": []
+    },
+    "llmops": {
+      "status": "PLANNED",
+      "solutions": []
+    },
+    "dataops": {
+      "status": "PLANNED",
+      "solutions": []
+    }
+  },
+  "solutions": [
+    {
+      "id": "signal-analyzer",
+      "productId": "engineering-ai-data",
+      "domain": "aiops",
+      "category": "incident-analysis",
+      "name": "AIOps Signal Analyzer",
+      "entrypoint": "src/aiops_signal_analyzer.py",
+      "description": "Analyze bounded metric exports for robust outliers and temporally grouped investigation leads.",
+      "problemStatement": "Responders often need to compare noisy metric exports during early incident triage without a shared query interface.",
+      "engineeringImpact": "Reduces repetitive manual scanning of exported samples while keeping every lead explainable and human-reviewed.",
+      "targetUsers": [
+        "SREs",
+        "Incident responders",
+        "Service owners"
+      ],
+      "useCases": [
+        "Triage a bounded CSV export during an incident",
+        "Compare anomaly timing across service metric series"
+      ],
+      "technologies": [
+        "Python 3.9+",
+        "CSV",
+        "JSON",
+        "Median absolute deviation"
+      ],
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "clouds": [
+        "cloud-neutral"
+      ],
+      "cloudCompatibility": {
+        "exportCompatibleProviders": [
+          "aws",
+          "azure",
+          "gcp"
+        ],
+        "nativeProviders": [],
+        "notes": "Consumes operator-exported CSV only; it has no AWS, Azure or Google Cloud SDK, telemetry API, collector, or identity integration."
+      },
+      "environments": [
+        "local",
+        "ci"
+      ],
+      "prerequisites": [
+        "Python 3.9 or newer",
+        "Authorized metric export matching the documented CSV contract"
+      ],
+      "authentication": {
+        "mode": "none",
+        "status": "not-applicable",
+        "requirements": [],
+        "iamPermissions": [],
+        "secretReferences": [],
+        "notApplicableReason": "The analyzer reads a local file and makes no network requests or cloud API calls."
+      },
+      "configuration": {
+        "schemaPath": null,
+        "validationMethod": "Strict CSV header, timezone-aware timestamp, finite numeric value, and bounded CLI argument validation.",
+        "notApplicableReason": "This local CLI has no deployment configuration file; its options and input contract are validated in code and tests."
+      },
+      "execution": {
+        "method": "python-cli",
+        "modes": [
+          "local-cli",
+          "ci-job"
+        ],
+        "commands": [
+          "python3 src/aiops_signal_analyzer.py metrics.csv",
+          "python3 src/aiops_signal_analyzer.py metrics.csv --threshold 3.5 --window-minutes 5 --output report.json"
+        ],
+        "dryRun": true,
+        "outputs": [
+          "Deterministic JSON anomaly and incident report",
+          "Evidence-linked low-confidence service investigation leads"
+        ],
+        "exitCodes": {
+          "0": "analysis completed",
+          "2": "input, option, or file error"
+        }
+      },
+      "deploymentModel": [
+        "local-cli",
+        "ci-job"
+      ],
+      "infrastructure": {
+        "status": "not-applicable",
+        "dependencies": [],
+        "files": [],
+        "notApplicableReason": "The analyzer is an offline process and provisions no cloud, cluster, network, or persistent service resources."
+      },
+      "pipelines": {
+        "githubActions": {
+          "status": "implemented",
+          "files": [
+            ".github/workflows/ai-data-package-validation.yml"
+          ],
+          "scope": "Validates source, runs tests and extracted-package smoke checks, and creates candidate ZIPs; no cloud deployment is performed."
+        },
+        "azureDevOps": {
+          "status": "implemented",
+          "files": [
+            "azure-pipelines.yml"
+          ],
+          "scope": "Validates source and packages candidates for pipeline review; no cloud resources are provisioned."
+        }
+      },
+      "monitoring": {
+        "status": "not-applicable",
+        "assets": [],
+        "notApplicableReason": "The candidate is a bounded one-shot CLI, not a long-running service; it emits a local JSON result and no service telemetry."
+      },
+      "securityControls": [
+        "No network or subprocess execution",
+        "Rejects symlink input and bounds input size and row count",
+        "Does not accept or resolve credentials",
+        "Does not overwrite existing report files",
+        "Marks remediation not-executed and exposes low-confidence leads only"
+      ],
+      "testCommands": [
+        "python3 -m unittest discover -s tests -v"
+      ],
+      "testFiles": [
+        "tests/test_aiops_signal_analyzer.py"
+      ],
+      "documentation": [
+        "README.md",
+        "INSTALLATION.md",
+        "USAGE.md",
+        "CONFIGURATION.md",
+        "SECURITY.md",
+        "TROUBLESHOOTING.md",
+        "docs/architecture.md",
+        "docs/operations-runbook.md"
+      ],
+      "version": "1.0.2",
+      "compatibility": {
+        "runtime": "Python 3.9+",
+        "operatingSystems": [
+          "Linux",
+          "macOS",
+          "Windows"
+        ],
+        "testedVersions": [
+          "Python 3.9"
+        ]
+      },
+      "package": {
+        "location": "engineering-ai-data-1.0.2.zip",
+        "checksumReference": "artifacts/delivery-products/SHA256SUMS",
+        "sbomStatus": "generated",
+        "sbomReference": "sbom/engineering-ai-data-1.0.2.spdx.json"
+      },
+      "status": "PACKAGE_VALIDATED",
+      "verification": {
+        "sourceTests": "PASS",
+        "packageTests": "PASS",
+        "integration": "NOT_APPLICABLE",
+        "externalDeployment": "NOT_APPLICABLE",
+        "securityScan": "NOT_SCANNED",
+        "evidence": [
+          "AIOps unit suite passed 4 tests on 2026-11-26.",
+          "Extracted archive tests and maintained functional smoke checks passed in the six-package delivery verifier on 2026-11-26.",
+          "Product Factory no-database verifier accepted package checksum, safe archive structure, metadata, SPDX 2.3 inventory and required deliverables on 2026-11-26.",
+          "Integration is not applicable to the offline CLI; no cloud execution, publication, malware scan, or production deployment is claimed."
+        ]
+      }
+    }
+  ],
+  "dependencies": [],
+  "recommended_price": {
+    "amount": "5.00",
+    "currency": "USD",
+    "active": false
+  },
+  "preview": "preview.svg",
+  "entrypoint": "src/aiops_signal_analyzer.py",
+  "license": "MIT"
+}

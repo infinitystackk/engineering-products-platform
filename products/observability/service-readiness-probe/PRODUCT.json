@@ -1,0 +1,15 @@
+{
+  "slug": "service-readiness-probe",
+  "name": "Service Readiness Probe",
+  "version": "1.0.0",
+  "status": "tested-candidate-unpublished",
+  "problem": "Teams need a bounded, repeatable HTTP readiness check during local development and CI smoke tests.",
+  "summary": "Bounded HTTP(S) status and latency probe with retry limits and safe output.",
+  "technologies": ["Python 3.9+", "HTTP", "HTTPS"],
+  "platforms": ["Linux", "macOS", "Windows"],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "src/service_readiness_probe.py",
+  "license": "MIT"
+}

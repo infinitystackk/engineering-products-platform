@@ -12,5 +12,5 @@
   },
   "identityMode": "oidc",
   "approvalRequired": false,
-  "resourceTypes": ["network", "container-registry"]
+  "resourceTypes": ["network"]
 }

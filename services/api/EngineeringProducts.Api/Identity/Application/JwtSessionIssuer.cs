@@ -13,7 +13,6 @@ public sealed class JwtSessionIssuer(IConfiguration configuration, IHostEnvironm
     public const string TenantIdClaim = "tenant_id";
     public const string TenantRoleClaim = "tenant_role";
 
-    private readonly IConfiguration _configuration = configuration;
     private readonly string _issuer = configuration["Authentication:Jwt:Issuer"] ?? "engineering-products-platform";
     private readonly string _audience = configuration["Authentication:Jwt:Audience"] ?? "engineering-products-platform-web";
     private readonly int _lifetimeMinutes = int.TryParse(configuration["Authentication:Jwt:AccessTokenMinutes"], out var minutes)
@@ -39,21 +38,15 @@ public sealed class JwtSessionIssuer(IConfiguration configuration, IHostEnvironm
     {
         var now = DateTimeOffset.UtcNow;
         var expiry = now.AddMinutes(_lifetimeMinutes);
-        var claims = new List<Claim>
+        var claims = new[]
         {
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, user.Email),
-            new(ClaimTypes.Name, user.DisplayName),
-            new(TenantIdClaim, user.TenantId.ToString()),
-            new(TenantRoleClaim, user.TenantRole),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email),
+            new Claim(ClaimTypes.Name, user.DisplayName),
+            new Claim(TenantIdClaim, user.TenantId.ToString()),
+            new Claim(TenantRoleClaim, user.TenantRole),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
-        var bootstrapIds = (_configuration["PlatformAdmin:BootstrapUserIds"] ?? string.Empty)
-            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (bootstrapIds.Contains(user.Id.ToString(), StringComparer.OrdinalIgnoreCase))
-            claims.Add(new Claim(TenantRoleClaim, "super-admin"));
-        if (user.IsVendor && !user.IsVendorSuspended)
-            claims.Add(new Claim(TenantRoleClaim, "vendor"));
         var credentials = new SigningCredentials(new SymmetricSecurityKey(_signingKey), SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(_issuer, _audience, claims, now.UtcDateTime, expiry.UtcDateTime, credentials);
         return (new JwtSecurityTokenHandler().WriteToken(token), expiry);

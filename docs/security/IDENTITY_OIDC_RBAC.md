@@ -1,5 +1,13 @@
 # Identity, OIDC and RBAC implementation blueprint
 
+## Current development implementation — 2026-11-07
+
+The API now contains a local Development-only account flow backed by PostgreSQL: registration creates an isolated tenant and its first tenant-admin, passwords use ASP.NET Core's vetted password hasher, and a short-lived signed session is set in an HTTP-only `SameSite=Strict` cookie. `GET /api/identity/me` and `GET /api/identity/tenant` require a validated session; account attempts are rate-limited and security-sensitive outcomes are recorded in the append-only application audit table. The web app calls these endpoints through a same-origin Next.js route and does not store passwords or tokens in localStorage.
+
+Development without `Authentication:Jwt:SigningKey` creates a cryptographically random process-local key; sessions stop working after an API restart. Outside Development the API fails closed unless a >=32-byte signing key is supplied from a secret store. The current password registration/login endpoints are a local development capability, not a production identity integration. OIDC/SSO, email verification, password recovery, MFA, invitations, tenant switching, session revocation and a production IdP remain unimplemented. Do not expose this account flow publicly until production OIDC and related account controls are complete.
+
+The current tenant role set is deliberately narrow: self-registration creates only a `tenant-admin` within the newly created tenant. It grants no platform-wide privilege. Protected product operations must still derive and enforce `tenant_id` from the validated session server-side.
+
 ## Security posture
 The current API exposes only service information, health probes and published catalogue reads. There is no customer identity, tenant context or protected write API yet. Do not represent the demo as authenticated or multi-tenant.
 
@@ -50,16 +58,3 @@ No default production authority, client secret or tenant ID is committed. Fail c
 4. Add tenant filters/constraints and negative isolation tests.
 5. Add audit events and security test coverage.
 6. Configure a real test IdP and redirect URIs only after owner supplies issuer/client registration details.
-
-## Current implementation (integrated into develop via PR #16)
-
-The shared-platform foundation branch composes local Development/Testing sessions with the existing external bearer-token validation:
-
-- External bearer tokens continue to use configured Authentication:Authority and Authentication:Audience, with issuer, audience, signature, lifetime and role validation.
-- Development/Testing registration and login use ASP.NET password hashing and a short-lived HttpOnly cookie. Production registration/login routes return 503; they are not a production password identity system.
-- The cookie uses SameSite=Strict, HttpOnly and a secure flag outside Development. The authentication selector gives an explicit Authorization bearer header precedence over the cookie.
-- Local session signing is registered only in Development/Testing and uses an ephemeral key unless Authentication:Jwt:SigningKey is configured. Production does not register the local session scheme.
-- Tenant and project workspace APIs scope reads and writes using the validated tenant_id claim and tenant ownership predicates. Client-supplied tenant IDs are not accepted as the authorization source.
-- The current account model associates one user with one tenant and a single tenant role. Multi-organization membership, role assignment workflows, refresh/revocation and OIDC user provisioning remain future work.
-
-The local password flow is not enabled in Production. A production deployment still requires a real OIDC authority, API audience, role-claim mapping and authorized role provisioning. The tenant-admin role created by self-registration is scoped only to the newly created tenant; it is not a platform administrator role.

@@ -1,0 +1,15 @@
+{
+  "slug": "engineering-issue-triage-cli",
+  "name": "Engineering Issue Triage CLI",
+  "version": "1.0.0",
+  "status": "tested-candidate-unpublished",
+  "problem": "Engineering teams need a repeatable, private summary of exported issue backlogs and stale work.",
+  "summary": "Offline GitHub issue CSV summary for open/closed counts, stale open work, and common labels.",
+  "technologies": ["Python 3.9+", "CSV", "JSON"],
+  "platforms": ["Linux", "macOS", "Windows"],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "src/issue_triage.py",
+  "license": "MIT"
+}

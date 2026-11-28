@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-products.invalid/schemas/engineering-solution.v1.schema.json",
+  "title": "Engineering solution metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "productId", "domain", "category", "name", "entrypoint", "description", "problemStatement",
+    "engineeringImpact", "targetUsers", "useCases", "technologies", "platforms", "clouds", "cloudCompatibility",
+    "environments", "prerequisites", "authentication", "configuration", "execution",
+    "deploymentModel", "infrastructure", "pipelines", "monitoring", "securityControls",
+    "testCommands", "testFiles", "documentation", "version", "compatibility", "package", "status", "verification"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "productId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "domain": { "type": "string", "enum": ["aiops", "mlops", "llmops", "dataops", "devops"] },
+    "category": { "type": "string", "minLength": 2 },
+    "name": { "type": "string", "minLength": 3 },
+    "entrypoint": { "type": "string", "minLength": 3 },
+    "description": { "type": "string", "minLength": 10 },
+    "about": { "type": "string", "minLength": 30 },
+    "problemStatement": { "type": "string", "minLength": 10 },
+    "engineeringImpact": { "type": "string", "minLength": 10 },
+    "targetUsers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "useCases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 5 } },
+    "technologies": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "platforms": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "clouds": { "type": "array", "minItems": 1, "items": { "type": "string", "enum": ["aws", "azure", "gcp", "cloud-neutral"] } },
+    "cloudCompatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["exportCompatibleProviders", "nativeProviders", "notes"],
+      "properties": {
+        "exportCompatibleProviders": { "type": "array", "items": { "type": "string", "enum": ["aws", "azure", "gcp"] } },
+        "nativeProviders": { "type": "array", "items": { "type": "string", "enum": ["aws", "azure", "gcp"] } },
+        "notes": { "type": "string", "minLength": 10 }
+      }
+    },
+    "environments": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "prerequisites": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+    "authentication": {
+      "type": "object", "additionalProperties": false,
+      "required": ["mode", "status", "requirements", "iamPermissions", "secretReferences"],
+      "properties": {
+        "mode": { "type": "string", "minLength": 2 },
+        "status": { "type": "string", "enum": ["implemented", "configuration-required", "not-applicable", "not-verified"] },
+        "requirements": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "iamPermissions": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "secretReferences": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "notApplicableReason": { "type": "string", "minLength": 10 }
+      }
+    },
+    "configuration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaPath", "validationMethod", "notApplicableReason"],
+      "properties": {
+        "schemaPath": { "type": ["string", "null"] },
+        "validationMethod": { "type": "string", "minLength": 3 },
+        "notApplicableReason": { "type": "string", "minLength": 10 }
+      }
+    },
+    "execution": {
+      "type": "object", "additionalProperties": false,
+      "required": ["method", "modes", "commands", "dryRun", "outputs", "exitCodes"],
+      "properties": {
+        "method": { "type": "string", "minLength": 2 },
+        "modes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+        "commands": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 3 } },
+        "dryRun": { "type": "boolean" },
+        "outputs": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+        "exitCodes": { "type": "object", "minProperties": 1 }
+      }
+    },
+    "deploymentModel": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "infrastructure": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "dependencies", "files", "notApplicableReason"],
+      "properties": {
+        "status": { "type": "string", "enum": ["implemented", "configuration-required", "not-applicable", "not-verified"] },
+        "dependencies": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "files": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "notApplicableReason": { "type": "string", "minLength": 10 }
+      }
+    },
+    "pipelines": {
+      "type": "object", "additionalProperties": false,
+      "required": ["githubActions", "azureDevOps"],
+      "properties": {
+        "githubActions": { "$ref": "#/$defs/pipeline" },
+        "azureDevOps": { "$ref": "#/$defs/pipeline" }
+      }
+    },
+    "monitoring": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "assets", "notApplicableReason"],
+      "properties": {
+        "status": { "type": "string", "enum": ["implemented", "configuration-required", "not-applicable", "not-verified"] },
+        "assets": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "notApplicableReason": { "type": "string", "minLength": 10 }
+      }
+    },
+    "securityControls": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 5 } },
+    "testCommands": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 3 } },
+    "testFiles": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 3 } },
+    "documentation": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 3 } },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "compatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["runtime", "operatingSystems", "testedVersions"],
+      "properties": {
+        "runtime": { "type": "string", "minLength": 2 },
+        "operatingSystems": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+        "testedVersions": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } }
+      }
+    },
+    "package": {
+      "type": "object", "additionalProperties": false,
+      "required": ["location", "checksumReference", "sbomStatus", "sbomReference"],
+      "properties": {
+        "location": { "type": "string", "minLength": 2 },
+        "checksumReference": { "type": "string", "minLength": 3 },
+        "sbomStatus": { "type": "string", "enum": ["generated", "not-generated", "not-applicable"] },
+        "sbomReference": { "type": "string", "minLength": 3 }
+      }
+    },
+    "status": { "type": "string", "enum": ["PLANNED", "IN_DEVELOPMENT", "IMPLEMENTED", "LOCALLY_TESTED", "PACKAGE_VALIDATED", "INTEGRATION_TESTED", "READY_FOR_REVIEW", "APPROVED", "PUBLISHED", "PRODUCTION_VERIFIED"] },
+    "verification": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceTests", "packageTests", "integration", "externalDeployment", "securityScan"],
+      "properties": {
+        "sourceTests": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN"] },
+        "packageTests": { "type": "string", "enum": ["PASS", "FAIL", "NOT_RUN"] },
+        "integration": { "type": "string", "enum": ["PASS", "FAIL", "NOT_VERIFIED", "NOT_APPLICABLE"] },
+        "externalDeployment": { "type": "string", "enum": ["PASS", "FAIL", "NOT_VERIFIED", "NOT_APPLICABLE"] },
+        "securityScan": { "type": "string", "enum": ["PASS", "FAIL", "NOT_SCANNED"] },
+        "evidence": { "type": "array", "items": { "type": "string", "minLength": 3 } }
+      }
+    }
+  },
+  "$defs": {
+    "pipeline": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "files"],
+      "properties": {
+        "status": { "type": "string", "enum": ["implemented", "configuration-required", "not-applicable", "not-verified"] },
+        "files": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "scope": { "type": "string", "minLength": 10 },
+        "notApplicableReason": { "type": "string", "minLength": 10 }
+      }
+    }
+  }
+}

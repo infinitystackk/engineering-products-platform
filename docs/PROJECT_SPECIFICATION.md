@@ -49,7 +49,3 @@ Demo-ready means clean documented startup, integrated storefront/API/database, w
 
 ## Branch and safety policy
 main is stable; develop is integration; feature branches are temporary. Merge only after review and required checks. Delete a feature branch only after verifying merge and no dependent work. Never delete main/develop or force-push shared branches. Use Conventional Commits and update status/roadmap/docs each milestone. No paid cloud provisioning, production deployment, destructive cloud action or live payments without explicit approval.
-
-## Mandatory 14-product catalogue acceptance
-
-The complete product portfolio is a mandatory acceptance scope, not an optional roadmap. Read [PRODUCT_CATALOGUE_REQUIREMENTS.md](PRODUCT_CATALOGUE_REQUIREMENTS.md) for the detailed capability requirements and [PRODUCT_CATALOGUE_COMPLETION_MATRIX.md](PRODUCT_CATALOGUE_COMPLETION_MATRIX.md) for evidence-based tracking. All 14 products must be independently usable, with product-specific UI, APIs/domain logic, persistent data/migrations, workflows, integrations, security, tests, reproducible demos, deployment/operations documentation and marketplace management. Catalogue presence, static dashboards, mock APIs, demo-only actions or generated configuration alone do not count as completion. Cross-product workflows must use documented versioned APIs/events. Preserve completed work and prioritize genuine product functionality over cosmetic enhancements. Production readiness is assessed separately and requires evidence; never infer it from implementation status.

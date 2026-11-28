@@ -20,7 +20,7 @@ public sealed class InfrastructurePlanValidatorTests
       },
       "identityMode": "oidc",
       "approvalRequired": false,
-      "resourceTypes": ["network", "container-registry"]
+      "resourceTypes": ["network"]
     }
     """;
 
@@ -74,10 +74,19 @@ public sealed class InfrastructurePlanValidatorTests
     [Fact]
     public void Rejects_duplicate_resource_capabilities()
     {
-        var json = ValidPlan.Replace("\"network\", \"container-registry\"", "\"network\", \"network\"", StringComparison.Ordinal);
+        var json = ValidPlan.Replace("\"network\"", "\"network\", \"network\"", StringComparison.Ordinal);
         var result = InfrastructurePlanValidator.Validate(json);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("duplicate capability", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Rejects_catalogue_modules_that_are_not_implemented()
+    {
+        var json = ValidPlan.Replace("network-baseline", "container-platform", StringComparison.Ordinal);
+        var result = InfrastructurePlanValidator.Validate(json);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("allowlisted", StringComparison.Ordinal));
     }
 
     [Fact]

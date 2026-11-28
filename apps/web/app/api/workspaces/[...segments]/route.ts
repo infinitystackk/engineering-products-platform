@@ -1,3 +1,5 @@
+import { platformApiBase } from "@/lib/platform-api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -20,13 +22,12 @@ async function proxy(request: Request, context: RouteContext) {
   if (!isAllowed(segments, request.method))
     return Response.json({ error: "Workspace route not found or method not allowed." }, { status: 404, headers: { "cache-control": "no-store" } });
 
-  const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
   const headers = new Headers({ "cache-control": "no-store" });
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
   if (request.method !== "GET") headers.set("content-type", "application/json");
-
   try {
+    const apiBase = platformApiBase();
     const upstream = await fetch(`${apiBase}/api/workspaces/${segments.join("/")}`, {
       method: request.method,
       headers,
@@ -34,9 +35,13 @@ async function proxy(request: Request, context: RouteContext) {
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
-    const responseHeaders = { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" };
-    if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
-    return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
+    return new Response(await upstream.arrayBuffer(), {
+      status: upstream.status,
+      headers: {
+        "content-type": upstream.headers.get("content-type") || "application/json",
+        "cache-control": "no-store",
+      },
+    });
   } catch {
     return Response.json({ error: "Workspace API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
   }

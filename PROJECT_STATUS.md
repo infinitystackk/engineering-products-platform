@@ -1,5 +1,9 @@
 # Project Status
 
+## Current IaC factory work (2026-11-06)
+
+On feature branch `codex/multicloud-infra-factory`, based on current `develop` `e658dc3a187c0b74fcecf5b7e4175afc6d4e76fb`. The IaC workspace now has an API-backed provider catalogue and an offline network-baseline package generator for Azure, AWS and GCP. Only network-baseline is marked implemented; remaining services are roadmap entries. The generator validates configuration and emits deterministic Terraform source/ZIP, while Terraform CLI validation, plans, approval execution, apply, state bootstrap, costs, inventory and drift remain unavailable. No cloud credentials or provider calls are used. Verification is in progress; this branch is not merged.
+
 Last audited: 2026-11-06 (UTC)
 Repository: https://github.com/Ravi-kumar532/engineering-products-platform
 Default branch: `main`; integration branch: `develop`.
@@ -83,7 +87,7 @@ PR #9 (`fix/demo-stabilization`) adds the missing static product catalogue route
 - PR #9 follow-up commit `4c75ff444f630a72df6be5dec94b409024ff4f27` adds five diagnostic checkpoints; CI result not yet available.
 - Remote comparison shows `main` and `develop` diverged: 20 commits on main and 153 commits on develop relative to their common ancestor. PR #6 must not be merged until history is reviewed and an integration strategy is verified.
 - Catalogue branch PR #4 and ingestion branch PR #5 are substantially divergent from develop (56 and 82 commits ahead, and 153 behind relative to the shared ancestor). Do not blind-merge or wholesale-replace files; review unique commits and resolve locally with history-aware merge/cherry-pick.
-- GitHub API operations are available here, but no local checkout/shell is exposed. Local git status, full graph, conflict resolution, local tests and Docker Compose remain unverified.
+- GitHub API operations were available during the earlier audit; current local `main` work and test evidence are recorded below.
 
 
 ## Marketplace scope clarification
@@ -114,3 +118,9 @@ This section supersedes the historical pending/failing status above. PR #9 was m
 - `main` was merged into `develop` at `9ad2fb93d9d290df74ade0d0a9b04cf6990f6001`. The merge aligns history and leaves the prior `develop` source tree unchanged.
 - PR #6 is titled `release: promote validated develop to main`, open, mergeable, and ready for review. Its scope, operational boundaries, and CI gates are documented in the PR body.
 - API/PostgreSQL, worker, Compose smoke, Terraform, PowerShell, frontend typecheck/build, and Playwright all passed on the release candidate. Human review of the 121-file diff remains required before merge.
+
+## Current main implementation — 2026-11-25
+
+Current branch is `main`; the preserved feature branch and pricing stash remain intact. The `/about` page presents the approved May 2023 story, owner-provided 1M+ downloads and 100+ services delivered figures, the mission and vision, and future capabilities as vision. Its CTA points to `/catalogue`. Package outputs are immutable per product version; identical builds are idempotent, while changed bytes cannot replace an existing version. Demo catalogue seeding only runs in Development and refuses to rewrite a differing published package.
+
+Verification: .NET API/worker suite 78/78 against local PostgreSQL 16, all migrations applied to a fresh disposable schema, EF reports no pending model changes; frontend typecheck and Next.js production build pass; npm audit reports 0 vulnerabilities. Playwright E2E could not run because Chromium headless-shell extraction stalls before producing its executable. Existing-main-schema upgrade and local Compose remain unverified. The platform is not production launch-ready: production OIDC, membership/RBAC, quarantine and review, release approval, secure downloads, commerce, remaining live workflows, and production operations are incomplete.

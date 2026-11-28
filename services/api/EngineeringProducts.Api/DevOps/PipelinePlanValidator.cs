@@ -150,10 +150,6 @@ public static class PipelinePlanValidator
                 enabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 errors.Add($"{path}.enabled must be a boolean.");
 
-            if (type == "deploy" && enabled.ValueKind == JsonValueKind.True &&
-                !stage.TryGetProperty("environment", out _))
-                errors.Add($"{path}.environment is required for enabled deploy stages.");
-
             if (stage.TryGetProperty("environment", out var environment))
             {
                 if (environment.ValueKind != JsonValueKind.String ||

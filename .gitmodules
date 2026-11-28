@@ -1,3 +1,0 @@
-[submodule "infrastructure/terraform/multi-cloud"]
-	path = infrastructure/terraform/multi-cloud
-	url = https://github.com/Ravi-kumar532/terraform-iac.git

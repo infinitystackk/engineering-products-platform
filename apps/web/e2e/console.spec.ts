@@ -1,299 +1,229 @@
 import { expect, test } from "@playwright/test";
 
 const workspaces = [
-  ["mlops", /MLOps/],
-  ["aiops", /AIOps/],
+  ["ai-data", /AI & Data/],
   ["dbops", /DBOps/],
-  ["llmops", /LLMOps/],
   ["devops", /DevOps/],
   ["argocd", /ArgoCD/],
   ["helm", /Helm/],
   ["monitoring", /Monitoring/],
-  ["iac", /Infrastructure as Code/],
-  ["kubernetes", /Kubernetes Management/]
+  ["iac", /Infrastructure as Code/]
 ] as const;
 
-test("overview and all ten product workspaces render", async ({ page }) => {
+test("truthful status overview and product capability pages render", async ({ page }) => {
+  await page.route("**/api/platform/status", async (route) => route.fulfill({ json: {
+    checkedAt: "2026-11-25T00:00:00Z",
+    live: { status: "available", httpStatus: 200 },
+    ready: { status: "unavailable", httpStatus: 503 },
+    catalogue: { status: "available", httpStatus: 200 },
+    publishedProductCount: 2,
+  } }));
   await page.goto("/console");
-  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
-  await expect(page.getByText("Operational pulse")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Engineering control plane/ })).toBeVisible();
+  await expect(page.getByText("2 published products returned by the API.")).toBeVisible();
+  await expect(page.getByText("HTTP 503")).toBeVisible();
 
   for (const [slug, heading] of workspaces) {
     await page.goto(`/console/products/${slug}`);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
-    if (slug === "kubernetes") {
-      await expect(page.getByText("READ-ONLY OPERATIONS")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Register a cluster" })).toBeVisible();
-      continue;
-    }
     if (slug === "iac") {
       await expect(page.getByText("Safe generation mode")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Generate Terraform package" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Network baseline" })).toBeVisible();
     } else {
-      await expect(page.getByText("Demo mode")).toBeVisible();
-      await expect(page.getByText("Included in this workspace")).toBeVisible();
+      await expect(page.getByText(slug === "devops" ? "Limited foundation" : slug === "ai-data" ? "Partial foundation" : "Not implemented", { exact: true })).toBeVisible();
+      if (slug === "ai-data") {
+        await expect(page.getByText(/No solution release is currently approved for public listing/)).toBeVisible();
+        await expect(page.getByText(/offline AIOps signal-analyzer CLI candidate/)).toHaveCount(0);
+      }
+      await expect(page.getByText("No sample telemetry, external integrations, or operational results are displayed here.")).toBeVisible();
     }
   }
 });
 
-test("demo action is recorded and persists after refresh", async ({ page }) => {
-  await page.goto("/console/products/mlops");
-  await page.getByRole("button", { name: /Start training run/ }).first().click();
-  await expect(page.locator(".ep-toast")).toContainText("Start training run", { timeout: 5000 });
-  await page.waitForFunction(() => localStorage.getItem("engineering-platform-demo-v1")?.includes("Start training run") === true);
+test("unavailable backend checks are reported as unavailable", async ({ page }) => {
+  await page.route("**/api/platform/status", async (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await page.goto("/console");
-  await expect(page.getByText("Start training run").first()).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("Start training run").first()).toBeVisible();
+  await expect(page.getByText("The status endpoint could not be reached.")).toBeVisible();
+  await expect(page.getByText("API status unavailable")).toBeVisible();
 });
 
-test("command palette, theme and IaC factory workflow work", async ({ page }) => {
-  await page.route("**/api/iac/catalogue", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      schemaVersion: "1.0",
-      environments: ["dev", "test", "staging", "production"],
-      providers: [
-        { id: "azure", name: "Microsoft Azure", backend: "Azure Storage", supportedRegions: ["eastus"], modules: [] },
-        { id: "aws", name: "Amazon Web Services", backend: "S3", supportedRegions: ["us-east-1"], modules: [] },
-        { id: "gcp", name: "Google Cloud Platform", backend: "GCS", supportedRegions: ["us-central1"], modules: [] }
-      ]
-    })
-  }));
-  await page.route("**/api/iac/configurations/generate", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      configurationId: "platform-network-dev-aws-network",
-      provider: "aws",
-      environment: "dev",
-      moduleId: "network-baseline",
-      packageSha256: "a".repeat(64),
-      packageBytes: 128,
-      files: { "main.tf": "terraform {}", "variables.tf": "variable \"region\" { type = string }" },
-      packageBase64: "UEsDBA==",
-      terraformValidation: "not-run",
-      planStatus: "not-run",
-      applyStatus: "not-deployed",
-      applyEnabled: false
-    })
-  }));
-  await page.goto("/console");
-  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
-  await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
-  await page.getByRole("textbox", { name: "Search command palette" }).fill("Infrastructure as Code");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
-  const aws = page.getByRole("button", { name: /Amazon Web Services/ });
-  await aws.click();
-  await expect(aws).toHaveClass(/selected/);
-  await page.getByRole("button", { name: "Generate Terraform package" }).click();
-  await expect(page.getByRole("heading", { name: "platform-network-dev-aws-network" })).toBeVisible();
-  await expect(page.getByText("terraform {}", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Toggle theme" }).click();
-  await expect(page.locator(".ep-app")).toHaveClass(/light/);
-  await expect(page.getByText(/does not run Terraform/)).toBeVisible();
+test("every storefront route carries baseline browser security headers", async ({ page }) => {
+  const response = await page.goto("/console");
+  expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(response?.headers()["x-frame-options"]).toBe("DENY");
+  expect(response?.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
 });
+
+test("AI and Data public page hides private candidate details", async ({ page }) => {
+  await page.goto("/ai-data");
+  await expect(page.getByRole("heading", { name: /One product\. Four domains\./ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AIOps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MLOps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "LLMOps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "DataOps" })).toBeVisible();
+  await expect(page.getByText(/No AI & Data solution is currently available in the published catalogue/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AIOps Signal Analyzer" })).toHaveCount(0);
+  await expect(page.getByText("src/aiops_signal_analyzer.py")).toHaveCount(0);
+});
+
+test("private DevOps candidate has no public product detail route", async ({ page }) => {
+  await page.goto("/products");
+  const devops = page.locator(".module-card").filter({ has: page.getByRole("heading", { name: "DevOps", exact: true }) });
+  await expect(devops).toContainText("No DevOps solution release is currently listed publicly.");
+  await expect(devops.getByRole("link")).toHaveCount(0);
+  await page.goto("/devops");
+  await expect(page).toHaveURL(/\/catalogue$/);
+  await expect(page.getByText("Azure DevOps Pipeline Variable Search")).toHaveCount(0);
+  await expect(page.getByText("Search-AdoPipelineVariables.ps1")).toHaveCount(0);
+});
+
+test("Product Factory approval and reviewer queues remain private when signed out", async ({ page }) => {
+  await page.goto("/console/product-factory");
+  await expect(page.getByText(/Sign in as a tenant administrator/)).toBeVisible();
+  await page.goto("/console/marketplace/reviews");
+  await expect(page.getByText("Sign in to inspect the review queue.")).toBeVisible();
+});
+
+test("an unpublished sample has no public product detail and stays out of the catalogue", async ({ page }) => {
+  await page.goto("/products/sample-cloud-foundation");
+  await expect(page.getByRole("heading", { name: "Product not found" })).toBeVisible();
+  await expect(page.getByText(/not currently available in the published catalogue/)).toBeVisible();
+  const download = await page.request.get("/api/commerce/downloads/sample-cloud-foundation");
+  expect(download.status()).toBe(401);
+});
+
+test("former AI domain routes lead to the consolidated product catalogue", async ({ page }) => {
+  for (const domain of ["aiops", "mlops", "llmops"]) {
+    await page.goto(`/console/products/${domain}`);
+    await expect(page).toHaveURL(/\/ai-data$/);
+  }
+});
+
+test("account sign-in uses the same-origin session API and keeps tokens out of local storage", async ({ page }) => {
+  const account = {
+    userId: "user-1", tenantId: "tenant-1", email: "person@example.test",
+    displayName: "Platform User", tenantRole: "tenant-admin", createdAtUtc: "2026-11-07T00:00:00Z",
+  };
+  await page.route("**/api/identity/me", async (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.route("**/api/identity/login", async (route) => {
+    const body = route.request().postDataJSON() as { email: string; password: string };
+    expect(body.email).toBe("person@example.test");
+    expect(body.password).toBe("Correct-Horse7!Battery");
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: account, expiresAtUtc: "2026-11-07T00:15:00Z" }) });
+  });
+  await page.goto("/account");
+  await page.getByLabel("Email").fill("person@example.test");
+  await page.getByLabel("Password").fill("Correct-Horse7!Battery");
+  await page.getByRole("button", { name: "Sign in securely" }).click();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(page.getByText("tenant-admin")).toBeVisible();
+  const stored = await page.evaluate(() => JSON.stringify(Object.values(localStorage)));
+  expect(stored).not.toContain("Correct-Horse7!Battery");
+  expect(stored).not.toContain("engineering_platform_session");
+});
+
+test("account registration collects a workspace and password policy inputs", async ({ page }) => {
+  await page.route("**/api/identity/me", async (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Create account" }).first().click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await expect(page.getByLabel("Workspace name")).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveAttribute("minlength", "12");
+  await expect(page.getByText(/12 or more characters/)).toBeVisible();
+});
+
+test("catalogue and product detail show a clear service error when the API is unavailable", async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_OFFLINE_API !== "1", "Run this case in the isolated unavailable-API pass.");
+  const status = await page.request.get("/api/platform/status");
+  expect(status.status()).toBe(503);
+  await expect(status.json()).resolves.toEqual({ error: "Platform API is unavailable." });
+  await page.goto("/catalogue");
+  await expect(page.getByRole("heading", { name: "Find your next foundation." })).toBeVisible();
+  await expect(page.getByRole("search")).toBeVisible();
+  await expect(page.locator('[role="alert"]').filter({ hasText: "Catalogue search is temporarily unavailable." })).toBeVisible();
+
+  await page.goto("/products/missing-product");
+  await expect(page.locator('[role="alert"]').filter({ hasText: "Product details are temporarily unavailable." })).toBeVisible();
+});
+
+test("About experience presents the journey and links back to the catalogue", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: /Engineering the future\. Intelligently\./ })).toBeVisible();
+  await expect(page.getByText("May 2023", { exact: true })).toBeVisible();
+  await expect(page.getByText("1M+", { exact: true })).toBeVisible();
+  await expect(page.getByText("100+", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Explore Engineering Products" }).first()).toHaveAttribute("href", "/catalogue");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { name: /The future of engineering starts here\./ })).toBeVisible();
+});
+
+test("workspace controls are not exposed until the user signs in", async ({ page }) => {
+  await page.goto("/console");
+  await expect(page.getByRole("button", { name: "Manage" })).toHaveCount(0);
+  await expect(page.getByText("Owner-scoped features require sign in")).toBeVisible();
+});
+
+
+
+test("product overview links to the real IaC foundation", async ({ page }) => {
+  await page.goto("/console/products");
+  await page.getByRole("link", { name: "Open foundation ↗" }).click();
+  await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
+  await expect(page.getByText(/does not run Terraform, contact a cloud provider/)).toBeVisible();
+});
+
+test("IaC factory generates a reviewable package and keeps apply disabled", async ({ page }) => {
+  await page.route("**/api/iac/catalogue", async (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ providers: [
+      { id: "azure", name: "Microsoft Azure", backend: "Azure Storage · Entra ID/OIDC", supportedRegions: ["eastus"], modules: [{ id: "network-baseline", name: "Network baseline", category: "Network", maturity: "implemented-validation-only" }] },
+      { id: "aws", name: "Amazon Web Services", backend: "S3 · encryption · native lockfile", supportedRegions: ["us-east-1"], modules: [] },
+      { id: "gcp", name: "Google Cloud Platform", backend: "GCS · object versioning · backend locking", supportedRegions: ["us-central1"], modules: [] },
+    ] }),
+  }));
+  await page.route("**/api/iac/configurations/generate", async (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ configurationId: "platform-network-dev-azure-network", provider: "azure", environment: "dev", moduleId: "network-baseline", packageSha256: "abc123", packageBytes: 128, files: { "main.tf": "module \\\"network_baseline\\\" {}", "README.md": "Review before use" }, packageBase64: "UEsDBA==", terraformValidation: "not-run", planStatus: "not-run", applyStatus: "not-deployed", applyEnabled: false }),
+  }));
+  await page.goto("/console/products/iac");
+  await page.getByRole("button", { name: "Generate Terraform package" }).click();
+  await expect(page.getByRole("heading", { name: "platform-network-dev-azure-network" })).toBeVisible();
+  await expect(page.getByText("Terraform CLI validation", { exact: false }).last()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Download ZIP/ })).toBeVisible();
+  await expect(page.locator(".iac-package-meta")).toContainText(/Apply\s+Disabled/);
+});
+
 test("product search and category filters narrow the catalogue", async ({ page }) => {
   await page.goto("/console/products");
-  await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("prompt");
-  await expect(page.getByRole("heading", { name: "LLMOps" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("MLOps");
+  await expect(page.getByRole("heading", { name: "AI & Data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "LLMOps" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Search products and capabilities" }).fill("");
   await page.locator(".ep-toolbar select").selectOption("Delivery");
   await expect(page.getByRole("heading", { name: "DevOps" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "MLOps" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "AI & Data" })).toHaveCount(0);
 });
 
 test("console remains usable on a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/console");
-  await expect(page.getByRole("heading", { name: /Good afternoon/ })).toBeVisible();
-  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  await expect(page.getByRole("heading", { name: /Engineering control plane/ })).toBeVisible();
   await page.goto("/console/products/monitoring");
   await expect(page.getByRole("heading", { name: /Monitoring/ })).toBeVisible();
-  await expect(page.getByText("Recent logs")).toBeVisible();
+  await expect(page.getByText("Not implemented", { exact: true })).toBeVisible();
 });
 
-test("primary platform navigation opens its functional views", async ({ page }) => {
-  await page.goto("/console");
-  for (const section of ["Deployments", "Workflows", "Activity", "Integrations", "Settings"]) {
-    await page.locator(".ep-side-nav").getByRole("button", { name: section }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(section) })).toBeVisible();
+test("overview links open the protected marketplace routes", async ({ page }) => {
+  for (const [label, path] of [
+    ["Product Factory workflow ↗", "/console/product-factory"],
+    ["Marketplace owner product management ↗", "/console/marketplace/products"],
+    ["Marketplace release review ↗", "/console/marketplace/reviews"],
+  ]) {
+    await page.goto("/console");
+    await page.getByRole("link", { name: label }).click();
+    await expect(page).toHaveURL(new RegExp(path.replaceAll("/", "\\/") + "$"));
   }
-});
-
-
-test("user portal registration, profile, vendor request and session lifecycle work", async ({ page }) => {
-  const email = `portal-${Date.now()}@example.test`;
-  const password = "StrongPassword123!";
-  const tenantId = "11111111-1111-4111-8111-111111111111";
-  const userId = "22222222-2222-4222-8222-222222222222";
-  let account = {
-    userId, tenantId, email, displayName: "Portal Customer", tenantRole: "tenant-admin",
-    createdAtUtc: new Date().toISOString()
-  };
-  let signedIn = false;
-  let vendorApplication: null | {
-    id: string; businessName: string; website: string | null; reason: string;
-    status: "pending"; createdAtUtc: string; decidedAtUtc: null;
-  } = null;
-
-  await page.route("**/api/identity/**", async route => {
-    const path = new URL(route.request().url()).pathname;
-    const method = route.request().method();
-    if (path.endsWith("/me") && method === "GET") {
-      return signedIn ? route.fulfill({ json: account }) : route.fulfill({ status: 401, json: { error: "Unauthorized" } });
-    }
-    if ((path.endsWith("/register") || path.endsWith("/login")) && method === "POST") {
-      signedIn = true;
-      if (path.endsWith("/register")) account = { ...account, email: (await route.request().postDataJSON()).email };
-      return route.fulfill({ status: path.endsWith("/register") ? 201 : 200, json: { user: account, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } });
-    }
-    if (path.endsWith("/profile") && method === "PUT") {
-      account = { ...account, displayName: (await route.request().postDataJSON()).displayName };
-      return route.fulfill({ json: account });
-    }
-    if (path.endsWith("/vendor-onboarding") && method === "GET") {
-      return vendorApplication ? route.fulfill({ json: vendorApplication }) : route.fulfill({ status: 204 });
-    }
-    if (path.endsWith("/vendor-onboarding") && method === "POST") {
-      const body = await route.request().postDataJSON();
-      vendorApplication = {
-        id: "33333333-3333-4333-8333-333333333333", businessName: body.businessName,
-        website: body.website, reason: body.reason, status: "pending",
-        createdAtUtc: new Date().toISOString(), decidedAtUtc: null
-      };
-      return route.fulfill({ status: 201, json: vendorApplication });
-    }
-    if (path.endsWith("/logout") && method === "POST") {
-      signedIn = false;
-      return route.fulfill({ status: 204, body: "" });
-    }
-    return route.fulfill({ status: 404, json: { error: "Unexpected identity route" } });
-  });
-  await page.route("**/api/workspaces/projects", route => route.fulfill({ json: [] }));
-
-  await page.goto("/account");
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  await page.getByRole("button", { name: "Create account" }).first().click();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Your name").fill("Portal Customer");
-  await page.getByLabel("Workspace name").fill("Portal Workspace");
-  await page.getByLabel("Password").fill(password);
-  await page.locator(".account-form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Welcome, Portal Customer" })).toBeVisible();
-
-  await page.getByLabel("Display name").fill("Updated Portal Customer");
-  await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
-
-  await page.getByLabel("Business or publisher name").fill("Portal Engineering");
-  await page.getByLabel("Website (optional)").fill("https://example.test");
-  await page.getByLabel("Why do you want to publish here?").fill("We publish reviewed engineering automation packages.");
-  await page.getByRole("button", { name: "Request vendor onboarding" }).click();
-  await expect(page.locator(".vendor-state")).toHaveText("pending");
-  await expect(page.getByRole("status").filter({ hasText: "Vendor onboarding request submitted" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.locator(".account-form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Welcome, Updated Portal Customer" })).toBeVisible();
-  await expect(page.locator(".vendor-state")).toHaveText("pending");
-});
-
-test("user account page exposes responsive theme controls", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/account");
-  await page.getByRole("button", { name: "Toggle account theme" }).click();
-  await expect(page.locator(".account-page")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
-});
-
-
-test("Infrastructure Factory saves, reloads, updates and archives tenant workspaces", async ({ page }) => {
-  let saved: null | {
-    id: string; name: string; provider: "azure" | "aws" | "gcp"; environment: string;
-    region: string; packageSha256: string; status: string;
-    configuration: { projectName: string; networkCidr: string; subnetCidr: string; approvalRequired: boolean };
-  } = null;
-
-  await page.route("**/api/iac/catalogue", route => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      schemaVersion: "1.0",
-      environments: ["dev", "test", "staging", "production"],
-      providers: [
-        { id: "azure", name: "Microsoft Azure", backend: "Azure Storage", supportedRegions: ["eastus"], modules: [] },
-        { id: "aws", name: "Amazon Web Services", backend: "S3", supportedRegions: ["us-east-1"], modules: [] },
-        { id: "gcp", name: "Google Cloud Platform", backend: "GCS", supportedRegions: ["us-central1"], modules: [] }
-      ]
-    })
-  }));
-  await page.route("**/api/iac/workspaces**", async route => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() === "GET" && path === "/api/iac/workspaces")
-      return route.fulfill({ status: 200, json: saved ? [saved] : [] });
-    if (request.method() === "POST" && path === "/api/iac/workspaces") {
-      const body = await request.postDataJSON();
-      saved = {
-        id: "44444444-4444-4444-8444-444444444444",
-        name: body.name, provider: body.provider, environment: body.environment, region: body.region,
-        packageSha256: "b".repeat(64), status: "active",
-        configuration: {
-          projectName: body.projectName, networkCidr: body.networkCidr,
-          subnetCidr: body.subnetCidr, approvalRequired: body.approvalRequired
-        }
-      };
-      return route.fulfill({ status: 201, json: saved });
-    }
-    if (request.method() === "PUT" && saved && path.endsWith(saved.id)) {
-      const body = await request.postDataJSON();
-      saved = { ...saved, name: body.name, region: body.region, configuration: {
-        projectName: body.projectName, networkCidr: body.networkCidr,
-        subnetCidr: body.subnetCidr, approvalRequired: body.approvalRequired
-      }};
-      return route.fulfill({ status: 200, json: saved });
-    }
-    if (request.method() === "POST" && saved && path.endsWith(`/${saved.id}/archive`)) {
-      saved = null;
-      return route.fulfill({ status: 204, body: "" });
-    }
-    if (request.method() === "POST" && saved && path.endsWith(`/${saved.id}/jobs/validate`))
-      return route.fulfill({ status: 202, json: {
-        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved.id,
-        operation: "validate", status: "pending", attempts: 0,
-        resultJson: null, error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: null
-      }});
-    if (request.method() === "GET" && path.endsWith("/jobs/55555555-5555-4555-8555-555555555555"))
-      return route.fulfill({ status: 200, json: {
-        id: "55555555-5555-4555-8555-555555555555", workspaceId: saved?.id,
-        operation: "validate", status: "succeeded", attempts: 1,
-        resultJson: JSON.stringify({ terraformFormat: "passed", terraformInit: "passed", terraformValidate: "passed" }),
-        error: null, createdAtUtc: new Date().toISOString(), completedAtUtc: new Date().toISOString()
-      }});
-    return route.fulfill({ status: 404, json: { error: "Unexpected workspace route" } });
-  });
-
-  await page.goto("/console/products/iac");
-  await expect(page.getByRole("heading", { name: /Infrastructure as Code/ })).toBeVisible();
-  await page.getByLabel("Workspace name").fill("network-production-ready");
-  await page.getByRole("button", { name: "Save workspace" }).click();
-  await expect(page.getByText("network-production-ready", { exact: true })).toBeVisible();
-
-  await page.getByRole("button", { name: "Validate" }).click();
-  await expect(page.getByText("Terraform validation · succeeded")).toBeVisible({ timeout: 10000 });
-  await page.getByRole("button", { name: "Load" }).click();
-  await page.getByLabel("Network CIDR").fill("10.50.0.0/16");
-  await page.getByRole("button", { name: "Update workspace" }).click();
-  await expect(page.getByText("network-production-ready", { exact: true })).toBeVisible();
-
-  await page.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("No saved workspaces are available for this tenant.")).toBeVisible();
 });

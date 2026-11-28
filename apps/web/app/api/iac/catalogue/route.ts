@@ -1,9 +1,12 @@
+import { platformApiBase } from "@/lib/platform-api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
+
   try {
+    const apiBase = platformApiBase();
     const response = await fetch(`${apiBase}/api/iac/catalogue`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),

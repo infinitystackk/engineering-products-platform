@@ -8,7 +8,7 @@ type ModuleCapability = {
   name: string;
   category: string;
   maturity: "implemented-validation-only" | "planned";
-  validationStatus?: "pending-ci" | "passed" | "failed";
+  resourceReference?: string;
   terraformModulePath?: string | null;
 };
 type ProviderCapability = {
@@ -18,46 +18,7 @@ type ProviderCapability = {
   supportedRegions: string[];
   modules: ModuleCapability[];
 };
-type ServiceCatalogue = {
-  providers: ProviderCapability[];
-  implementation?: {
-    repository: string;
-    revision: string;
-    sourcePath: string;
-    status: string;
-    validation: string;
-    moduleCounts: { azure: number; aws: number; gcp: number; total: number };
-    environments: string[];
-    terraformVersion: string;
-    deployment: string;
-  };
-};
-type InfrastructureWorkspace = {
-  id: string;
-  name: string;
-  provider: ProviderId;
-  environment: string;
-  region: string;
-  packageSha256: string;
-  status: string;
-  configuration: {
-    projectName: string;
-    networkCidr: string;
-    subnetCidr: string;
-    approvalRequired: boolean;
-  };
-};
-type InfrastructureValidationJob = {
-  id: string;
-  workspaceId: string;
-  operation: string;
-  status: "pending" | "running" | "succeeded" | "failed";
-  attempts: number;
-  resultJson: string | null;
-  error: string | null;
-  createdAtUtc: string;
-  completedAtUtc: string | null;
-};
+type ServiceCatalogue = { providers: ProviderCapability[] };
 type GeneratedPackage = {
   configurationId: string;
   provider: ProviderId;
@@ -97,27 +58,6 @@ export default function InfrastructureFactory() {
   const [selectedFile, setSelectedFile] = useState("main.tf");
   const [errors, setErrors] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
-  const [workspaceName, setWorkspaceName] = useState("platform-network-dev");
-  const [editingWorkspaceId, setEditingWorkspaceId] = useState<string | null>(null);
-  const [workspaces, setWorkspaces] = useState<InfrastructureWorkspace[]>([]);
-  const [savingWorkspace, setSavingWorkspace] = useState(false);
-  const [workspaceError, setWorkspaceError] = useState("");
-  const [validationJob, setValidationJob] = useState<InfrastructureValidationJob | null>(null);
-  const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
-  const [moduleExport, setModuleExport] = useState<{
-    configurationId: string;
-    moduleIds: string[];
-    packageSha256: string;
-    packageBytes: number;
-    files: Record<string, string>;
-    packageBase64: string;
-    terraformValidation: string;
-    applyStatus: string;
-    applyEnabled: boolean;
-  } | null>(null);
-  const [exportingModules, setExportingModules] = useState(false);
-  const [moduleExportError, setModuleExportError] = useState("");
-  const [moduleExportRequiresLogin, setModuleExportRequiresLogin] = useState(false);
   const selectedProvider = catalogue.providers.find((item) => item.id === provider) ?? fallbackCatalogue.providers[0];
   const fileNames = useMemo(() => packageResult ? Object.keys(packageResult.files).sort() : [], [packageResult]);
 
@@ -134,124 +74,14 @@ export default function InfrastructureFactory() {
         setCatalogueConnected(true);
         const next = data.providers.find((item) => item.id === provider);
         if (next?.supportedRegions?.length) setRegion(next.supportedRegions[0]);
-        setSelectedModuleIds(next?.modules?.slice(0, 3).map((module) => module.id) ?? []);
       })
       .catch(() => { if (active) setCatalogueConnected(false); });
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/iac/workspaces", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401 || response.status === 403) throw new Error("Sign in with a tenant administrator account to manage saved workspaces.");
-        if (!response.ok) throw new Error("Saved infrastructure workspaces are unavailable.");
-        return await response.json() as InfrastructureWorkspace[];
-      })
-      .then((data) => { if (active && Array.isArray(data)) setWorkspaces(data); })
-      .catch((error) => { if (active) setWorkspaceError(error instanceof Error ? error.message : "Saved workspaces are unavailable."); });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!validationJob || (validationJob.status !== "pending" && validationJob.status !== "running")) return;
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch(`/api/iac/workspaces/${validationJob.workspaceId}/jobs/${validationJob.id}`, { cache: "no-store" });
-        if (!response.ok) throw new Error("Validation job status could not be refreshed.");
-        const next = await response.json() as InfrastructureValidationJob;
-        if (active) setValidationJob(next);
-      } catch (error) {
-        if (active) setWorkspaceError(error instanceof Error ? error.message : "Validation job status is unavailable.");
-      }
-    }, 1500);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [validationJob]);
-
-  const refreshWorkspaces = async () => {
-    const response = await fetch("/api/iac/workspaces", { cache: "no-store" });
-    if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Sign in with a tenant administrator account to manage saved workspaces." : "Saved infrastructure workspaces could not be refreshed.");
-    setWorkspaces(await response.json() as InfrastructureWorkspace[]);
-  };
-
-  const saveWorkspace = async () => {
-    setSavingWorkspace(true);
-    setWorkspaceError("");
-    try {
-      const response = await fetch(editingWorkspaceId ? `/api/iac/workspaces/${editingWorkspaceId}` : "/api/iac/workspaces", {
-        method: editingWorkspaceId ? "PUT" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: workspaceName, provider, environment, projectName, region, networkCidr, subnetCidr,
-          approvalRequired: environment === "production" || approvalRequired, projectId: null,
-        }),
-      });
-      const data = await response.json() as InfrastructureWorkspace & { error?: string; errors?: Record<string, string[]> | string[] };
-      if (!response.ok) {
-        const details = data.errors;
-        const message = Array.isArray(details) ? details.join(" ") : details ? Object.values(details).flat().join(" ") : "";
-        setWorkspaceError(message || data.error || "Workspace could not be saved.");
-        return;
-      }
-      setEditingWorkspaceId(data.id);
-      await refreshWorkspaces();
-    } catch (error) {
-      setWorkspaceError(error instanceof Error ? error.message : "Infrastructure workspace API is unavailable.");
-    } finally {
-      setSavingWorkspace(false);
-    }
-  };
-
-  const validateWorkspace = async (workspace: InfrastructureWorkspace) => {
-    setWorkspaceError("");
-    try {
-      const response = await fetch(`/api/iac/workspaces/${workspace.id}/jobs/validate`, { method: "POST" });
-      const data = await response.json() as InfrastructureValidationJob & { error?: string; jobId?: string };
-      if (!response.ok) {
-        setWorkspaceError(data.error || "Terraform validation could not be queued.");
-        return;
-      }
-      setValidationJob(data);
-    } catch (error) {
-      setWorkspaceError(error instanceof Error ? error.message : "Infrastructure validation worker is unavailable.");
-    }
-  };
-
-  const loadWorkspace = (workspace: InfrastructureWorkspace) => {
-    setProvider(workspace.provider);
-    setEnvironment(workspace.environment);
-    setProjectName(workspace.configuration.projectName);
-    setRegion(workspace.region);
-    setNetworkCidr(workspace.configuration.networkCidr);
-    setSubnetCidr(workspace.configuration.subnetCidr);
-    setApprovalRequired(workspace.configuration.approvalRequired);
-    setWorkspaceName(workspace.name);
-    setEditingWorkspaceId(workspace.id);
-    setPackageResult(null);
-    setErrors([]);
-  };
-
-  const archiveWorkspace = async (id: string) => {
-    setWorkspaceError("");
-    try {
-      const response = await fetch(`/api/iac/workspaces/${id}/archive`, { method: "POST" });
-      if (!response.ok) throw new Error("Workspace could not be archived.");
-      if (editingWorkspaceId === id) setEditingWorkspaceId(null);
-      await refreshWorkspaces();
-    } catch (error) {
-      setWorkspaceError(error instanceof Error ? error.message : "Workspace could not be archived.");
-    }
-  };
-
   const chooseProvider = (next: ProviderId) => {
     setProvider(next);
-    setSelectedModuleIds([]);
-    setModuleExport(null);
-    setModuleExportError("");
-    setModuleExportRequiresLogin(false);
     const nextProvider = catalogue.providers.find((item) => item.id === next);
-    setSelectedModuleIds(nextProvider?.modules?.slice(0, 3).map((module) => module.id) ?? []);
     if (nextProvider?.supportedRegions?.length) setRegion(nextProvider.supportedRegions[0]);
     setPackageResult(null);
     setErrors([]);
@@ -292,62 +122,8 @@ export default function InfrastructureFactory() {
     const anchor = document.createElement("a");
     anchor.href = blobUrl;
     anchor.download = `${packageResult.configurationId}.zip`;
-    anchor.style.display = "none";
-    document.body.appendChild(anchor);
     anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-  };
-
-  const exportSelectedModules = async () => {
-    if (selectedModuleIds.length === 0 || selectedModuleIds.length > 3) return;
-    setExportingModules(true);
-    setModuleExportError("");
-    setModuleExportRequiresLogin(false);
-    setModuleExport(null);
-    try {
-      const response = await fetch("/api/iac/modules/demo-export", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          schemaVersion: "1.0",
-          provider,
-          environment,
-          projectName,
-          region,
-          selectedModules: selectedModuleIds,
-        }),
-      });
-      const data = await response.json() as typeof moduleExport & { errors?: string[] };
-      if (response.status === 401 || response.status === 403) {
-        setModuleExportRequiresLogin(true);
-        setModuleExportError("Sign in with your customer account before downloading the free demo.");
-        return;
-      }
-      if (!response.ok || !data || !("packageBase64" in data) || !data.packageBase64) {
-        setModuleExportError(data?.errors?.join(" ") || "Selected Terraform modules could not be exported.");
-        return;
-      }
-      setModuleExport(data);
-    } catch (error) {
-      setModuleExportError(error instanceof Error ? error.message : "Infrastructure module export is unavailable.");
-    } finally {
-      setExportingModules(false);
-    }
-  };
-
-  const downloadModuleExport = () => {
-    if (!moduleExport) return;
-    const bytes = Uint8Array.from(atob(moduleExport.packageBase64), (character) => character.charCodeAt(0));
-    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
-    const anchor = document.createElement("a");
-    anchor.href = blobUrl;
-    anchor.download = `${moduleExport.configurationId}.zip`;
-    anchor.style.display = "none";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    URL.revokeObjectURL(blobUrl);
   };
 
   return <div className="ep-content iac-factory">
@@ -355,7 +131,7 @@ export default function InfrastructureFactory() {
       <div>
         <div className="ep-eyebrow"><i/> INFRASTRUCTURE FACTORY / CONFIGURE & GENERATE</div>
         <h1>Infrastructure as Code<span className="ep-green">.</span></h1>
-        <p>Export the complete pinned provider source first. The network-baseline wizard is a separate, optional starter package and is not the full Infrastructure product.</p>
+        <p>Generate a provider-native network package with remote-state configuration for review.</p>
       </div>
       <span className="ep-badge warning">Configuration only · no cloud execution</span>
     </div>
@@ -365,17 +141,6 @@ export default function InfrastructureFactory() {
       <span>The API validates inputs and creates a downloadable Terraform package. It does not run Terraform, contact a cloud provider, create state storage, or deploy resources.</span>
     </div>
 
-    {catalogue.implementation && <section className="ep-panel" aria-label="Integrated multi-cloud Terraform implementation">
-      <div className="ep-panel-head">
-        <div><span className="ep-eyebrow">MULTI-CLOUD TERRAFORM SOURCE</span><h2>{catalogue.implementation.moduleCounts.total} reusable module directories</h2></div>
-        <span className="ep-badge warning">Integrated · validation pending</span>
-      </div>
-      <p>Provider root compositions and isolated dev, QA, staging and production examples are linked into this platform. Terraform CLI validation is still pending; no cloud deployment is enabled.</p>
-      <p className="ep-helper">Catalogue: Azure {catalogue.implementation.moduleCounts.azure} · AWS {catalogue.implementation.moduleCounts.aws} · Google Cloud {catalogue.implementation.moduleCounts.gcp} modules</p>
-      <p><small>Terraform {catalogue.implementation.terraformVersion} · {catalogue.implementation.environments.join(" / ")} · deployment {catalogue.implementation.deployment}</small></p>
-      <a href={catalogue.implementation.repository} target="_blank" rel="noreferrer">Open Terraform source repository ↗</a>
-    </section>}
-
     <div className="iac-provider-grid" role="group" aria-label="Cloud provider">
       {catalogue.providers.map((item) => <button key={item.id} type="button" className={`iac-provider-card ${provider === item.id ? "selected" : ""}`} aria-pressed={provider === item.id} onClick={() => chooseProvider(item.id)}>
         <span className="iac-provider-mark">{item.id === "azure" ? "A" : item.id === "aws" ? "a" : "G"}</span>
@@ -384,39 +149,10 @@ export default function InfrastructureFactory() {
       </button>)}
     </div>
 
-    <section className="ep-panel iac-capabilities" id="iac-source-export">
-      <div className="ep-panel-head"><div><span className="ep-eyebrow">FREE DEMO DOWNLOAD · {catalogueConnected ? "PINNED SOURCE" : "CATALOGUE OFFLINE"}</span><h2>{selectedProvider.name} service modules</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Source catalogue connected" : "API offline"}</span></div>
-      <p>Choose up to three reusable service modules for a free demo ZIP. The API enforces this limit and excludes the full provider root and paid source bundle.</p>
-      <div className="ep-action-row">
-        <span className="ep-helper">{selectedModuleIds.length} of 3 free demo modules selected</span>
-        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds(selectedProvider.modules.slice(0, 3).map((module) => module.id))}>Select 3 demo modules</button>
-        <button className="ep-secondary" type="button" onClick={() => setSelectedModuleIds([])}>Clear</button>
-        <button className="ep-primary" type="button" onClick={exportSelectedModules} disabled={exportingModules || selectedModuleIds.length === 0 || selectedModuleIds.length > 3}>{exportingModules ? "Preparing demo ZIP…" : "Download free demo"} ↓</button>
-      </div>
-      {moduleExportError && <div className="iac-errors" role="alert">{moduleExportError}{moduleExportRequiresLogin && <> <a href="/account?returnTo=%2Fconsole%2Fproducts%2Fiac">Sign in or create an account ↗</a></>}</div>}
-      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}>
-        <label className="iac-module-select"><input type="checkbox" checked={selectedModuleIds.includes(module.id)} onChange={(event) => setSelectedModuleIds((current) => event.target.checked ? (current.length < 3 ? [...current, module.id] : current) : current.filter((id) => id !== module.id))}/><span><strong>{module.name}</strong><small>{module.category}{module.terraformModulePath ? ` · ${module.terraformModulePath}` : ""}</small></span></label>
-        <span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? (module.validationStatus === "passed" ? "Validated" : "Source integrated · validation pending") : "Planned"}</span>
-      </article>) : <article><span><strong>Module catalogue unavailable</strong><small>Connect the API and load the pinned Terraform source catalogue.</small></span></article>}</div>
-      <p className="ep-disclaimer">The free archive contains only the selected module directories and a review scaffold. It does not include the complete provider root, full environment bundle, payment entitlement or deployment capability. Source integration does not mean Terraform validation has passed.</p>
-      <div className="ep-panel-head" style={{ marginTop: 24 }}>
-        <div><span className="ep-eyebrow">FULL PROVIDER BUNDLE · UNAVAILABLE</span><h3>Complete {selectedProvider.name} provider template</h3><p>All provider modules, original root composition, typed inputs, backend examples and environment configurations.</p></div>
-        <span className="ep-badge neutral">Disabled for MVP</span>
-      </div>
-      <p className="ep-helper">This MVP provides free demo module exports only. Paid bundles and checkout are disabled.</p>
-      {moduleExport && <div className="iac-generated-package" aria-live="polite">
-        <div className="ep-panel-head"><div><span className="ep-eyebrow">FREE DEMO MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
-        <p>{moduleExport.moduleIds.length} source modules · SHA-256 <code>{moduleExport.packageSha256}</code></p>
-        <p>Archive root: terraform-iac/ · Terraform validation: not run · apply: disabled</p>
-        <div className="iac-file-list">{Object.keys(moduleExport.files).sort().map((file) => <small key={file}>{file}</small>)}</div>
-      </div>}
-    </section>
-
     <div className="iac-workbench-grid">
       <form className="ep-panel iac-form" onSubmit={generate}>
-        <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION WIZARD</span><h2>Network baseline starter</h2></div><span className="ep-badge warning">Starter package · not full provider source</span></div>
+        <div className="ep-panel-head"><div><span className="ep-eyebrow">CONFIGURATION WIZARD</span><h2>Network baseline</h2></div><span className="ep-badge success">Implemented · validation-only</span></div>
         <div className="iac-field-grid">
-          <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} required maxLength={120}/></label>
           <label>Environment<select value={environment} onChange={(event) => { setEnvironment(event.target.value); if (event.target.value === "production") setApprovalRequired(true); }}>
             <option value="dev">Development</option><option value="test">Test / QA</option><option value="staging">Staging / UAT</option><option value="production">Production</option>
           </select></label>
@@ -427,11 +163,7 @@ export default function InfrastructureFactory() {
         </div>
         <div className="iac-state-summary"><span className="ep-eyebrow">REMOTE STATE CONFIGURATION</span><strong>{selectedProvider.backend}</strong><code>{projectName || "project"}/{environment}/network.tfstate</code><small>Example config only. Backend storage, identity, encryption and access policies must be provisioned separately.</small></div>
         <label className="iac-approval"><input type="checkbox" checked={environment === "production" || approvalRequired} disabled={environment === "production"} onChange={(event) => setApprovalRequired(event.target.checked)}/><span><strong>Require human approval for production</strong><small>This records the requested gate in the generated package. Approval execution is not implemented.</small></span></label>
-        <div className="ep-action-row">
-          <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating starter…" : "Generate network starter"}<span>↗</span></button>
-          <button className="ep-secondary" type="button" onClick={saveWorkspace} disabled={savingWorkspace}>{savingWorkspace ? "Saving…" : editingWorkspaceId ? "Update workspace" : "Save workspace"}</button>
-        </div>
-        {workspaceError && <div className="iac-errors" role="alert">{workspaceError}</div>}
+        <button className="ep-primary" type="submit" disabled={generating} aria-busy={generating}>{generating ? "Generating package…" : "Generate Terraform package"}<span>↗</span></button>
         {errors.length > 0 && <div className="iac-errors" role="alert"><strong>Configuration was not generated</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
       </form>
 
@@ -461,22 +193,11 @@ export default function InfrastructureFactory() {
       </div>
     </div>
 
-    <section className="ep-panel iac-saved-workspaces">
-      <div className="ep-panel-head"><div><span className="ep-eyebrow">PERSISTED TENANT WORKSPACES</span><h2>Saved infrastructure configurations</h2></div><span className="ep-badge">{workspaces.length} active</span></div>
-      {workspaces.length ? <div className="iac-capability-list">{workspaces.map((workspace) => <article key={workspace.id}>
-        <span><strong>{workspace.name}</strong><small>{providerLabels[workspace.provider]} · {workspace.environment} · {workspace.region} · SHA-256 {workspace.packageSha256.slice(0, 12)}…</small></span>
-        <span className="ep-action-row"><button className="ep-secondary" type="button" onClick={() => loadWorkspace(workspace)}>Load</button><button className="ep-secondary" type="button" onClick={() => validateWorkspace(workspace)} disabled={validationJob?.workspaceId === workspace.id && (validationJob.status === "pending" || validationJob.status === "running")}>Validate</button><button className="ep-secondary" type="button" onClick={() => archiveWorkspace(workspace.id)}>Archive</button></span>
-      </article>)}</div> : <p className="ep-helper">No saved workspaces are available for this tenant. Save the current validated configuration to create one.</p>}
-      {validationJob && <div className="iac-validation-result" role="status" aria-live="polite">
-        <strong>Terraform validation · {validationJob.status}</strong>
-        <small>Job {validationJob.id} · attempt {validationJob.attempts}</small>
-        {validationJob.error && <p role="alert">{validationJob.error}</p>}
-        {validationJob.resultJson && <pre>{validationJob.resultJson}</pre>}
-      </div>}
-      <p className="ep-disclaimer">Validation runs in a separate non-privileged worker container with no cloud credentials. It executes terraform fmt, init with backend disabled, and validate only. Plan, apply, destroy and cloud API access are not enabled.</p>
+    <section className="ep-panel iac-capabilities">
+      <div className="ep-panel-head"><div><span className="ep-eyebrow">SERVICE CATALOGUE · {catalogueConnected ? "API DATA" : "LOCAL CAPABILITY SUMMARY"}</span><h2>{selectedProvider.name} capabilities</h2></div><span className={`ep-badge ${catalogueConnected ? "success" : "warning"}`}>{catalogueConnected ? "Connected" : "API offline"}</span></div>
+      <div className="iac-capability-list">{selectedProvider.modules.length ? selectedProvider.modules.map((module) => <article key={module.id}><span><strong>{module.name}</strong><small>{module.category}{module.resourceReference ? ` · ${module.resourceReference}` : ""}</small></span><span className={`ep-badge ${module.maturity === "implemented-validation-only" ? "success" : "neutral"}`}>{module.maturity === "implemented-validation-only" ? "Implemented · validation-only" : "Planned"}</span></article>) : <article><span><strong>Network baseline</strong><small>Native VNet / VPC / VPC Network + private subnet module</small></span><span className="ep-badge success">Implemented · validation-only</span></article>}</div>
+      <p className="ep-disclaimer">Only network-baseline has a Terraform module today. Other services are roadmap entries, not deployable modules. {catalogueConnected ? "The catalogue API supplies the detailed provider capability map." : "Connect the API to load the full provider catalogue."}</p>
     </section>
-
-
 
     {packageResult && <section className="ep-panel iac-generated-package" aria-live="polite">
       <div className="ep-panel-head"><div><span className="ep-eyebrow">GENERATED PACKAGE · {packageResult.packageBytes.toLocaleString()} BYTES</span><h2>{packageResult.configurationId}</h2></div><button className="ep-primary" type="button" onClick={download}>Download ZIP <span>↓</span></button></div>

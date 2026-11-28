@@ -30,18 +30,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["name", "type", "enabled"],
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "type": { "const": "deploy" },
-                "enabled": { "const": true }
-              },
-              "required": ["type", "enabled"]
-            },
-            "then": { "required": ["environment"] }
-          }
-        ],
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 80 },
           "type": { "enum": ["validate", "build", "test", "package", "scan", "deploy"] },

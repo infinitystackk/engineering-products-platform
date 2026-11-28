@@ -1,10 +1,8 @@
 # Demo Guide — Localhost Development
 
-## Multi-cloud Infrastructure Factory
+## IaC configuration generation
 
-Open **Infrastructure as Code** in the engineering console at http://localhost:3000/console/products/iac. Select Azure, AWS or Google Cloud, choose an environment and supported region, and enter a project slug plus a private network/subnet CIDR. Generate the network-baseline Terraform ZIP, inspect the file preview and SHA-256 digest, then download the package.
-
-The factory is configuration-only: generation is performed offline by the API. It does not call cloud APIs, run Terraform, create remote state storage, execute a plan, request/execute an approval, apply or destroy resources. The backend file is an example with placeholders; bootstrap and secure the backend separately. Run Terraform CLI validation and a protected plan in an isolated review environment before any real use. Only network-baseline is implemented; other catalogue entries are planned. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
+Open **Infrastructure as Code** in the console to select Azure, AWS or Google Cloud and configure a development, test, staging or production network baseline. With the API running, the workspace validates the input and returns a downloadable Terraform ZIP with a file preview. Generation is offline and does not call Terraform or a provider. The generated backend file is a placeholder example; state storage must be separately bootstrapped. Terraform CLI validation and plan/apply are not performed. See [Infrastructure Factory scope](infrastructure/terraform/INFRASTRUCTURE_FACTORY.md).
 
 ## Prerequisites
 
@@ -33,15 +31,12 @@ The Compose setup consumes:
 - API connection string is constructed from the PostgreSQL variables in Compose.
 - Frontend uses `PLATFORM_API_URL=http://api:8080` inside the demo network.
 
-## Validate and start integrated demo
+## Start integrated demo
 
 ```sh
-make demo-config
 make demo-up
 make demo-ps
 ```
-
-`make demo-config` validates the merged base and demo Compose files before startup. The API and storefront ports bind to loopback by default; set `API_HOST_BIND` or `WEB_HOST_BIND` explicitly only if you intend to expose the demo on another interface.
 
 Expected URLs (intended endpoints; **not confirmed running during handover**):
 - Storefront: http://localhost:3000/
@@ -67,12 +62,9 @@ Other useful commands:
 
 ```sh
 make help
-make setup
 make compose-config
-make demo-config
-make db-up       # starts only PostgreSQL
+make db-up
 make db-ps
-make db-shell    # uses the container's configured database/user
 make api-test
 ```
 
@@ -132,6 +124,18 @@ The storefront currently has a read-only catalogue and portfolio. Product detail
 ## Credentials and security
 
 No passwords or tokens are documented. Do not use the placeholder password outside isolated local development. No production login/payment credentials exist in the demo. Keep secrets in local ignored `.env` or approved secret managers, never in tracked files.
+
+## Current account and catalogue capabilities — 2026-11-25
+
+- `/account` offers Development-only registration/login and sign-out through same-origin BFF routes. Passwords are hashed by ASP.NET Identity; signed short-lived JWTs are held in HTTP-only cookies. Production local-password endpoints return 503 until OIDC is configured.
+- Signed-in tenant administrators can create, update and archive persisted projects/environments from the console. A different tenant receives 404 for another tenant's project IDs.
+- `/catalogue` supports published-only search, category, currency, sorting and pagination. Product detail pages show current release metadata and SHA-256 evidence.
+- The workspace console's nine product cards still contain sample data and simulated actions except the wired IaC package generator. This is visibly demo behavior, not a live operational integration.
+- Customer account recovery, invitations, OIDC/SSO, cart/checkout, payments, orders, entitlements, package quarantine/approval, and customer downloads are not implemented. No successful payment is simulated.
+
+## About experience — 2026-11-25
+
+The public `/about` page presents the platform's May 2023 starting point, the owner-supplied figures of 1M+ downloads and 100+ services delivered, and its unified ecosystem mission and vision. AI and automation capabilities are explicitly framed as a direction under development; the page links to the actual `/catalogue` route. Motion is CSS-only, restrained, and disabled when reduced motion is requested. The local Playwright browser could not be extracted on this host, so responsive browser verification remains pending.
 
 ## Verification update — 2026-11-06
 

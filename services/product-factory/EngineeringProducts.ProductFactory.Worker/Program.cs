@@ -9,6 +9,22 @@ internal static class Program
     public static async Task<int> Main(string[] args)
     {
         var seedDemo = args.Length > 0 && args[0] == "--seed-demo";
+        var seedDeliveryCandidates = args.Length == 1 && args[0] == "--seed-delivery-candidates";
+        var verifyDeliveryCandidates = args.Length == 1 && args[0] == "--verify-delivery-candidates";
+        if (seedDeliveryCandidates || verifyDeliveryCandidates)
+        {
+            try
+            {
+                if (seedDeliveryCandidates) await DeliveryCandidateSeeder.SeedAsync();
+                else await DeliveryCandidateSeeder.VerifyOnlyAsync();
+                return 0;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"Delivery candidate registration failed: {exception.Message}");
+                return 1;
+            }
+        }
         var expectedArgs = seedDemo ? 4 : 3;
         if (args.Length != expectedArgs || (args.Length == 1 && args[0] is "-h" or "--help"))
         {

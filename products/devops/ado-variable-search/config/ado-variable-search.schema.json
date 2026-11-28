@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-products.invalid/schemas/ado-variable-search.v1.schema.json",
+  "title": "Azure DevOps variable search configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["organization", "projects", "searchTerm", "matchMode", "caseSensitive", "includeRepositoryYaml", "authMode", "outputFormat"],
+  "properties": {
+    "organization": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "projects": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 }, "uniqueItems": true },
+    "repositories": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 }, "uniqueItems": true },
+    "yamlPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 1024 }, "uniqueItems": true },
+    "searchTerm": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "matchMode": { "enum": ["exact", "pattern"] },
+    "caseSensitive": { "type": "boolean" },
+    "includeRepositoryYaml": { "type": "boolean" },
+    "authMode": { "enum": ["environment-token", "azure-cli", "pat"] },
+    "outputFormat": { "enum": ["json", "csv"] },
+    "outputPath": { "type": ["string", "null"], "maxLength": 1024 }
+  }
+}

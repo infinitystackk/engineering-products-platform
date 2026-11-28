@@ -1,6 +1,0 @@
-FROM alpine:3.22
-RUN apk add --no-cache squid && mkdir -p /tmp/squid && chown -R squid:squid /tmp/squid
-COPY squid.conf /etc/squid/squid.conf
-USER squid
-EXPOSE 3128
-ENTRYPOINT ["squid", "-N", "-f", "/etc/squid/squid.conf"]

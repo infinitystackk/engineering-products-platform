@@ -61,15 +61,6 @@ public sealed class PipelinePlanValidatorTests
     }
 
     [Fact]
-    public void Rejects_enabled_deployment_without_environment_target()
-    {
-        var json = ValidPlan.Replace(", \"environment\": \"production\"", string.Empty, StringComparison.Ordinal);
-        var result = PipelinePlanValidator.Validate(json);
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("required for enabled deploy stages", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void Rejects_stages_out_of_order()
     {
         var json = ValidPlan

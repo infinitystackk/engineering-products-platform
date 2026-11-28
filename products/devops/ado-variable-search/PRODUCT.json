@@ -1,0 +1,81 @@
+{
+  "slug": "ado-variable-search",
+  "name": "Search for a Specific Variable Across All Azure DevOps Pipelines",
+  "manifestSchemaVersion": "1.0",
+  "version": "1.0.7",
+  "status": "tested-candidate-unpublished",
+  "problem": "Engineers need a safe, auditable way to locate variable names and references across the Azure DevOps projects and pipeline resources their identity can read.",
+  "summary": "Read-only PowerShell 7 CLI that discovers accessible projects, build definitions and variable groups, matches names, and emits completeness-aware JSON or CSV results without exposing variable values.",
+  "technologies": ["PowerShell 7+", "Azure DevOps REST API 7.1", "Microsoft Entra ID", "Pester 5"],
+  "platforms": ["Azure DevOps Services", "Linux", "macOS", "Windows"],
+  "domains": {
+    "devops": { "status": "IMPLEMENTED", "solutions": ["pipeline-variable-search"] }
+  },
+  "solutions": [
+    {
+      "id": "pipeline-variable-search",
+      "productId": "ado-variable-search",
+      "domain": "devops",
+      "category": "pipeline-governance",
+      "name": "Azure DevOps Pipeline Variable Search",
+      "entrypoint": "Search-AdoPipelineVariables.ps1",
+      "description": "Search accessible Azure DevOps build definitions and project variable groups for matching variable names, with optional pipeline YAML inspection.",
+      "about": "Azure DevOps Pipeline Variable Search is a PowerShell 7 read-only tool for locating variable definitions, references, and variable-group associations across the Azure DevOps Services projects available to an engineer's identity. It supports project filters, exact or bounded regular-expression matching, case sensitivity, and JSON/CSV reports with human-readable summaries, execution metadata, and per-resource inspection status. Optional repository scanning reads only each discovered YAML pipeline's configured YAML path, using Code Read permission. The solution reports variable names and secret-variable metadata without reading, searching, or exporting secret values. It requires PowerShell 7.2 or newer and least-privilege Azure DevOps Project/Team Read, Build Read, and Library Read access; repository YAML inspection also requires Code Read. It cannot bypass permissions, recursively resolve templates, enumerate every repository file by default, inspect classic Release pipelines, determine runtime-expanded values, or read Key Vault contents. Inaccessible resources are reported and make coverage partial. This implementation targets Azure DevOps Services and does not claim Azure DevOps Server, AWS, or GCP integration. The package remains a private, unpublished implementation candidate; external organization behavior and malware scanning are not verified.",
+      "problemStatement": "Variable ownership and references are difficult to trace across many projects and pipeline definitions, while secret values must remain undisclosed.",
+      "engineeringImpact": "Provides a repeatable read-only inventory with explicit scan completeness, source classification, permission errors and safe value omission.",
+      "targetUsers": ["Azure DevOps administrators", "Platform engineers", "Security engineers", "Pipeline maintainers"],
+      "useCases": ["Locate a variable before renaming it", "Inventory secret-variable metadata without reading values", "Find variable references in configured pipeline YAML files"],
+      "technologies": ["PowerShell 7+", "Azure DevOps REST API 7.1", "Pester 5", "JSON", "CSV"],
+      "platforms": ["Azure DevOps Services", "Linux", "macOS", "Windows"],
+      "clouds": ["azure", "cloud-neutral"],
+      "cloudCompatibility": {
+        "exportCompatibleProviders": [],
+        "nativeProviders": ["azure"],
+        "notes": "The target APIs are Azure DevOps Services; this is not an AWS/GCP integration and does not support Azure DevOps Server compatibility claims. Local execution is portable PowerShell but service discovery is Azure DevOps-specific."
+      },
+      "environments": ["local-cli", "azure-pipelines", "github-actions-validation"],
+      "prerequisites": ["PowerShell 7.2 or newer", "Azure DevOps Services organization", "Identity added to the organization with least-privilege project and build read access", "Code Read permission only when repository YAML scanning is enabled"],
+      "authentication": {
+        "mode": "Microsoft Entra bearer token via Azure CLI/environment; short-lived PAT fallback",
+        "status": "implemented",
+        "requirements": ["For Entra, sign in using Azure CLI with an identity already added to the target Azure DevOps organization, or supply a short-lived ADO_ACCESS_TOKEN.", "Azure Pipelines can use an Azure DevOps resource service connection with workload identity federation and AzureCLI@2 to obtain an Entra token.", "GitHub Actions OIDC is not automatically accepted by Azure DevOps; configure a real Entra federated identity and organization membership before using an externally acquired token."],
+        "iamPermissions": ["Project and team discovery: Project and Team Read", "Build definition discovery/configuration: Build Read", "Variable groups: Library Read", "Optional YAML content: Code Read", "No write permission is requested"],
+        "secretReferences": ["ADO_ACCESS_TOKEN environment variable (short-lived bearer token)", "ADO_PAT environment variable (fallback; use a secure secret provider)"]
+      },
+      "configuration": {
+        "schemaPath": "config/ado-variable-search.schema.json",
+        "validationMethod": "Strict PowerShell validation for required fields, organization URL, exact/pattern mode, regex timeout and output format; schema is included for CI and external JSON Schema validators.",
+        "notApplicableReason": "Not applicable: the solution uses validated configuration rather than an infrastructure deployment manifest."
+      },
+      "execution": {
+        "method": "PowerShell CLI with read-only REST GET requests",
+        "modes": ["validate", "configure", "plan", "execute", "verify"],
+        "commands": ["pwsh ./Search-AdoPipelineVariables.ps1 -Operation plan -Organization contoso -SearchTerm APP_KEY", "pwsh ./Search-AdoPipelineVariables.ps1 -Operation execute -ConfigurationFile ./config/ado-variable-search.example.json"],
+        "dryRun": true,
+        "outputs": ["JSON scan report with status and completeness metadata", "CSV match rows", "Human-readable summary", "Structured sanitized errors"],
+        "exitCodes": { "0": "completed or command validated", "1": "scan failed", "2": "scan partially completed", "3": "invalid configuration or execution error" }
+      },
+      "deploymentModel": ["local-cli", "read-only-ci-job"],
+      "infrastructure": { "status": "not-applicable", "dependencies": [], "files": [], "notApplicableReason": "The solution is a read-only CLI and provisions no Azure resources, agents, databases, or persistent services." },
+      "pipelines": {
+        "githubActions": { "status": "implemented", "files": [".github/workflows/validate.yml", ".github/workflows/ado-variable-search-validation.yml"], "scope": "The packaged workflow is reusable after placement in a repository .github/workflows directory; the root workflow runs lint/tests and builds/verifies the private candidate package with no Azure credentials or production execution." },
+        "azureDevOps": { "status": "implemented", "files": ["azure-pipelines.yml"], "scope": "Runs PowerShell lint, Pester fixtures, configuration/manifest checks and package delivery validation. Optional external integration is disabled unless explicitly configured for a dedicated test organization." }
+      },
+      "monitoring": { "status": "not-applicable", "assets": [], "notApplicableReason": "Not applicable: this is a finite one-shot CLI. It emits structured duration, API error counts, permission failures, skipped resources and scan completeness in its report; it is not a daemon requiring service metrics or dashboards." },
+      "securityControls": ["Read-only REST GET requests only", "Secret values are never included in results or reports", "Authentication comes only from protected environment/secure identity providers", "API error bodies are suppressed", "Retries and regex evaluation are bounded", "Output files refuse overwrite", "Repository YAML scanning is opt-in and requires Code Read"],
+      "testCommands": ["pwsh -NoProfile -Command \"Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force; Invoke-Pester -Path tests -CI\""],
+      "testFiles": ["tests/AdoVariableSearch.Tests.ps1"],
+      "documentation": ["README.md", "INSTALLATION.md", "USAGE.md", "CONFIGURATION.md", "SECURITY.md", "TROUBLESHOOTING.md", "docs/architecture.md", "docs/operations-runbook.md"],
+      "version": "1.0.7",
+      "compatibility": { "runtime": "PowerShell 7.2+", "operatingSystems": ["Windows", "Linux", "macOS"], "testedVersions": ["PowerShell 7.7.0", "Pester 6.2.0", "PSScriptAnalyzer 1.25.0"] },
+      "package": { "location": "ado-variable-search-1.0.7.zip", "checksumReference": "artifacts/delivery-products/SHA256SUMS", "sbomStatus": "generated", "sbomReference": "sbom/ado-variable-search-1.0.7.spdx.json" },
+      "status": "PACKAGE_VALIDATED",
+      "verification": { "sourceTests": "PASS", "packageTests": "PASS", "integration": "NOT_VERIFIED", "externalDeployment": "NOT_APPLICABLE", "securityScan": "NOT_SCANNED", "evidence": ["18 Pester fixture tests passed under PowerShell 7.7.0 with Pester 6.2.0; PSScriptAnalyzer 1.25.0 reported no warnings or errors (17 information suggestions only).", "No Azure DevOps organization was accessed; external authentication and discovery remain NOT_VERIFIED. Malware scanning remains NOT_SCANNED."] }
+    }
+  ],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "Search-AdoPipelineVariables.ps1",
+  "license": "MIT"
+}

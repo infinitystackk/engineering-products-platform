@@ -1,110 +1,200 @@
 # Next Task
 
-## Current repository state — 2026-11-07
+Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
-- Repository: `Ravi-kumar532/engineering-products-platform`
-- Integration branch: `develop`
-- IaC integration merge commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1` (subsequent commits update tracking documentation)
-- Stable branch: `main`; do not promote to main or deploy production without explicit owner approval.
-- PRs #11, #13, #15, #16, #18, #19 and #20 are merged into `develop`.
-- PR #10 remains closed without merge. Its unique IaC factory slice was selectively reconciled through PR #20; its old branch is preserved pending final branch-cleanup audit.
-- PR #12 and PR #17 remain separate documentation branches; review their current diffs before integrating anything.
-- User Portal (Prompt 09) and Admin Portal foundation (Prompt 10) are integrated.
+## Completed milestone: identity foundation
 
-## Latest completed milestone — Multi-cloud Infrastructure Factory
+The branch now has tenant and user persistence, password hashing, short-lived signed HTTP-only sessions, tenant-admin authorization, security audit events, rate-limited Development-only password registration/login, and a same-origin account page. API and frontend tests exercise registration, login, cookie auth, role-protected tenant access, weak-password rejection and production route gating. Production requires a configured signing key and does not enable local password endpoints. OIDC/SSO, account recovery, email verification, MFA, invitations, revocation and tenant switching remain open.
 
-PR #20: https://github.com/Ravi-kumar532/engineering-products-platform/pull/20
+## Completed milestone: tenant workspace API
 
-- Merged commit: `1742c4da3480a9ca4d95e9cea317e622ba9505f1`.
-- Tested PR head: `13ece18917e812368b92cc61a13858f7dec36e48`.
-- API catalogue and offline deterministic Terraform ZIP generation for Azure, AWS and GCP network-baseline.
-- Strict configuration validation, private CIDR containment, credential/unknown-field rejection, production approval-flag requirement, SHA-256 evidence and generated-file preview.
-- Same-origin BFF routes, interactive factory UI and generator tests.
-- CI passed: API/PostgreSQL/migrations/Compose [42369339999](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339999), Terraform Azure/AWS/GCP [42369339916](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339916), frontend and Admin Portal [42369339955](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42369339955).
+The API supports persisted project list/detail/create/update/archive and environment list/create/update/archive. Tenant scope comes only from the signed session, and cross-tenant reads and writes return 404. The PostgreSQL migration and 74 API tests passed in hosted CI run [42289581701](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/42289581701).
 
-This is a configuration-generation slice, not a production provisioning system. Terraform CLI validation, plan/apply, executable approval gates, remote-state bootstrap, cost, inventory and drift remain unimplemented. No cloud resources were provisioned.
+## Current `main` update — 2026-11-25
 
-## Next task
+The account page, tenant-scoped workspace API/UI, IaC network package generator, catalogue search/details, pricing, currency and integrity display are now integrated on `main`. API tests cover session behavior, workspace isolation and the published-only catalogue. A local PostgreSQL 16 test database has been migrated and the EF model snapshot is consistent.
 
-Continue Prompt 19 — Complete Admin Operations. The current branch `feat/admin-operations` adds a role-protected, read-only Operations workspace and API inventory for database connectivity, persisted worker job states, integration metadata and artifact record counts. Secret material and integration configuration are not exposed. Backup state is explicitly unknown; no backup provider is integrated.
+### Product Factory local vertical slice — 2026-11-25
 
-This is only the first operational visibility slice, not Prompt 19 completion. Remaining work, in dependency order:
-1. Product and catalogue administration beyond existing vendor/listing moderation: lifecycle/configuration, version/release review and safe disable/restore.
-2. Marketplace order/refund ledger and sandbox payment reconciliation with signed webhook verification, idempotency and immutable audit evidence; do not activate live payments.
-3. Finance-admin payout review/approval with separation of duties, immutable payout ledger and no automatic transfer execution.
-4. Integration lifecycle: provider connection tests, credential rotation/revocation and audit; keep secret values in the vault.
-5. Worker controls only after a durable queue, atomic leases, retry policy, cancellation and idempotency are implemented.
-6. Backup schedules, retention, restore verification, database/storage capacity and health reporting backed by actual configured infrastructure.
-7. Complete Admin Portal workflows, API authorization matrix, automated API/Playwright coverage, integrated demo and docs; only mark complete after CI passes on the exact PR head.
+The public GitHub issue research flow, tenant-persisted evidence, rules-based validation, operator-entered weighted scoring, human-authored solution proposals, and one fixed-template package draft are implemented and demonstrated in a real local Codex browser at `/console/product-factory`. The app created and persisted public evidence, validated one low-confidence finding without overstating it, stored score 40, saved a human-authored proposal, passed all four template tests, inspected the ZIP/manifest and persisted a private `$5.00 USD` draft with SHA-256. No AI provider was configured or called. The proposal and package are not claimed to reconcile live worker state; the template performs issue CSV summaries.
 
-Do not rebuild the existing User/Admin Portal foundations or repeat the IaC factory work. Keep PR #24 Kubernetes work separate until its CI and live Kind gates are satisfied; do not claim Kubernetes is integrated from its open PR.
+The additive migration was applied to local disposable PostgreSQL `engineering_products_test`; EF reports no pending model changes. The API and web processes remain available locally at ports 8080 and 3000. Final verification passed: API build and 79/79 tests, template 4/4 tests, TypeScript check, Next.js production build, `git diff --check`, migration schema/history query, generated ZIP checksum and archive test. Codex browser demo confirmed persistence after reload, authenticated draft download and audited transition to `PendingApproval`; no publish action exists.
 
-## Safety and execution
+### Five standalone product packages — 2026-11-25
 
-- Preserve existing branches, commits, pull requests, migrations and data until each branch is proven fully integrated and no dependent work remains.
-- Never force-push, reset, clean, or delete `main` or `develop`.
-- Do not merge to `main`.
-- Do not activate live payments, provision paid cloud resources, perform destructive infrastructure operations or deploy production without explicit approval.
-- Record only verified tests and hosted CI results. Clearly label simulations and configuration-only workflows.
+Five local Python CLI packages were assembled and verified: Engineering Issue Triage CLI, Credential Tripwire, Image Baseline Guard, Service Readiness Probe, and Environment Contract Auditor. The four new utilities address repository credential exposure, mutable/unsafe Dockerfile baselines, bounded readiness checks, and config-key drift. Their sourced engineering rationale, alternatives, and limits are in `products/DELIVERY_CATALOG.md`; it does not claim validated sales demand. Product metadata marks every candidate `tested-candidate-unpublished`; the suggested `$5 USD` price is inactive.
 
-## Mandatory product catalogue acceptance — added 2026-11-07
+`python3 products/package_delivery.py` built ZIPs in `artifacts/delivery-products/`, extracted each into a temporary directory, ran tests and its main use case, checked its metadata/docs/preview/entrypoint and archive, and ran the redacting source scanner across each extracted package. Result: five packages passed, 16/16 tests, five use-case smoke checks, no credential finding/skip. Digests are recorded in `artifacts/delivery-products/SHA256SUMS`. Python 3.9+ standard library only; users extract and invoke the documented CLI. These files are local artifacts and do not create public listings.
 
-The permanent 14-product requirements are in `docs/PRODUCT_CATALOGUE_REQUIREMENTS.md`; the evidence-based audit is in `docs/PRODUCT_CATALOGUE_COMPLETION_MATRIX.md`. These govern all subsequent prompts and milestones. Do not treat workspace routes or marketplace listings as completed products.
+Added shared brand tokens/focus ring/console color accents, reusable product card/visual components and a first-party cloud-foundation SVG. Frontend typecheck and optimized production build passed. Scope remains partial: the visual tokens and product presentation do not redesign every app route; product management/approval/publication, production identity/payments, five actual persisted catalogue listings, full AI agents/token controls, and responsive/admin verification remain open. No commit, push or publication occurred.
 
-### Next product-focused increment
+Current runtime/test caveat: the final optimized `next build` succeeds, but both `next start` and the generated standalone server fail on this host because the emitted server chunk layout cannot resolve `./611.js` / `./vendor-chunks/next.js`. The local Development server is restored at `http://localhost:3000`; the API readiness endpoint is healthy at `http://127.0.0.1:8080/health/ready`. Playwright's 12 E2E cases did not execute because Chromium is missing; its download completed to `/tmp`, but extraction stalled and was stopped. The real Codex in-app browser was used for direct route review.
 
-After this acceptance-documentation PR is integrated, begin the Kubernetes Management product as a vertical slice because it is a missing operational product and a dependency for Helm, GitOps and DevOps delivery:
+Not implemented: actual nine-agent AI orchestration/provider integration, scheduled research worker, existing-solution comparison, automated solution generation, arbitrary product sandbox, independent security/dependency scan, SBOM/provenance, approval decision, publication, customer purchase/download or production deployment. Continue with tenant-isolation tests, extracted-package install verification, real sandbox/security gates, durable scheduler/provider budgets and a reviewer decision flow. Preserve the no-push/no-production scope.
 
-1. Inspect the latest `develop` source and existing identity, tenant, secret, integration, job, approval, audit and artifact abstractions. Do not duplicate them.
-2. Define a versioned Kubernetes product contract and domain model for tenant-owned cluster connections, provider/type, endpoint metadata, credential/secret references, lifecycle, health observations and inventory snapshots. Never persist or return raw kubeconfig/token/client secrets.
-3. Implement tenant-scoped API operations for registering, listing, testing and disabling cluster connections, with deny-by-default authorization, secret-reference validation, audit and rate limits.
-4. Implement a real Kubernetes API adapter using configured credentials resolved through the existing secret boundary; connection tests and read-only cluster/namespace/node/workload inventory must call the actual configured cluster. Keep write operations disabled until explicit approval and policy controls exist.
-5. Add additive EF migration, focused domain/API/adapter tests, cross-tenant and secret-redaction tests, frontend workspace backed by these APIs, local reproducible demo using an explicitly local disposable cluster, and deployment/operations docs.
-6. Clearly distinguish a connected live cluster from a simulated/demo cluster. Do not claim Kubernetes support for AKS/EKS/GKE until provider-specific connection behavior is verified.
-7. Run exact API, migration, frontend and Compose CI; update the completion matrix with commit/run evidence and blockers. Do not provision or modify paid/production clusters.
+The public `/about` experience presents the approved platform history, supplied impact figures, and ecosystem vision; it links to the real catalogue. Existing product versions are immutable in the deterministic package builder, and demo seeding cannot silently replace a published artifact.
 
-Do not restart Prompts 09–10, repeat the IaC configuration generator, or divert to cosmetic console work. Preserve `main` and `develop`; no production deployment or destructive cluster action without explicit owner approval.
+## Final platform re-audit — 2026-11-25
+
+- Fixed API catalogue integration tests to clean their own product/listing/release fixtures in `finally` blocks. The existing eight clearly named test-fixture listings in the disposable local test database were unpublished without deleting their rows.
+- Built and seeded `Sample Cloud Foundation` 1.0.0 through the Development-only deterministic demo seeder. Its five-file educational ZIP is under ignored `artifacts/demo/`, has SHA-256 `408ccf82de5fd113aa6e9f17fa167abcf5e57284017931a39da2c93021eed11`, and the API catalogue reports the same digest. It is documentation-only; no executable install or provisioning scripts are included.
+- Expanded About with a fact-checked problem-to-private-draft workflow and explicit capability boundaries. Updated the web README to reflect Development accounts and the missing commerce capabilities.
+- Verified: API build (0 warnings/errors), API tests (79/79), frontend TypeScript check and optimized build, Product Factory package tests (4/4), API readiness HTTP 200, Codex browser homepage/About/catalogue search+filter/sample detail/account/product module/Product Factory research and deterministic validation. Browser registered a local demo account; generic GitHub issue research persisted 10 leads and one selected opportunity correctly remained Low confidence / Researching with one independent repository.
+- Still incomplete: customer checkout and purchase history, orders/entitlements, secure customer downloads, product-owner CRUD, approval decisions/publishing, public user/admin management and production OIDC. Product Factory AI agents, model/token cost tracking, scheduler, external-solution comparison, OS-isolated build execution, security scanning and SBOM/provenance are unavailable. Purchase route returns 404; no purchase was simulated or claimed. Browser runtime invariant errors from the initial shared `.next` build/dev-server collision were cleared by restarting the confirmed local Next dev process; subsequent navigations rendered without an overlay.
+- Current local URL: `http://localhost:3000`. This remains a local development demo, not a production-ready release. No commit, push or deployment occurred.
+
+## Local simulated commerce vertical slice — 2026-11-25
+
+- Added additive migration `20261125150000_AddDevelopmentCommerce`: release artifact path, simulated purchases and tenant/user/release-linked entitlements. A nullable expiry and revocation timestamp are checked at download. The migration was applied to `engineering_products_test`; EF reports no pending model changes.
+- Added Development-only authenticated purchase, purchase history/detail, and secure download APIs. The stored payment status is `simulation-only`; there is no payment method or provider and no money is collected. The API verifies package existence and SHA-256 before granting an entitlement and again before download, prevents path traversal/symlink traversal, uses no-store cache headers and audits success/denial/integrity failure. Production checkout and download routes return 503.
+- Added a strict same-origin commerce proxy, product detail simulation controls, account purchase history and entitled download links. UI text labels simulation throughout.
+- Browser completed the full local flow with a Development test account: published sample at `$49.00`, simulation record and entitlement, account history, authorized ZIP response. Downloaded ZIP hash matched `408ccf82de5fd113aa6e9f17fa167abcf5e57284017931a39da2c93021eed11`; archive integrity passed and the five expected documentation files were present. No real payment occurred.
+- Regression evidence: API suite passed 81/81 including auth, tenant isolation, order idempotency, hash-tamper rejection and Production fail-closed routes; frontend TypeScript/build passed; worker reseed passed twice with unchanged published bytes. Remaining: product-owner CRUD, reviewer approval decisions and publication, real payment provider, production-grade artifact ingestion/quarantine/scanning, production identity, revocation administration, complete admin/user-management, AI agents/scheduler/token budgets, and full responsive/network audit. The sample product remains documentation-only. Not production ready.
+
+## Remaining work
+
+1. Run the browser E2E suite on a host where Playwright Chromium installs and launches. The local headless-shell installer stalled before creating the executable.
+2. Validate upgrades from the exact pre-integration `main` database schema, in addition to the verified fresh migration path.
+3. Implement private artifact storage, upload inspection, quarantine, independent approval and immutable publication before enabling customer access.
+4. Implement production OIDC/SSO and the full membership/scoped-role model; local password registration is Development-only.
+5. Implement paid-commerce boundaries only with a verified provider sandbox/webhook, then entitlements and short-lived authorized downloads. No fake payment success.
+6. Add the functional or explicitly disconnected workflows, APIs, persistence, and tests for remaining engineering modules.
+7. Complete security, Compose, deployment, backup/rollback, and production operations review. No deployment is authorized in this task.
+
+Read `PROJECT_HANDOVER.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `DEMO_GUIDE.md`, `TECHNICAL_DECISIONS.md`, `AGENTS.md` and `DECISIONS.md` first.
+
+## Safety
+
+Preserve current work and branches, including IaC PR #10. No force-push, reset, clean, or branch deletion. No hardcoded credentials, live payment activation, paid infrastructure, cloud apply or production deployment without explicit owner approval. External adapters must show disconnected status when unconfigured. Prefer localhost Compose for final presentation while no hosting target is configured.
+
+## Marketplace candidate integration — 2026-11-25
+
+Five existing Python product ZIPs are verified and now have a Development-only worker registration path. `--verify-delivery-candidates` checks source metadata, the exact existing ZIP checksum file, archive safety, required package files and embedded product metadata. `--seed-delivery-candidates` creates missing records transactionally at $5 USD with release status `pending-review` and `IsPublished=false`; it never publishes or changes existing state. Compose mounts packages read-only for secure artifact resolution and runs the registration command after seeding the existing sample.
+
+The no-database verifier, API/worker builds and focused archive/manifest tests (18/18) passed. A new temporary PostgreSQL 16 cluster and database under `/tmp` received all five rows after existing migrations were applied; SQL confirmed each path/hash, 500 USD cents, `pending-review`, and `IsPublished=false`. A second seeder run confirmed idempotency. The full API/PostgreSQL suite passed 81/81 against this isolated database, and a post-test query confirmed all five candidate rows remained. This temporary database is separate from the already-running API on port 8080 and must not be treated as the platform's persistent catalogue. The separate API on 8081 returned healthy with no public candidate listings. The Codex browser search also showed no published Credential Tripwire result and no console warnings/errors. Do not approve/publish until reviewer authorization and actual scanner results exist; no malware scanner is available here.
+
+Continue with product-owner persistence/upload, a configured reviewer/platform-admin boundary, explicit review/audit lifecycle, and tenant/user administration; add API authorization/tenant-isolation tests before exposing those operations. The existing account commerce flow is Development simulation only. Production OIDC/payment, production Next.js runtime resolution, browser E2E, and full route visual review remain unresolved. Preserve the dirty `main` worktree and do not push, deploy or publish.
+
+## Current continuation — marketplace workflow verification
+
+Review APIs, history/audit, separate publication authorization, reviewer UI, and same-origin review proxy are present. `Marketplace:ReviewerUserIds` and `Marketplace:PublisherUserIds` must be configured with intended account IDs; defaults are empty. API suite passed 82/82 on an isolated disposable PostgreSQL cluster; API/worker builds, frontend lint/build, five package suites (16/16), and `git diff --check` passed. The additive decision migration was applied to that disposable database only.
+
+Before claiming live integration, start the intended persistent application database/API/frontend, apply the additive review migration, verify the five seeded records and artifact paths/hashes through SQL and the actual API, configure authorized reviewer/publisher accounts, and inspect the workflow in the browser. Current session has no Docker CLI and shell connections to ports 5433, 8080, and 3000 fail. The existing browser tab showed no published Credential Tripwire result, but navigation to the new review route timed out. Do not treat prior development-DB row verification or the isolated test DB as a currently running Compose application. Do not publish candidates: no malware scanner or scan execution/quarantine workflow is configured, and approval correctly remains blocked.
+
+Remaining scope includes tenant-bound product ownership, owner CRUD/draft/version/upload/screenshots/pricing/resubmission, scan-result model/execution/quarantine, and user/admin management (search, roles/status/workspace associations, ownership, commerce history, and audit administration). `ProductRecord` has no owner association; define owner and platform-admin authorization semantics before adding these routes. Keep all candidates private. No pushes or deployment.
+
+## Portfolio master implementation continuation — 2026-11-25
+
+The first bounded lifecycle slice is complete and tested: tenant-scoped owner drafts, metadata/pricing, safe ZIP upload, immutable version registration, CSRF token flow, private submission, separate reviewer decision, and tenant-isolation coverage. Additive ownership migration was applied only to disposable test PostgreSQL; EF reports no pending model changes. API suite 83/83, web lint/build, package suites 16/16, and all-five package verification passed. Live application/Compose migration and browser verification were not performed.
+
+### Exact remaining implementation sequence
+
+1. Bring up the intended demo Compose stack on an available Docker host, apply pending migrations there, reconcile `engineering_products_test` versus Compose `engineering_products` without overwriting existing data, and browser-verify `/console/marketplace/products` and `/console/marketplace/reviews` with authorized test accounts. Keep the five seeded candidates private.
+2. Add a real scan-result model (scanner/version, time, findings, status, quarantine), integrate an available approved scanner, and test clean, finding, unavailable, timeout, and quarantine paths. Until then, do not approve or publish any package.
+3. Finish owner lifecycle: screenshots with type/size/ownership checks, edit/resubmit UX for changes-requested, rejection rules and history, archive/retention semantics, stronger tests for tampering/oversize/unsafe ZIP and failed storage, and configured durable private artifact storage.
+4. Define platform-admin and workspace user/account-status/role semantics, then implement admin user search and audit/history management with tenant-isolation tests. Do not add generic role mutation before its authorization model is documented.
+5. Implement product modules in dependency order using actual APIs and configured adapters where available: DevOps pipeline execution/history; IaC plan/policy/inventory/drift without automatic destructive apply; DBOps safe PostgreSQL inventory/migration review; Monitoring OTel/Prometheus integrations; then ArgoCD, Helm, and the unified AI & Data product with its four solution domains. For unavailable external accounts, implement real adapter contracts and contract/failure tests and mark `CONFIGURATION_REQUIRED`, not connected.
+6. Remove or clearly isolate the console's remaining illustrative dashboard metrics, synthetic health/environment rows, demo integrations, and fake execution results before presenting it as operational UI. Replace with real backend data or explicit unavailable/configuration-required states.
+7. Implement ingestion, ETL/ELT, schema/data-quality, lineage and data-observability solutions inside AI & Data's DataOps domain. Keep DataOps separate from DBOps at the solution boundary.
+8. Finish production identity, secure secret storage, durable jobs/retries/cancellation, artifact object storage/signing/SBOM, dependency/container scanning, backup/restore drills, SRE telemetry, E2E accessibility/responsive coverage, and deployment/runbook validation before production readiness.
+
+The authoritative product-by-product evidence is in `PRODUCT_ACCEPTANCE_REPORT.md`; integration status is in `INTEGRATION_MATRIX.md`. Ten-product acceptance criteria remain unmet. Do not mark any roadmap item complete, deploy, publish, make real purchases, push, or discard existing work without the corresponding authorization and evidence.
+
+## Azure DevOps Variable Search verification continuation — 2026-11-26
+
+`products/devops/ado-variable-search` is a package-validated private candidate, not a registered or published product. The v1.0.7 package and no-database Product Factory checks are complete. Remaining evidence, if authorized, is a remote CI run, read-only testing against a dedicated Azure DevOps test organization with least-privilege identity, and malware scanning with an approved scanner. Record permission behavior and completeness. Do not publish or deploy as part of these checks.
+
+Known query boundaries are documented in the package: only accessible projects/build definitions/variable groups and optionally configured pipeline YAML files are searched. Arbitrary repository YAML, recursive template expansion, soft-deleted definitions, classic Release pipelines, runtime expansion, and Key Vault contents are excluded. Preserve the unrelated dirty worktree and existing branch state while continuing.
+
+## Follow-up after truthful console status — 2026-11-25
+
+The console no longer displays synthetic operational state. Its overview now probes configured API liveness/readiness and the published catalogue through `/api/platform/status`; product capability pages disclose implementation limits. Frontend typecheck and optimized production build passed, and `git diff --check` passed. Playwright could not launch its browser tests because the local Chromium executable is missing; run the suite in CI or after installing the configured browser. Next, bring up the intended demo stack on an available Docker host and verify the health/status route and authorized marketplace owner/reviewer flows against that stack without touching production data. Continue the marketplace scanner and lifecycle gaps above; production remains blocked on configured scanning, durable storage, and full acceptance evidence.
+
+## AI & Data implementation continuation — 2026-11-26
+
+Architecture correction recorded in [DECISIONS.md](DECISIONS.md): AI & Data is one versioned product with AIOps, MLOps, LLMOps and DataOps solution domains. The new central catalogue at `/ai-data` imports the product manifest and filters solution records by domain/cloud/technology/deployment/maturity. The prior AIOps/MLOps/LLMOps dashboard-only entries were consolidated; legacy console URLs redirect to the central product catalogue.
+
+### Verified slice and exact maturity
+
+`products/ai-data/engineering-ai-data` contains one tested AIOps Signal Analyzer CLI candidate. The package bounds CSV input size/rows, validates timestamps and finite values, scores per-series anomalies using median/MAD, groups nearby anomalies and emits low-confidence evidence-based investigation leads. It does not establish causality, send alerts or execute remediation. It is cloud-neutral at the CSV boundary only. Package metadata, README/install/use/config/security/troubleshooting/changelog/version/preview, architecture diagram, operations runbook, tests, and example are present. GitHub Actions and Azure DevOps package-validation pipelines run tests and extracted-package verification.
+
+Local verification on 2026-11-26: AIOps tests 4/4; shared solution standards tests 35/35; six-package build/extract/test/smoke/checksum verifier passed; Product Factory no-database candidate validator accepted all six private packages and their SPDX sidecars; frontend typecheck/production build passed; worker build succeeded with two NU1900 warnings because NuGet vulnerability metadata could not be reached; `git diff --check` is recorded after the final documentation update. AI & Data v1.0.2 is retained as a new version beside the original immutable v1.0.0 artifact. Browser E2E could not be run because local Playwright Chromium is not installed. No candidate was database-seeded or published; malware scanning is not configured. Do not claim public marketplace download or production deployment.
+
+### Shared standards engine extension — 2026-11-26
+
+The shared framework now has independently tested identity/IAM, IaC, CI/CD, observability, secret/container, safe-ZIP, malware-adapter and report-schema checks under `tools/solution_standards/checks/`. The versioned acceptance report contract is `shared/schemas/acceptance-report.v1.schema.json`; v1 solution manifests remain compatible. Checks report `APPLICABLE`, `NOT_APPLICABLE`, `NOT_IMPLEMENTED`, `NOT_VERIFIED`, `NOT_SCANNED`, `PASSED`, `FAILED`, or `WARNING`, with applicability reason, file, severity and remediation. A failed check makes the report `REJECTED`; unavailable evidence remains explicit.
+
+`products/package_delivery.py` now extracts each package into a temporary directory, creates a clean Python virtual environment, executes maintained test and smoke allowlists with timeouts and POSIX CPU/file-size/core limits, validates archive structure, generates/verifies SPDX 2.3 source-file SBOMs, runs installed malware scanning when available, and writes versioned acceptance reports. Product Factory verifies report checksum/identity/status plus the exact SBOM/archive member hashes before candidate registration. On an actual scanner detection, delivery records a failed report and copies the artifact into collision-safe private quarantine; this host has no ClamAV, so actual packages remain `NOT_SCANNED`.
+
+Applied to the six private delivery packages: all six extracted test/smoke sets passed, none had a static `FAILED` finding, and reports are `PARTIAL` due to unavailable malware scanning; AI & Data additionally records that Azure DevOps execution was not verified. Existing Multi-Cloud Terraform source was assessed: no static security failure; Terraform format/init/validate were not run because Terraform is unavailable, and the reusable module lacks a SECURITY.md. The repository Azure DevOps YAML parses but its development deploy stage contains a placeholder success step and no rollback; the check correctly reports failure. A repository GitHub Actions workflow has one unpinned action reference warning. No product source was changed to suppress these findings.
+
+Local verification on 2026-11-26: standards tests 35/35; AIOps tests 4/4; six-package extracted build/test/smoke/checksum/SBOM/acceptance workflow passed; Product Factory no-database verifier accepted all six candidates and reports; worker build succeeded with two NU1900 warnings because NuGet vulnerability metadata could not be reached. Existing AI & Data v1.0.0 and v1.0.2 ZIPs remain intact; v1.0.2 SHA-256 is `11ffc071a6f3c9043fd2752d83ba07bd683959858cbe685efd1f486149372551`. Browser E2E, actual malware scanning, cloud authentication/deployment, database registration, approval and publication were not performed.
+
+### Continue in this order
+
+1. Add schema-driven sample-configuration validation; actual Terraform format/validate and Kubernetes/Helm/Prometheus schema-tool adapters; dependency/runtime SBOM coverage; and authorized external CI execution evidence. Keep unavailable checks `NOT_VERIFIED`.
+2. Configure an approved real malware scanner and verify clean, infected, timeout, error, report, quarantine and registration-block paths in a controlled environment. Until then approval remains blocked.
+3. Correct the root Azure DevOps placeholder deploy step and pin the remaining GitHub action reference after reviewing its immutable SHA; add tests for these repository pipeline changes.
+4. Continue the AI & Data product backlog below: add multiple independent AIOps solutions and implement MLOps, LLMOps and DataOps solution libraries. Keep each provider integration-specific and do not claim cloud compatibility without a real adapter.
+5. With a Docker-capable Development stack, verify candidate registration, private artifact access, review decisions, approval gates, and authorized download. Do not publish publicly or enable payments without explicit authorization.
+6. Run browser E2E for the unified catalogue and redirects when Playwright Chromium is available.
+
+### Continue in this order
+
+1. Extend the shared engine with reusable rule adapters for configuration schemas, secret/IAM/OIDC checks, IaC and monitoring validation, scanner results and clean-install evidence. Keep each unavailable check explicitly `NOT_RUN`/`NOT_SCANNED`; do not treat the current source-only SBOM as runtime dependency coverage.
+2. Complete AIOps beyond offline detection: implement multiple independently useful solutions, real bounded telemetry adapters and failure/credential controls, topology-aware correlation/RCA with confidence calibration, alert delivery adapter contracts, and a controlled remediation allowlist requiring explicit human approval. Test no-credential, unavailable, timeout, duplicate, malformed, and denied/destructive cases. Add provider-specific AWS/Azure/GCP implementations only with truthful cloud support claims.
+3. Build the MLOps domain as multiple independently installable/versioned solutions covering dataset prep, experiment tracking, registry, evaluation/deployment and drift monitoring. Start local/offline and add provider-specific deployment/IaC only where verified. Avoid claiming models are trained/registered if the workflow is not executed in CI.
+4. Build LLMOps as separate prompt/version, RAG, evaluation/guardrail and observability/cost solutions. Add provider interfaces with explicit configuration-required states, secret-store integration, spend/token bounds, PII controls and failure tests. Do not make provider calls without configured credentials/authorization.
+5. Build DataOps solutions for ingestion, ETL/ELT, orchestration, schema and quality checks, lineage, observability and lake/warehouse automation. Keep DataOps distinct from DBOps.
+6. For each solution, add actual source, reusable automation, IaC/cloud-specific manifests, Kubernetes/Helm only where applicable, GitHub Actions and Azure DevOps templates, configuration/secrets integration, tests, observability, diagrams, README, troubleshooting and operations docs. Do not add empty placeholder files; mark unavailable integrations `CONFIGURATION_REQUIRED`.
+7. Verify each extracted distributable and install it in a clean environment; run configured execution/tests; generate SHA-256, SBOM/provenance where supported; validate cloud deployment plans without applying or spending cloud resources. Keep artifacts in the existing private Product Factory/marketplace review path. Configure and verify malware scanning before approval.
+8. In a Docker-capable environment with intended Development accounts, verify candidate registration, private artifact access, review decisions, approval gates, and authorized download end-to-end. Do not publish publicly or enable payment without explicit owner authorization.
+9. Install Playwright Chromium or use CI to execute the revised frontend tests, including the unified AI & Data catalogue filters and legacy-route redirects. Verify responsive UI and accessible filter controls.
+
+## Marketplace launch freeze — 2026-11-26
+
+This earlier launch-freeze milestone supersedes product-development continuations. Its deployment decision is now superseded by the AWS/GCP free-tier assessment below; the marketplace is still not live.
+
+Read [LAUNCH_READINESS_REPORT.md](LAUNCH_READINESS_REPORT.md), [LAUNCH_PRODUCT_PORTFOLIO.md](LAUNCH_PRODUCT_PORTFOLIO.md), [PRODUCTION_DEPLOYMENT_REPORT.md](PRODUCTION_DEPLOYMENT_REPORT.md), and [POST_LAUNCH_ROADMAP.md](POST_LAUNCH_ROADMAP.md) before continuing.
+
+The earlier checklist is historical. The current AWS/GCP decision and required next owner action are in the latest assessment at the end of this file.
+
+The root Azure pipeline's fake-success deployment placeholder has been replaced with an explicit failure until the deployment target and provider task exist. Shared standards tests pass 39/39. Existing candidate details are hidden from unauthenticated public pages; keep all package artifacts private pending approval.
+
+Do not mark AI & Data complete until multiple independently usable solutions in all four domains pass the above criteria, with installation, configuration, execution, tests, security, packaging and marketplace artifact flow verified. Production readiness is a separate milestone.
+
+## Latest marketplace blocker execution — 2026-11-26
+
+This update supersedes older next-task statements that ClamAV/Chromium/PostgreSQL/current-source API/npm audit were unavailable. The latest seven exact candidate versions have current ClamAV clean archive and extracted-tree evidence; EICAR was detected; Product Factory no-database verification passed 7/7. Five Python reports are `ACCEPTED`; AIOps 1.0.2 and ADO Variable Search 1.0.7 remain `PARTIAL` for remote CI/identity evidence. Keep all candidates private; no registration, approval, publication, deploy, commit, or push occurred.
+
+Current local checks: shared standards 41/41, API/PostgreSQL 83/83, full npm audit zero vulnerabilities, frontend lint/build passed, Playwright desktop/mobile 19 passed and the isolated unavailable-API case 1/1 passed. Current-source API runtime verified health 200 and unauthenticated owner/reviewer 401 with security headers.
+
+**Status: `BLOCKED_BY_TECHNICAL_FAILURE`.** Continue the release freeze. Implement and verify production OIDC and roles, private durable object storage, database migration/recovery, backup/restore, operational monitoring and incident response, a protected deployment and rollback workflow, then complete external production verification. Azure is out of scope for the AWS/GCP $0 deployment task; no provider is selected. Obtain the owner's project/URL/budget and deployment-owner decisions before provisioning; do not start new product development before a live release is verified.
 
 
-## Immediate blocker — GitHub Actions initialization (2026-11-08)
+## AWS/GCP free-tier deployment assessment — 2026-11-26
 
-Do not start additional product implementation or merge open PRs until hosted CI can execute steps and expose logs. The isolated smoke workflow is in draft PR #27 (run 42411922653; retry job 128521850678); both attempts failed with zero steps and HTTP 404 `BlobNotFound` log retrieval. Root cause remains unresolved; runner assignment, initialization and log retention cannot be distinguished from the available API.
+Current status: `BLOCKED_BY_COST_REQUIREMENT`. GCP Cloud Run is available in Mumbai within quotas, but first-party PostgreSQL and India-region free artifact storage do not meet the task's requirements. AWS Free plan is temporary. Neon Free is an external database/object-store option whose evaluation is authorized; no account or project is configured. It has 1 GB Postgres, 5 GB object storage/transfer, Singapore as nearest region, limited recovery and no uptime SLA. See the official limits and exact constraints in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Required administrator investigation: repository/organization Actions policies and runner groups; account billing, spending/usage limits and restrictions; environment approvals; hosted runner availability/capacity; and GitHub service-side job/runner telemetry. Escalate to GitHub Support with run 42411922653 and jobs 128521705061 / 128521850678 if settings and quota are normal.
+Do not provision AWS/GCP resources or use temporary credits. Next action is to establish a verifiable zero-cost GCP-to-Neon network path or obtain explicit approval for a bounded egress budget. The owner has authorized Neon evaluation, but has not authorized billable GCP egress. After that, implement the corresponding provider-specific object-storage adapter and deployment IaC, then validate migrations, storage authorization, backups, cost controls and external health. `gcloud`, `aws`, Terraform, Docker and provider credentials were unavailable locally; no deployment occurred.
 
-After a successful smoke test, run full CI on exact PR heads. Preserve the mandatory 14-product catalogue acceptance. Integration candidates remain PR #22 (requirements baseline), #24 (Kubernetes), #25 (partial Admin Operations), and #26 (main-only Kubernetes tests). PR #24 already contains more extensive versions of the two test files also changed by #26; reconcile test coverage rather than overwriting either side. No merge or branch cleanup is authorized until checks/reviews are verifiable.
-## Current product milestone — Kubernetes Management vertical slice (2026-11-07)
 
-Branch: `feat/kubernetes-cluster-management`
+## AWS Mumbai deployment follow-up — 2026-11-26
 
-Implemented pending CI verification:
-- Tenant-scoped cluster connection model and inventory snapshot model with additive migration `20261107180000_AddKubernetesManagement`.
-- Tenant-admin API routes for registration, encrypted service-account token storage/rotation, connection test, read-only namespace/node/pod/deployment inventory, snapshot metadata and disabling a platform connection.
-- Generic Kubernetes REST adapter with explicit operator host allowlisting, HTTPS-only origin validation, standard TLS validation, redirects disabled, 12-second client timeout, 2 MiB response cap and 500-item per-kind cap.
-- Audit events and tenant-scoped persistence.
-- User Portal Kubernetes workspace and same-origin BFF routes.
-- Least-privilege ClusterRole/ServiceAccount/ClusterRoleBinding manifest and onboarding documentation.
-- API adapter/integration tests and Playwright workspace journey added; results must be verified by hosted CI before marking the product tested.
+**Current status: `BLOCKED_BY_EXTERNAL_ACCOUNT_SETUP` and `BLOCKED_BY_TECHNICAL_FAILURE`.** Latest owner instruction accepts AWS estimates and selects small-launch ($59.19/month including GST planning), with $129.26 as upper planning reference. The former $25 cost guard is removed. `aws`, Terraform and Docker are not installed/configured here; database bootstrap/recovery, production identity, isolated workers and protected deployment/rollback also remain incomplete.
 
-### Immediate next action
+Before provisioning: configure AWS account/region access, remote encrypted state and protected GitHub OIDC; complete disposable-database migration/bootstrap and recovery tests; implement production OIDC; finish isolated ClamAV/Product Factory workers; build/test immutable assets; validate Terraform/Checkov; and implement protected deployment/rollback workflows. The user authorized using the accepted AWS strategy and pricing, but no AWS account credentials/role are available in this environment. See [AWS_PRODUCTION_DEPLOYMENT_REPORT.md](AWS_PRODUCTION_DEPLOYMENT_REPORT.md) and [AWS Terraform module notes](infrastructure/terraform/providers/aws/marketplace/README.md).
 
-Open/update the PR, inspect all CI jobs and fix every failure. Do not merge while CI is failing or unverified. After CI passes, verify a real connection to a disposable Kubernetes cluster using the supplied read-only RBAC manifest and a short-lived service-account token; record the cluster/runtime and test evidence. The current Playwright test uses mocked API responses and is not a live-cluster demonstration.
+## Azure deployment handoff — 2026-11-28
 
-### Remaining Kubernetes work after this slice
+Azure implementation is on local `main`. Status is `TERRAFORM_IMPLEMENTED`, `BOOTSTRAP_REQUIRED` and `BLOCKED_BY_EXTERNAL_APPROVAL`. The next Azure milestone is to obtain approval for the target subscription, region and budget, configure protected GitHub `production` on `main`, and run the one-time administrator bootstrap and state migration. A successful approved GitHub plan must verify exact Entra trust and remote state access before any ordinary apply. After foundation apply, complete private PostgreSQL role setup, Key Vault secret provisioning, image/migration deployment, smoke checks and recovery drills. See the [Azure production runbook](infrastructure/terraform/azure/README.md).
 
-- Provider-specific connection setup guidance/adapters for AKS, EKS and GKE; kubeconfig/client-certificate and private CA support with safe trust configuration.
-- Durable credential rotation lifecycle, expiry visibility and connection health monitoring.
-- Paginated inventory, namespace-scoped access modes, resource detail views and historical snapshot retention controls.
-- Approval/policy-controlled write operations only after a separate security review; no cluster mutation in this milestone.
+Keep marketplace rollout separate from hosting verification. Production customer identity, the Azure Blob adapter and isolated Product Factory/publishing workloads remain open. Prior AWS decisions and evidence remain in the repository.
 
-Do not start Helm/GitOps execution until the Kubernetes API contract, CI and a live read-only cluster demonstration are verified. Preserve `main` and `develop`; no production or paid cluster actions.
-- Cluster registrations now optionally associate with an active tenant-owned project; cross-tenant/archived project references are rejected. Snapshot retention is capped at 50 per cluster.
-- Added a local Kind configuration and non-destructive bootstrap script that applies read-only RBAC and issues a one-hour token. The live cluster recipe is documented but has not been executed or verified in this session.
-### Prompt 19 progress on `feat/admin-operations`
+## Azure pre-bootstrap correction handoff — 2026-11-28
 
-- Read-only operations inventory: database connectivity, persisted job states, integration metadata and artifact record counts.
-- Admin catalogue inventory now filters moderation states and distinguishes public visibility from approval state.
-- Approved third-party listings can be disabled/restored with a reason and audit event. Restoration requires a published product/release and an active vendor account/public profile.
-- API authorization, secret non-disclosure, listing lifecycle and UI tests have been added; none are claimed passed because the current PR head has no reported CI runs/checks yet.
+Keep bootstrap local and encrypted. Obtain approval for authenticated read-only Azure and GitHub preflight and resolve or record the remaining security decisions before any bootstrap plan or workflow publication. Use existing `tfstate` state only after reconciling ownership of the three keys. No separate bootstrap container, import, state migration, RBAC change or federation change is authorized. See the [corrective verification report](infrastructure/terraform/azure/PRE_BOOTSTRAP_VERIFICATION.md).
 
-**Next execution order after PR #25 verification:** complete release lifecycle governance (admin review, release revocation/supersession, immutable artifact retention and customer download authorization); then introduce orders/refunds and sandbox-only payment ledger/webhook reconciliation; then payout approvals with separation of duties; then integration connection checks/credential rotation; finally durable worker controls and verified backup/database/storage operations. Do not introduce real payment capture or payout transfers in this milestone.
+## Azure launch handoff — 2026-11-28
+
+Use `tfstaterk/tfstate` only after authenticated existence and ownership verification. Preserve the legacy container and keep bootstrap state encrypted and local. Confirm usable credit and expiry, resolve security decisions, and get review before publishing workflows from local `main`. Then verify the existing OIDC trust and review a non-destructive Azure plan. See the [launch evidence and blockers](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md).
