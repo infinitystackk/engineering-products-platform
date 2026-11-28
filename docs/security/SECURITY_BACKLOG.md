@@ -20,3 +20,9 @@
 
 ## CI credential guidance
 The local Compose password and GitHub Actions database password are disposable test-only credentials, not production credentials. Production uses short-lived OIDC/workload identities and secret-manager references. No cloud provisioning is enabled by these templates.
+
+
+## Marketplace reporting and takedown controls
+- Authenticated buyers can submit bounded reports against published free listings using controlled categories; repeat pending reports by the same reporter/listing are rejected.
+- Moderators can review pending reports, resolve/dismiss them, or suspend listing visibility. Actions are audited with the report and product identifiers.
+- This is an intake and moderation workflow, not an automated malware/secret/licence scanner. Security scan state must remain `not-run` until a real scanner is integrated and evidence is recorded.

@@ -12,13 +12,20 @@ namespace EngineeringProducts.Api.Catalogue.Api;
 public sealed record VendorListingWriteRequest(
     string Slug, string Name, string Description, string Category, string Summary,
     string[] Tags, string[] Screenshots, string[] DocumentationUrls, string[] SupportedPlatforms,
-    string[] Dependencies, string PricingModel, decimal? PriceAmount, string Currency,
-    string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
+    string[] Dependencies, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls,
+    string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
+    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, string RiskClassification,
+    bool SellerRightsConfirmed, bool ContentSafetyConfirmed,
+    string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes);
 public sealed record VendorListingResponse(
     Guid ProductId, Guid ListingId, string Slug, string Name, string Description, string Category, string Summary,
     string ListingType, string SubmissionStatus, bool IsPublished, string[] Tags, string[] Screenshots,
     string[] DocumentationUrls, string[] SupportedPlatforms, string[] Dependencies, string PricingModel,
     decimal? PriceAmount, string Currency, string LicenseName, string? LicenseTermsUrl, string ReleaseNotes,
+    string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions,
+    string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions,
+    string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, string RiskClassification,
+    bool SellerRightsConfirmed, bool ContentSafetyConfirmed,
     string ProductLifecycleStatus, string? LatestPublishedVersion, DateTimeOffset UpdatedAtUtc);
 public sealed record VendorProfileWriteRequest(string BusinessName, string? Website, string Description);
 public sealed record PublicVendorProfileResponse(string Slug, string BusinessName, string? Website, string Description, IReadOnlyList<VendorListingResponse> Products);
@@ -26,7 +33,7 @@ public sealed record PublicVendorProfileResponse(string Slug, string BusinessNam
 public static class VendorCatalogueEndpoints
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly string[] PricingModels = ["free", "one-time", "subscription", "quote"];
+    private static readonly string[] PricingModels = ["free"];
 
     public static IEndpointRouteBuilder MapVendorCatalogueEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -114,6 +121,16 @@ public static class VendorCatalogueEndpoints
             DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions),
             SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions),
             DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions),
+            PrerequisitesJson = JsonSerializer.Serialize(NormalizeList(request.Prerequisites), JsonOptions),
+            CompatibilityJson = JsonSerializer.Serialize(NormalizeList(request.Compatibility), JsonOptions),
+            EvidenceUrlsJson = JsonSerializer.Serialize(NormalizeList(request.EvidenceUrls), JsonOptions),
+            RequiredPermissionsJson = JsonSerializer.Serialize(NormalizeList(request.RequiredPermissions), JsonOptions),
+            ThirdPartyDependenciesJson = JsonSerializer.Serialize(NormalizeList(request.ThirdPartyDependencies), JsonOptions),
+            DeliverablesJson = JsonSerializer.Serialize(NormalizeList(request.Deliverables), JsonOptions),
+            ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions),
+            SupportPolicy = request.SupportPolicy.Trim(), TestScope = request.TestScope.Trim(),
+            RequiredCosts = request.RequiredCosts.Trim(), RollbackSteps = request.RollbackSteps.Trim(), RiskClassification = request.RiskClassification.Trim(),
+            SellerRightsConfirmed = request.SellerRightsConfirmed, ContentSafetyConfirmed = request.ContentSafetyConfirmed,
             PricingModel = request.PricingModel.Trim().ToLowerInvariant(), PriceAmount = request.PriceAmount,
             Currency = request.Currency.Trim().ToUpperInvariant(), LicenseName = request.LicenseName.Trim(),
             LicenseTermsUrl = NormalizeUrl(request.LicenseTermsUrl), ReleaseNotes = request.ReleaseNotes.Trim(),
@@ -154,6 +171,16 @@ public static class VendorCatalogueEndpoints
         listing.DocumentationUrlsJson = JsonSerializer.Serialize(NormalizeList(request.DocumentationUrls), JsonOptions);
         listing.SupportedPlatformsJson = JsonSerializer.Serialize(NormalizeList(request.SupportedPlatforms), JsonOptions);
         listing.DependenciesJson = JsonSerializer.Serialize(NormalizeList(request.Dependencies), JsonOptions);
+        listing.PrerequisitesJson = JsonSerializer.Serialize(NormalizeList(request.Prerequisites), JsonOptions);
+        listing.CompatibilityJson = JsonSerializer.Serialize(NormalizeList(request.Compatibility), JsonOptions);
+        listing.EvidenceUrlsJson = JsonSerializer.Serialize(NormalizeList(request.EvidenceUrls), JsonOptions);
+        listing.RequiredPermissionsJson = JsonSerializer.Serialize(NormalizeList(request.RequiredPermissions), JsonOptions);
+        listing.ThirdPartyDependenciesJson = JsonSerializer.Serialize(NormalizeList(request.ThirdPartyDependencies), JsonOptions);
+        listing.DeliverablesJson = JsonSerializer.Serialize(NormalizeList(request.Deliverables), JsonOptions);
+        listing.ExclusionsJson = JsonSerializer.Serialize(NormalizeList(request.Exclusions), JsonOptions);
+        listing.SupportPolicy = request.SupportPolicy.Trim(); listing.TestScope = request.TestScope.Trim();
+        listing.RequiredCosts = request.RequiredCosts.Trim(); listing.RollbackSteps = request.RollbackSteps.Trim(); listing.RiskClassification = request.RiskClassification.Trim();
+        listing.SellerRightsConfirmed = request.SellerRightsConfirmed; listing.ContentSafetyConfirmed = request.ContentSafetyConfirmed;
         listing.PricingModel = request.PricingModel.Trim().ToLowerInvariant();
         listing.PriceAmount = request.PriceAmount;
         listing.Currency = request.Currency.Trim().ToUpperInvariant();
@@ -182,6 +209,11 @@ public static class VendorCatalogueEndpoints
         if (row.product.LifecycleStatus != "published" ||
             !await db.ProductReleases.AnyAsync(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null, token))
             return Results.Conflict(new { error = "Publish a validated product release through Product Factory before submitting the listing for review." });
+        if (!HasCompleteReviewMetadata(row.listing))
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["metadata"] = ["Complete prerequisites, compatibility, HTTPS evidence, permissions, third-party dependencies, deliverables, exclusions, support policy, test scope, required costs and rollback steps before submitting."]
+            });
         var profile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == subject && x.IsPublic, token);
         if (profile is null) return Results.Forbid();
 
@@ -206,7 +238,7 @@ public static class VendorCatalogueEndpoints
         var profile = await db.VendorProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug && x.IsPublic, token);
         if (profile is null) return Results.NotFound();
         var rows = await db.CatalogueListings.AsNoTracking()
-            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == profile.VendorSubjectId && x.IsPublished && x.SubmissionStatus == "approved")
+            .Where(x => x.ListingType == "third-party" && x.VendorSubjectId == profile.VendorSubjectId && x.IsPublished && x.SubmissionStatus == "approved" && x.PricingModel == "free" && (x.PriceAmount == null || x.PriceAmount == 0))
             .Join(db.Products.AsNoTracking(), listing => listing.ProductId, product => product.Id, (listing, product) => new { listing, product })
             .Where(x => x.product.LifecycleStatus == "published")
             .ToListAsync(token);
@@ -222,11 +254,32 @@ public static class VendorCatalogueEndpoints
             ReadList(listing.TagsJson), ReadList(listing.ScreenshotsJson), ReadList(listing.DocumentationUrlsJson),
             ReadList(listing.SupportedPlatformsJson), ReadList(listing.DependenciesJson), listing.PricingModel,
             listing.PriceAmount, listing.Currency, listing.LicenseName, listing.LicenseTermsUrl, listing.ReleaseNotes,
+            ReadList(listing.PrerequisitesJson), ReadList(listing.CompatibilityJson), ReadList(listing.EvidenceUrlsJson),
+            ReadList(listing.RequiredPermissionsJson), ReadList(listing.ThirdPartyDependenciesJson),
+            ReadList(listing.DeliverablesJson), ReadList(listing.ExclusionsJson),
+            listing.SupportPolicy, listing.TestScope, listing.RequiredCosts, listing.RollbackSteps, listing.RiskClassification,
+            listing.SellerRightsConfirmed, listing.ContentSafetyConfirmed,
             product.LifecycleStatus, version, listing.UpdatedAtUtc);
 
     private static async Task<string?> LatestVersionAsync(PlatformDbContext db, Guid productId, CancellationToken token) =>
         await db.ProductReleases.AsNoTracking().Where(x => x.ProductId == productId && x.Status == "published" && x.PublishedAtUtc != null)
             .OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).FirstOrDefaultAsync(token);
+
+    private static bool HasCompleteReviewMetadata(CatalogueListing listing) =>
+        ReadList(listing.PrerequisitesJson).Length > 0 &&
+        ReadList(listing.CompatibilityJson).Length > 0 &&
+        ReadList(listing.EvidenceUrlsJson).Length > 0 &&
+        ReadList(listing.EvidenceUrlsJson).All(IsHttpsUrl) &&
+        ReadList(listing.RequiredPermissionsJson).Length > 0 &&
+        ReadList(listing.ThirdPartyDependenciesJson).Length > 0 &&
+        ReadList(listing.DeliverablesJson).Length > 0 &&
+        ReadList(listing.ExclusionsJson).Length > 0 &&
+        !string.IsNullOrWhiteSpace(listing.SupportPolicy) &&
+        !string.IsNullOrWhiteSpace(listing.TestScope) &&
+        !string.IsNullOrWhiteSpace(listing.RequiredCosts) &&
+        !string.IsNullOrWhiteSpace(listing.RollbackSteps) &&
+        !string.IsNullOrWhiteSpace(listing.RiskClassification) &&
+        listing.SellerRightsConfirmed && listing.ContentSafetyConfirmed;
 
     private static Dictionary<string, string[]> ValidateProfile(VendorProfileWriteRequest request)
     {
@@ -244,6 +297,11 @@ public static class VendorCatalogueEndpoints
     {
         var errors = new Dictionary<string, string[]>();
         void Add(string key, string message) => errors[key] = [message];
+        void CheckList(string key, string[]? values, int maxCount, int maxLength, bool required)
+        {
+            if (values is null || values.Length > maxCount || (required && values.Length == 0) || values.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > maxLength))
+                Add(key, "This field requires valid values within the documented count and length limits.");
+        }
         if (string.IsNullOrWhiteSpace(request.Slug) || request.Slug.Length > 120 ||
             request.Slug.Any(c => !char.IsAsciiLetterLower(c) && !char.IsAsciiDigit(c) && c != '-') ||
             request.Slug.StartsWith('-') || request.Slug.EndsWith('-') || request.Slug.Contains("--", StringComparison.Ordinal))
@@ -257,14 +315,31 @@ public static class VendorCatalogueEndpoints
         if (request.DocumentationUrls is null || request.DocumentationUrls.Length > 20 || request.DocumentationUrls.Any(x => !IsHttpsUrl(x))) Add("documentationUrls", "Documentation must contain at most 20 HTTPS URLs.");
         if (request.SupportedPlatforms is null || request.SupportedPlatforms.Length > 20 || request.SupportedPlatforms.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 80)) Add("supportedPlatforms", "Provide at most 20 supported platform values.");
         if (request.Dependencies is null || request.Dependencies.Length > 30 || request.Dependencies.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 120)) Add("dependencies", "Provide at most 30 dependency values.");
-        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "Pricing model must be free, one-time, subscription or quote.");
+        CheckList("prerequisites", request.Prerequisites, 30, 300, true);
+        CheckList("compatibility", request.Compatibility, 30, 300, true);
+        CheckList("requiredPermissions", request.RequiredPermissions, 30, 300, true);
+        CheckList("thirdPartyDependencies", request.ThirdPartyDependencies, 30, 300, true);
+        CheckList("deliverables", request.Deliverables, 30, 300, true);
+        CheckList("exclusions", request.Exclusions, 30, 300, true);
+        if (request.EvidenceUrls is null || request.EvidenceUrls.Length == 0 || request.EvidenceUrls.Length > 20 || request.EvidenceUrls.Any(x => !IsHttpsUrl(x)))
+            Add("evidenceUrls", "Provide 1 to 20 HTTPS evidence URLs.");
+        if (string.IsNullOrWhiteSpace(request.SupportPolicy) || request.SupportPolicy.Trim().Length > 2000) Add("supportPolicy", "Support policy is required (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.TestScope) || request.TestScope.Trim().Length > 2000) Add("testScope", "Test scope is required (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.RequiredCosts) || request.RequiredCosts.Trim().Length > 2000) Add("requiredCosts", "State required costs or explicitly enter None (max 2000 characters).");
+        if (string.IsNullOrWhiteSpace(request.RollbackSteps) || request.RollbackSteps.Trim().Length > 4000) Add("rollbackSteps", "Rollback steps are required (max 4000 characters).");
+        if (!request.SellerRightsConfirmed) Add("sellerRightsConfirmed", "Confirm that you own or are authorised to distribute all submitted materials.");
+        if (!request.ContentSafetyConfirmed) Add("contentSafetyConfirmed", "Confirm that the package contains no secrets, customer data, private keys or unauthorised proprietary assets.");
+        if (request.RiskClassification is not ("read-only" or "configuration-changing" or "infrastructure-changing" or "destructive")) Add("riskClassification", "Select a supported risk classification.");
+        if (!PricingModels.Contains(request.PricingModel?.Trim().ToLowerInvariant() ?? string.Empty)) Add("pricingModel", "The Enginexa MVP accepts free listings only; paid pricing is disabled.");
         if (request.PriceAmount < 0) Add("priceAmount", "Price cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || request.Currency.Any(c => !char.IsAsciiLetter(c))) Add("currency", "Currency must be a three-letter ISO currency code.");
         if (string.IsNullOrWhiteSpace(request.LicenseName) || request.LicenseName.Trim().Length > 120) Add("licenseName", "License name is required and must not exceed 120 characters.");
         if (request.LicenseTermsUrl is not null && !IsHttpsUrl(request.LicenseTermsUrl)) Add("licenseTermsUrl", "License terms URL must be HTTPS.");
         if (request.ReleaseNotes is null || request.ReleaseNotes.Length > 4000) Add("releaseNotes", "Release notes must not exceed 4000 characters.");
-        if (request.PricingModel?.Trim().Equals("free", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is > 0) Add("priceAmount", "Free listings cannot have a positive price.");
-        if (request.PricingModel?.Trim().Equals("quote", StringComparison.OrdinalIgnoreCase) == true && request.PriceAmount is not null) Add("priceAmount", "Quote-based listings must not set a fixed amount.");
+        var claimText = string.Join(" ", request.Name, request.Description, request.Summary, request.ReleaseNotes, request.SupportPolicy, request.TestScope, request.RequiredCosts, request.RollbackSteps);
+        if (new[] { "production-ready", "production ready", "secure", "zero downtime", "zero-downtime" }.Any(claim => claimText.Contains(claim, StringComparison.OrdinalIgnoreCase)))
+            Add("claims", "Remove unsubstantiated production-ready, secure or zero-downtime claims. State the tested scope and provide evidence instead.");
+        if (request.PriceAmount is > 0) Add("priceAmount", "Paid pricing is disabled for the Enginexa MVP; free listings cannot have a positive price.");
         return errors;
     }
 

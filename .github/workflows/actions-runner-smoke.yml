@@ -2,7 +2,11 @@ name: Actions runner initialization smoke test
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/actions-runner-smoke.yml"
+  push:
+    branches: [feature/enginexa-mvp-free-only]
     paths:
       - ".github/workflows/actions-runner-smoke.yml"
   workflow_dispatch:
@@ -37,5 +41,5 @@ jobs:
           set -euo pipefail
           echo "RUNNER_SMOKE_CHECKOUT_OK"
           test -f .github/workflows/actions-runner-smoke.yml
-          printf 'commit=%s\n' "$GITHUB_SHA"
+          printf 'commit=%s\\n' "$GITHUB_SHA"
           echo "RUNNER_SMOKE_SUCCESS"

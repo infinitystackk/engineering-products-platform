@@ -7,14 +7,15 @@ type Listing = {
   listingType: string; submissionStatus: string; isPublished: boolean; tags: string[]; screenshots: string[];
   documentationUrls: string[]; supportedPlatforms: string[]; dependencies: string[]; pricingModel: string;
   priceAmount: number | null; currency: string; licenseName: string; licenseTermsUrl: string | null;
-  releaseNotes: string; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
+  releaseNotes: string; prerequisites: string[]; compatibility: string[]; evidenceUrls: string[]; requiredPermissions: string[]; thirdPartyDependencies: string[]; deliverables: string[]; exclusions: string[]; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; riskClassification: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean; productLifecycleStatus: string; latestPublishedVersion: string | null; updatedAtUtc: string;
 };
 type ListingForm = {
   slug: string; name: string; description: string; category: string; summary: string; tags: string;
   screenshots: string; documentationUrls: string; supportedPlatforms: string; dependencies: string;
+  prerequisites: string; compatibility: string; evidenceUrls: string; requiredPermissions: string; thirdPartyDependencies: string; deliverables: string; exclusions: string; supportPolicy: string; testScope: string; requiredCosts: string; rollbackSteps: string; riskClassification: string; sellerRightsConfirmed: boolean; contentSafetyConfirmed: boolean;
   pricingModel: string; priceAmount: string; currency: string; licenseName: string; licenseTermsUrl: string; releaseNotes: string;
 };
-const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
+const emptyForm: ListingForm = { slug: "", name: "", description: "", category: "automation", summary: "", tags: "", screenshots: "", documentationUrls: "", supportedPlatforms: "", dependencies: "", prerequisites: "", compatibility: "", evidenceUrls: "", requiredPermissions: "", thirdPartyDependencies: "", deliverables: "", exclusions: "", supportPolicy: "", testScope: "", requiredCosts: "", rollbackSteps: "", riskClassification: "", sellerRightsConfirmed: false, contentSafetyConfirmed: false, pricingModel: "free", priceAmount: "", currency: "USD", licenseName: "Commercial", licenseTermsUrl: "", releaseNotes: "" };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: "no-store", headers: { ...(init?.headers || {}), ...(init?.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}) } });
   if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.title || body.error || ("Request failed (" + response.status + ")")); }
@@ -54,7 +55,7 @@ export default function VendorWorkspacePage() {
     setForm({
       slug: row.slug, name: row.name, description: row.description, category: row.category, summary: row.summary,
       tags: join(row.tags), screenshots: join(row.screenshots), documentationUrls: join(row.documentationUrls),
-      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), pricingModel: row.pricingModel,
+      supportedPlatforms: join(row.supportedPlatforms), dependencies: join(row.dependencies), prerequisites: join(row.prerequisites), compatibility: join(row.compatibility), evidenceUrls: join(row.evidenceUrls), requiredPermissions: join(row.requiredPermissions), thirdPartyDependencies: join(row.thirdPartyDependencies), deliverables: join(row.deliverables), exclusions: join(row.exclusions), supportPolicy: row.supportPolicy, testScope: row.testScope, requiredCosts: row.requiredCosts, rollbackSteps: row.rollbackSteps, riskClassification: row.riskClassification, sellerRightsConfirmed: row.sellerRightsConfirmed, contentSafetyConfirmed: row.contentSafetyConfirmed, pricingModel: row.pricingModel,
       priceAmount: row.priceAmount === null ? "" : String(row.priceAmount), currency: row.currency, licenseName: row.licenseName,
       licenseTermsUrl: row.licenseTermsUrl || "", releaseNotes: row.releaseNotes
     });
@@ -74,9 +75,9 @@ export default function VendorWorkspacePage() {
   async function saveListing(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     const payload = {
-      ...form, tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
-      supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies),
-      priceAmount: form.priceAmount.trim() ? Number(form.priceAmount) : null
+      ...form, pricingModel: "free", priceAmount: null, currency: "USD", tags: split(form.tags), screenshots: split(form.screenshots), documentationUrls: split(form.documentationUrls),
+      supportedPlatforms: split(form.supportedPlatforms), dependencies: split(form.dependencies), prerequisites: split(form.prerequisites), compatibility: split(form.compatibility), evidenceUrls: split(form.evidenceUrls), requiredPermissions: split(form.requiredPermissions), thirdPartyDependencies: split(form.thirdPartyDependencies), deliverables: split(form.deliverables), exclusions: split(form.exclusions),
+
     };
     try {
       if (editingId) await request("/api/vendor/listings/" + editingId, { method: "PUT", body: JSON.stringify(payload) });
@@ -124,10 +125,10 @@ export default function VendorWorkspacePage() {
   if (error && !profile) return <main className="vendor-page"><div className="vendor-error" role="alert">{error}</div><a href="/account">Return to account</a></main>;
 
   return <main className="vendor-page">
-    <header className="vendor-header"><a href="/" className="brand"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a><nav><a href="/account">Account</a><a href="/products">Catalogue</a></nav></header>
+    <header className="vendor-header"><a href="/" className="brand"><span className="brand-mark">EX</span><span>Enginexa<span className="brand-muted"> Engineering the next generation.</span></span></a><nav><a href="/account">Account</a><a href="/products">Catalogue</a></nav></header>
     <section className="vendor-hero"><span className="vendor-eyebrow">PUBLISHER CONTROL / {profile?.slug}</span><h1>Build your product presence<span>.</span></h1><p>Create a stable Product Registry identity, upload a validated release through Product Factory, and submit listing metadata for moderator approval. Only approved listings are public.</p><div className="vendor-stats"><div><strong>{listings.length}</strong><span>PRODUCT LISTINGS</span></div><div><strong>{listings.filter(x => x.submissionStatus === "pending").length}</strong><span>IN REVIEW</span></div><div><strong>{listings.filter(x => x.isPublished).length}</strong><span>PUBLIC LISTINGS</span></div></div></section>
     {error && <div className="vendor-error" role="alert">{error}</div>}{notice && <div className="vendor-notice" role="status">{notice}</div>}
-    <section className="vendor-panel"><div className="vendor-panel-head"><div><span className="vendor-eyebrow">PUBLIC IDENTITY</span><h2>Publisher profile</h2><p>Your public profile is created after vendor approval. Contact details are not shown here.</p></div><span className="vendor-status-pill">{profile?.isPublic ? "Verified publisher" : "Profile unavailable"}</span></div>
+    <section className="vendor-panel"><div className="vendor-panel-head"><div><span className="vendor-eyebrow">PUBLIC IDENTITY</span><h2>Publisher profile</h2><p>Your public profile is created after vendor approval. Contact details are not shown here.</p></div><span className="vendor-status-pill">{profile?.isPublic ? "Approved publisher" : "Profile unavailable"}</span></div>
       <form className="vendor-form vendor-profile-form" onSubmit={saveProfile}>
         <label>Business name<input required maxLength={160} value={businessName} onChange={e => setBusinessName(e.target.value)} /></label>
         <label>Website<input type="url" value={website} onChange={e => setWebsite(e.target.value)} placeholder="https://example.com" /></label>
@@ -145,11 +146,24 @@ export default function VendorWorkspacePage() {
         <label>Tags (comma separated)<input value={form.tags} onChange={e => update("tags", e.target.value)} placeholder="terraform, security, automation" /></label>
         <label>Supported platforms<input value={form.supportedPlatforms} onChange={e => update("supportedPlatforms", e.target.value)} placeholder="Azure, AWS, GCP" /></label>
         <label>Dependencies<input value={form.dependencies} onChange={e => update("dependencies", e.target.value)} placeholder=".NET 10, Terraform 1.9+" /></label>
+        <label>Prerequisites *<textarea required rows={2} value={form.prerequisites} onChange={e => update("prerequisites", e.target.value)} placeholder="Comma-separated prerequisites" /></label>
+        <label>Compatibility *<textarea required rows={2} value={form.compatibility} onChange={e => update("compatibility", e.target.value)} placeholder="Versions, operating systems, cloud platforms" /></label>
+        <label>Evidence URLs *<textarea required rows={2} value={form.evidenceUrls} onChange={e => update("evidenceUrls", e.target.value)} placeholder="HTTPS links to test reports or validation evidence" /></label>
+        <label>Required permissions *<textarea required rows={2} value={form.requiredPermissions} onChange={e => update("requiredPermissions", e.target.value)} placeholder="Comma-separated permissions; use None if none" /></label>
+        <label>Third-party dependencies *<textarea required rows={2} value={form.thirdPartyDependencies} onChange={e => update("thirdPartyDependencies", e.target.value)} placeholder="Dependencies and licences; use None if none" /></label>
+        <label>Deliverables *<textarea required rows={2} value={form.deliverables} onChange={e => update("deliverables", e.target.value)} /></label>
+        <label>Exclusions *<textarea required rows={2} value={form.exclusions} onChange={e => update("exclusions", e.target.value)} /></label>
+        <label>Support policy *<textarea required rows={3} maxLength={2000} value={form.supportPolicy} onChange={e => update("supportPolicy", e.target.value)} placeholder="Support scope and response expectations" /></label>
+        <label>Test scope *<textarea required rows={3} maxLength={2000} value={form.testScope} onChange={e => update("testScope", e.target.value)} placeholder="What was tested and what was not tested" /></label>
+        <label>Required costs *<textarea required rows={2} maxLength={2000} value={form.requiredCosts} onChange={e => update("requiredCosts", e.target.value)} placeholder="Cloud/service costs, or None" /></label>
+        <label>Rollback steps *<textarea required rows={3} maxLength={4000} value={form.rollbackSteps} onChange={e => update("rollbackSteps", e.target.value)} /></label>
+        <label>Risk / impact classification *<select required value={form.riskClassification} onChange={e => update("riskClassification", e.target.value)}><option value="">Select risk level</option><option value="read-only">Read-only</option><option value="configuration-changing">Configuration-changing</option><option value="infrastructure-changing">Infrastructure-changing</option><option value="destructive">Destructive potential</option></select></label>
+        <p className="wide">Do not claim “production-ready”, “secure” or “zero downtime”. State exactly what was tested and provide evidence; unsupported claims are rejected.</p>
+        <label className="wide"><input type="checkbox" required checked={form.sellerRightsConfirmed} onChange={e => update("sellerRightsConfirmed", e.target.checked)} /> I own or am authorised to distribute all submitted materials and licences.</label>
+        <label className="wide"><input type="checkbox" required checked={form.contentSafetyConfirmed} onChange={e => update("contentSafetyConfirmed", e.target.checked)} /> I confirm the package contains no secrets, customer data, private keys or unauthorised proprietary assets.</label>
         <label>Screenshots (HTTPS URLs)<textarea rows={2} value={form.screenshots} onChange={e => update("screenshots", e.target.value)} /></label>
         <label>Documentation URLs (HTTPS)<textarea rows={2} value={form.documentationUrls} onChange={e => update("documentationUrls", e.target.value)} /></label>
-        <label>Pricing model<select value={form.pricingModel} onChange={e => update("pricingModel", e.target.value)}><option value="free">Free</option><option value="one-time">One-time</option><option value="subscription">Subscription</option><option value="quote">Quote</option></select></label>
-        <label>Price amount<input type="number" min="0" step="0.01" disabled={form.pricingModel === "free" || form.pricingModel === "quote"} value={form.priceAmount} onChange={e => update("priceAmount", e.target.value)} /></label>
-        <label>Currency<input maxLength={3} value={form.currency} onChange={e => update("currency", e.target.value.toUpperCase())} /></label>
+        <label>Pricing model<select value="free" disabled><option value="free">Free — checkout disabled</option></select></label>
         <label>License<input required maxLength={120} value={form.licenseName} onChange={e => update("licenseName", e.target.value)} /></label>
         <label>License terms URL<input type="url" value={form.licenseTermsUrl} onChange={e => update("licenseTermsUrl", e.target.value)} /></label>
         <label className="wide">Release notes<textarea rows={3} maxLength={4000} value={form.releaseNotes} onChange={e => update("releaseNotes", e.target.value)} /></label>
@@ -168,6 +182,6 @@ export default function VendorWorkspacePage() {
         <div className="vendor-release-actions"><button className="vendor-button primary" disabled={busy || !packageFile || !version}>{busy ? "Validating package…" : "Validate and publish private release"}</button><button className="vendor-button" type="button" onClick={() => { setSelectedProduct(null); setPackageFile(null); }}>Close</button></div>
       </form>}
     </section>
-    <footer className="vendor-footer"><span>Engineering Products Platform</span><span>Vendor access is role-checked by the API · Listings remain private until moderator approval</span></footer>
+    <footer className="vendor-footer"><span>Enginexa</span><span>Vendor access is role-checked by the API · Listings remain private until moderator approval</span></footer>
   </main>;
 }

@@ -13,6 +13,7 @@ using EngineeringProducts.Api.Kubernetes.Domain;
 using EngineeringProducts.Api.IaC.Domain;
 using EngineeringProducts.Api.DataOps.Domain;
 using EngineeringProducts.Api.MLOps.Domain;
+using EngineeringProducts.Api.Marketplace.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -45,6 +46,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<MLOpsModelVersion> MLOpsModelVersions => Set<MLOpsModelVersion>();
     public DbSet<MLOpsEvaluation> MLOpsEvaluations => Set<MLOpsEvaluation>();
     public DbSet<MLOpsPromotion> MLOpsPromotions => Set<MLOpsPromotion>();
+    public DbSet<ProductEntitlement> ProductEntitlements => Set<ProductEntitlement>();
+    public DbSet<MarketplaceDownloadAudit> MarketplaceDownloadAudits => Set<MarketplaceDownloadAudit>();
+    public DbSet<MarketplaceListingReport> MarketplaceListingReports => Set<MarketplaceListingReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,7 +72,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         {
             entity.ToTable("product_releases", "product_registry", table =>
             {
-                table.HasCheckConstraint("CK_product_releases_Status", "\"Status\" IN ('quarantined', 'validated', 'rejected', 'published')");
+                table.HasCheckConstraint("CK_product_releases_Status", "\"Status\" IN ('quarantined', 'validated', 'rejected', 'published', 'revoked')");
                 table.HasCheckConstraint("CK_product_releases_ArtifactBytes", "\"ArtifactBytes\" >= 0");
             });
             entity.HasKey(x => x.Id);
@@ -107,6 +111,20 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DocumentationUrlsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
             entity.Property(x => x.SupportedPlatformsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
             entity.Property(x => x.DependenciesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.PrerequisitesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.CompatibilityJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.EvidenceUrlsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.RequiredPermissionsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.ThirdPartyDependenciesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.DeliverablesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.ExclusionsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(x => x.SupportPolicy).HasMaxLength(2000).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.TestScope).HasMaxLength(2000).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.RequiredCosts).HasMaxLength(2000).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.RollbackSteps).HasMaxLength(4000).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.RiskClassification).HasMaxLength(32).HasDefaultValue("").IsRequired();
+            entity.Property(x => x.SellerRightsConfirmed).IsRequired();
+            entity.Property(x => x.ContentSafetyConfirmed).IsRequired();
             entity.Property(x => x.PricingModel).HasMaxLength(24).HasDefaultValue("free").IsRequired();
             entity.Property(x => x.PriceAmount).HasPrecision(12, 2);
             entity.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue("USD").IsRequired();
@@ -521,6 +539,53 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         });
 
 
-                base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<MarketplaceListingReport>(entity =>
+        {
+            entity.ToTable("listing_reports", "marketplace", table =>
+            {
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Category", "\"Category\" IN ('security', 'infringement', 'misleading', 'privacy', 'other')");
+                table.HasCheckConstraint("CK_marketplace_listing_reports_Status", "\"Status\" IN ('pending', 'resolved', 'dismissed')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ReporterSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Details).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).HasDefaultValue("pending").IsRequired();
+            entity.Property(x => x.ResolutionNote).HasMaxLength(1000);
+            entity.Property(x => x.ResolvedBySubjectId).HasMaxLength(200);
+            entity.HasIndex(x => new { x.ProductId, x.Status });
+            entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId }).IsUnique().HasFilter("\"Status\" = 'pending'");
+            entity.HasIndex(x => new { x.ReporterSubjectId, x.ProductId, x.CreatedAtUtc });
+            entity.HasOne<ProductRecord>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MarketplaceDownloadAudit>(entity =>
+        {
+            entity.ToTable("download_audits", "marketplace", table =>
+                table.HasCheckConstraint("CK_marketplace_download_audits_Outcome", "\"Outcome\" IN ('succeeded', 'denied')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.BuyerSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Outcome).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.OccurredAtUtc });
+            entity.HasIndex(x => x.ProductReleaseId);
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductEntitlement>(entity =>
+        {
+            entity.ToTable("entitlements", "marketplace", table =>
+                table.HasCheckConstraint("CK_marketplace_entitlements_Status", "\"Status\" IN ('active', 'revoked')"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.BuyerSubjectId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.RevocationReason).HasMaxLength(500);
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.ProductReleaseId }).IsUnique();
+            entity.HasIndex(x => x.ProductReleaseId);
+            entity.HasIndex(x => new { x.BuyerSubjectId, x.AcquiredAtUtc });
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        base.OnModelCreating(modelBuilder);
     }
 }

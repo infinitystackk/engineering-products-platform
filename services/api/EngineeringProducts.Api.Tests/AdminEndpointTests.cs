@@ -6,6 +6,7 @@ using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Identity.Api;
+using EngineeringProducts.Api.Marketplace.Domain;
 using EngineeringProducts.Api.Notifications.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -370,6 +371,125 @@ public sealed class AdminEndpointTests : IClassFixture<TestingWebApplicationFact
         using var request = AdminRequest(HttpMethod.Get, "/api/admin/operations/jobs?status=queued", "platform-admin");
         using var response = await _client.SendAsync(request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Moderator_can_revoke_exact_release_and_catalogue_falls_back_to_previous_release()
+    {
+        var productId = Guid.NewGuid();
+        var olderReleaseId = Guid.NewGuid();
+        var latestReleaseId = Guid.NewGuid();
+        var slug = $"release-revoke-{productId:N}";
+        var now = DateTimeOffset.UtcNow;
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = slug, Name = "Release revocation test",
+                Description = "Immutable release lifecycle test.", LifecycleStatus = "published",
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.ProductReleases.AddRange(
+                new ProductRelease
+                {
+                    Id = olderReleaseId, ProductId = productId, Version = "1.0.0", ManifestJson = "{}",
+                    ArtifactSha256 = new string('a', 64), Status = "published", ArtifactBytes = 10,
+                    CreatedAtUtc = now.AddDays(-1), PublishedAtUtc = now.AddDays(-1)
+                },
+                new ProductRelease
+                {
+                    Id = latestReleaseId, ProductId = productId, Version = "2.0.0", ManifestJson = "{}",
+                    ArtifactSha256 = new string('b', 64), Status = "published", ArtifactBytes = 20,
+                    CreatedAtUtc = now, PublishedAtUtc = now
+                });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Category = "DevOps", Summary = "Release lifecycle test.",
+                ListingType = "official", SubmissionStatus = "approved", IsPublished = true,
+                PricingModel = "free", PriceAmount = 0, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.ProductEntitlements.Add(new ProductEntitlement
+            {
+                Id = Guid.NewGuid(), BuyerSubjectId = "release-revocation-buyer",
+                ProductReleaseId = latestReleaseId, Status = "active", AcquiredAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var revoke = AdminRequest(HttpMethod.Post, $"/api/admin/releases/{latestReleaseId}/revoke", "product-moderator");
+        revoke.Content = JsonContent.Create(new { reason = "Security advisory requires withdrawal." });
+        using var response = await _client.SendAsync(revoke);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            Assert.Equal("revoked", (await db.ProductReleases.FindAsync(latestReleaseId))!.Status);
+            Assert.Equal("published", (await db.ProductReleases.FindAsync(olderReleaseId))!.Status);
+            Assert.True((await db.CatalogueListings.SingleAsync(x => x.ProductId == productId)).IsPublished);
+            Assert.Contains(db.AuditEvents, x => x.Action == "admin.release-revoked" &&
+                x.Target.Contains("Security advisory requires withdrawal.", StringComparison.Ordinal));
+        }
+
+        using var revokedDownload = new HttpRequestMessage(HttpMethod.Get, $"/api/marketplace/releases/{latestReleaseId}/download");
+        revokedDownload.Headers.Add("X-Test-Subject", "release-revocation-buyer");
+        using var revokedDownloadResponse = await _client.SendAsync(revokedDownload);
+        Assert.Equal(HttpStatusCode.NotFound, revokedDownloadResponse.StatusCode);
+
+        using var detail = await _client.GetAsync($"/api/catalogue/products/{slug}");
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        var listing = await detail.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("1.0.0", listing.GetProperty("version").GetString());
+
+        using var duplicate = AdminRequest(HttpMethod.Post, $"/api/admin/releases/{latestReleaseId}/revoke", "product-moderator");
+        duplicate.Content = JsonContent.Create(new { reason = "Duplicate request." });
+        using var duplicateResponse = await _client.SendAsync(duplicate);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Product_moderator_can_suspend_listing_from_a_safety_report()
+    {
+        var productId = Guid.NewGuid();
+        var reportId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Products.Add(new ProductRecord
+            {
+                Id = productId, Slug = $"reported-{productId:N}", Name = "Reported listing",
+                Description = "Listing under report.", LifecycleStatus = "published",
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.CatalogueListings.Add(new CatalogueListing
+            {
+                Id = Guid.NewGuid(), ProductId = productId, Category = "DevOps", Summary = "Reported listing.",
+                ListingType = "official", SubmissionStatus = "approved", IsPublished = true,
+                PricingModel = "free", PriceAmount = 0, CreatedAtUtc = now, UpdatedAtUtc = now
+            });
+            db.MarketplaceListingReports.Add(new MarketplaceListingReport
+            {
+                Id = reportId, ProductId = productId, ReporterSubjectId = "buyer-report-test",
+                Category = "security", Details = "Possible exposed credential.", Status = "pending", CreatedAtUtc = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = AdminRequest(HttpMethod.Post, $"/api/admin/reports/{reportId}/decision", "product-moderator");
+        request.Content = JsonContent.Create(new { decision = "suspend-listing", reason = "Temporarily hidden pending security review." });
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verify = verifyScope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        Assert.False((await verify.CatalogueListings.SingleAsync(x => x.ProductId == productId)).IsPublished);
+        var report = await verify.MarketplaceListingReports.FindAsync(reportId);
+        Assert.Equal("resolved", report!.Status);
+        Assert.Equal("Temporarily hidden pending security review.", report.ResolutionNote);
+        Assert.Contains(verify.AuditEvents, x => x.Action == "admin.report-listing-suspended");
     }
 
     private static HttpRequestMessage AdminRequest(HttpMethod method, string path, string role, Guid? subject = null)

@@ -16,9 +16,12 @@ public sealed record AdminUpdateUserRequest(string TenantRole, bool IsSuspended)
 public sealed record AdminVendorResponse(Guid Id, Guid TenantId, string TenantName, Guid ApplicantUserId, string Email, string DisplayName, string BusinessName, string? Website, string Reason, string Status, bool IsVendorSuspended, DateTimeOffset CreatedAtUtc, DateTimeOffset? DecidedAtUtc, string? DecisionReason);
 public sealed record AdminVendorDecisionRequest(string Decision, string Reason);
 public sealed record AdminAuditResponse(Guid Id, Guid? TenantId, Guid? ActorUserId, string Action, string Target, string Outcome, DateTimeOffset CreatedAtUtc);
-public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, string? LatestVersion, bool IsPublished, DateTimeOffset UpdatedAtUtc);
+public sealed record AdminListingResponse(Guid ProductId, Guid ListingId, string Slug, string Name, string VendorName, string VendorSlug, string Category, string Summary, string Status, string[] Tags, string[] SupportedPlatforms, string[] Prerequisites, string[] Compatibility, string[] EvidenceUrls, string[] RequiredPermissions, string[] ThirdPartyDependencies, string[] Deliverables, string[] Exclusions, string SupportPolicy, string TestScope, string RequiredCosts, string RollbackSteps, string RiskClassification, bool SellerRightsConfirmed, bool ContentSafetyConfirmed, string PricingModel, decimal? PriceAmount, string Currency, string LicenseName, Guid? LatestReleaseId, string? LatestVersion, string? ArtifactSha256, long? ArtifactBytes, string? PackageValidationStatus, string[] PackageValidationEvidence, string SecurityScanStatus, bool IsPublished, DateTimeOffset UpdatedAtUtc);
 public sealed record AdminListingDecisionRequest(string Decision, string Reason);
 public sealed record AdminListingVisibilityRequest(bool IsPublished, string Reason);
+public sealed record AdminReleaseRevocationRequest(string Reason);
+public sealed record AdminMarketplaceReportDecisionRequest(string Decision, string Reason);
+public sealed record AdminMarketplaceReportResponse(Guid Id, Guid ProductId, string Slug, string ListingName, string Category, string Details, string Status, string ReporterSubjectId, DateTimeOffset CreatedAtUtc, string? ResolutionNote, string? ResolvedBySubjectId, DateTimeOffset? ResolvedAtUtc);
 
 public static class AdminEndpoints
 {
@@ -37,6 +40,9 @@ public static class AdminEndpoints
         group.MapGet("/listings", ListListingsAsync);
         group.MapPost("/listings/{productId:guid}/decision", DecideListingAsync);
         group.MapPost("/listings/{productId:guid}/visibility", SetListingVisibilityAsync);
+        group.MapPost("/releases/{releaseId:guid}/revoke", RevokeReleaseAsync);
+        group.MapGet("/reports", ListMarketplaceReportsAsync);
+        group.MapPost("/reports/{reportId:guid}/decision", DecideMarketplaceReportAsync);
         group.MapGet("/audit", ListAuditAsync);
         return endpoints;
     }
@@ -286,17 +292,24 @@ public static class AdminEndpoints
         var rows = await query.OrderByDescending(x => x.listing.UpdatedAtUtc)
             .Take(Math.Clamp(limit ?? 100, 1, 250)).ToListAsync(token);
         var ids = rows.Select(x => x.product.Id).ToArray();
-        var latest = await db.ProductReleases.AsNoTracking()
+        var releaseRows = await db.ProductReleases.AsNoTracking()
             .Where(x => ids.Contains(x.ProductId) && x.Status == "published" && x.PublishedAtUtc != null)
-            .GroupBy(x => x.ProductId)
-            .Select(group => new { ProductId = group.Key, Version = group.OrderByDescending(x => x.PublishedAtUtc).Select(x => x.Version).First() })
-            .ToDictionaryAsync(x => x.ProductId, x => x.Version, token);
+            .OrderByDescending(x => x.PublishedAtUtc).ToListAsync(token);
+        var latest = releaseRows.GroupBy(x => x.ProductId).ToDictionary(group => group.Key, group => group.First());
         var result = rows.Select(x => new AdminListingResponse(
             x.product.Id, x.listing.Id, x.product.Slug, x.product.Name, x.vendor.BusinessName, x.vendor.Slug,
             x.listing.Category, x.listing.Summary, x.listing.SubmissionStatus,
             ReadJsonList(x.listing.TagsJson), ReadJsonList(x.listing.SupportedPlatformsJson),
+            ReadJsonList(x.listing.PrerequisitesJson), ReadJsonList(x.listing.CompatibilityJson), ReadJsonList(x.listing.EvidenceUrlsJson),
+            ReadJsonList(x.listing.RequiredPermissionsJson), ReadJsonList(x.listing.ThirdPartyDependenciesJson),
+            ReadJsonList(x.listing.DeliverablesJson), ReadJsonList(x.listing.ExclusionsJson),
+            x.listing.SupportPolicy, x.listing.TestScope, x.listing.RequiredCosts, x.listing.RollbackSteps, x.listing.RiskClassification,
+            x.listing.SellerRightsConfirmed, x.listing.ContentSafetyConfirmed,
             x.listing.PricingModel, x.listing.PriceAmount, x.listing.Currency, x.listing.LicenseName,
-            latest.GetValueOrDefault(x.product.Id), x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
+            latest.GetValueOrDefault(x.product.Id)?.Id, latest.GetValueOrDefault(x.product.Id)?.Version, latest.GetValueOrDefault(x.product.Id)?.ArtifactSha256,
+            latest.GetValueOrDefault(x.product.Id)?.ArtifactBytes, latest.GetValueOrDefault(x.product.Id)?.Status,
+            latest.TryGetValue(x.product.Id, out var release) ? ReadJsonList(release.ValidationEvidenceJson) : [],
+            "not-run", x.listing.IsPublished, x.listing.UpdatedAtUtc)).ToArray();
         return Results.Ok(result);
     }
 
@@ -325,6 +338,13 @@ public static class AdminEndpoints
         if (vendor is null) return Results.Conflict(new { error = "The vendor profile or account no longer exists." });
         if (decision == "approved")
         {
+            if (row.listing.PricingModel != "free" || row.listing.PriceAmount is > 0)
+                return Results.Conflict(new { error = "Paid listings cannot be approved in the free-only MVP." });
+            if (!row.listing.SellerRightsConfirmed || !row.listing.ContentSafetyConfirmed ||
+                string.IsNullOrWhiteSpace(row.listing.SupportPolicy) || string.IsNullOrWhiteSpace(row.listing.TestScope) ||
+                string.IsNullOrWhiteSpace(row.listing.RequiredCosts) || string.IsNullOrWhiteSpace(row.listing.RollbackSteps) ||
+                string.IsNullOrWhiteSpace(row.listing.RiskClassification))
+                return Results.Conflict(new { error = "The seller has not completed the required rights, safety and operating disclosures." });
             if (!vendor.IsVendor || vendor.IsVendorSuspended || vendor.IsSuspended || !profile.IsPublic)
                 return Results.Conflict(new { error = "Vendor access must be active before a listing can be approved." });
             if (row.product.LifecycleStatus != "published" ||
@@ -398,6 +418,119 @@ public static class AdminEndpoints
             productId.ToString(), "succeeded", now));
         await db.SaveChangesAsync(token);
         return Results.Ok(new { productId, row.listing.IsPublished, changed = true });
+    }
+
+    private static async Task<IResult> RevokeReleaseAsync(Guid releaseId, AdminReleaseRevocationRequest request, ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin"))
+            return Results.Forbid();
+        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var actorId))
+            return Results.Unauthorized();
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 120)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["A reason of at most 120 characters is required."] });
+
+        var release = await db.ProductReleases.SingleOrDefaultAsync(x => x.Id == releaseId, token);
+        if (release is null)
+            return Results.NotFound();
+        if (release.Status != "published" || release.PublishedAtUtc is null)
+            return Results.Conflict(new { error = "Only a currently published release can be revoked." });
+
+        var now = DateTimeOffset.UtcNow;
+        release.Status = "revoked";
+
+        var hasAnotherPublishedRelease = await db.ProductReleases.AnyAsync(
+            x => x.ProductId == release.ProductId && x.Id != releaseId && x.Status == "published" && x.PublishedAtUtc != null,
+            token);
+        var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == release.ProductId, token);
+        if (listing is not null && !hasAnotherPublishedRelease)
+        {
+            listing.IsPublished = false;
+            listing.UpdatedAtUtc = now;
+        }
+
+        Guid? tenantId = null;
+        if (listing?.VendorSubjectId is { Length: > 0 } vendorSubjectId && Guid.TryParse(vendorSubjectId, out var vendorId))
+            tenantId = await db.Users.AsNoTracking().Where(x => x.Id == vendorId).Select(x => (Guid?)x.TenantId).SingleOrDefaultAsync(token);
+
+        db.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorUserId = actorId,
+            Action = "admin.release-revoked",
+            Target = releaseId.ToString("N") + ":" + reason,
+            Outcome = "succeeded",
+            CreatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { releaseId, status = release.Status, listingHidden = listing is not null && !hasAnotherPublishedRelease });
+    }
+
+    private static async Task<IResult> ListMarketplaceReportsAsync(ClaimsPrincipal principal, PlatformDbContext db, string? status, int? limit, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "support-admin", "platform-admin", "super-admin")) return Results.Forbid();
+        var query = db.MarketplaceListingReports.AsNoTracking().Join(db.Products.AsNoTracking(),
+            report => report.ProductId, product => product.Id, (report, product) => new { report, product });
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToLowerInvariant();
+            if (normalized is not ("pending" or "resolved" or "dismissed")) return Results.BadRequest(new { error = "Status must be pending, resolved or dismissed." });
+            query = query.Where(x => x.report.Status == normalized);
+        }
+        var rows = await query.OrderBy(x => x.report.Status == "pending" ? 0 : 1).ThenByDescending(x => x.report.CreatedAtUtc)
+            .Take(Math.Clamp(limit ?? 100, 1, 250))
+            .Select(x => new AdminMarketplaceReportResponse(x.report.Id, x.product.Id, x.product.Slug, x.product.Name,
+                x.report.Category, x.report.Details, x.report.Status, x.report.ReporterSubjectId, x.report.CreatedAtUtc,
+                x.report.ResolutionNote, x.report.ResolvedBySubjectId, x.report.ResolvedAtUtc)).ToListAsync(token);
+        return Results.Ok(rows);
+    }
+
+    private static async Task<IResult> DecideMarketplaceReportAsync(Guid reportId, AdminMarketplaceReportDecisionRequest request,
+        ClaimsPrincipal principal, PlatformDbContext db, CancellationToken token)
+    {
+        if (!HasAnyRole(principal, "product-moderator", "platform-admin", "super-admin")) return Results.Forbid();
+        var subject = principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(subject)) return Results.Unauthorized();
+        var decision = request.Decision?.Trim().ToLowerInvariant();
+        var reason = request.Reason?.Trim();
+        if (decision is not ("resolved" or "dismissed" or "suspend-listing") || string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose resolved, dismissed or suspend-listing and provide a reason of at most 1000 characters."] });
+        var report = await db.MarketplaceListingReports.SingleOrDefaultAsync(x => x.Id == reportId, token);
+        if (report is null) return Results.NotFound();
+        if (report.Status != "pending") return Results.Conflict(new { error = "Only pending reports can be decided." });
+        var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == report.ProductId, token);
+        if (decision == "suspend-listing")
+        {
+            if (listing is null || !listing.IsPublished) return Results.Conflict(new { error = "The listing is already unavailable." });
+            listing.IsPublished = false;
+            listing.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            if (!string.IsNullOrWhiteSpace(listing.VendorSubjectId))
+            {
+                var vendorProfile = await db.VendorProfiles.SingleOrDefaultAsync(x => x.VendorSubjectId == listing.VendorSubjectId, token);
+                if (vendorProfile is not null && Guid.TryParse(listing.VendorSubjectId, out var vendorId))
+                    db.Notifications.Add(new PlatformNotification
+                    {
+                        Id = Guid.NewGuid(), TenantId = vendorProfile.TenantId, RecipientSubjectId = vendorId.ToString(),
+                        Title = "Marketplace listing temporarily suspended", Message = reason, CreatedAtUtc = listing.UpdatedAtUtc
+                    });
+            }
+        }
+        var now = DateTimeOffset.UtcNow;
+        report.Status = decision == "dismissed" ? "dismissed" : "resolved";
+        report.ResolutionNote = reason;
+        report.ResolvedBySubjectId = subject;
+        report.ResolvedAtUtc = now;
+        db.AuditEvents.Add(new PlatformAuditEvent
+        {
+            Id = Guid.NewGuid(), ActorUserId = Guid.TryParse(subject, out var actorId) ? actorId : null,
+            Action = decision == "suspend-listing" ? "admin.report-listing-suspended" : "admin.listing-report-" + report.Status,
+            Target = report.ProductId.ToString("N") + ":" + report.Id.ToString("N"), Outcome = "succeeded", CreatedAtUtc = now
+        });
+        await db.SaveChangesAsync(token);
+        return Results.Ok(new { report.Id, report.Status, report.ResolutionNote, report.ResolvedAtUtc, listingHidden = decision == "suspend-listing" });
     }
 
     private static string[] ReadJsonList(string json)

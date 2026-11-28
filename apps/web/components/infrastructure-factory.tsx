@@ -400,10 +400,10 @@ export default function InfrastructureFactory() {
       </article>) : <article><span><strong>Module catalogue unavailable</strong><small>Connect the API and load the pinned Terraform source catalogue.</small></span></article>}</div>
       <p className="ep-disclaimer">The free archive contains only the selected module directories and a review scaffold. It does not include the complete provider root, full environment bundle, payment entitlement or deployment capability. Source integration does not mean Terraform validation has passed.</p>
       <div className="ep-panel-head" style={{ marginTop: 24 }}>
-        <div><span className="ep-eyebrow">PAID PRODUCT</span><h3>Complete {selectedProvider.name} provider template</h3><p>All provider modules, original root composition, typed inputs, backend examples and environment configurations.</p></div>
-        <strong>$20 one-time</strong>
+        <div><span className="ep-eyebrow">FULL PROVIDER BUNDLE · UNAVAILABLE</span><h3>Complete {selectedProvider.name} provider template</h3><p>All provider modules, original root composition, typed inputs, backend examples and environment configurations.</p></div>
+        <span className="ep-badge neutral">Disabled for MVP</span>
       </div>
-      <p className="ep-helper">Full download is locked until checkout and server-side payment verification are configured. No payment is collected by this page.</p>
+      <p className="ep-helper">This MVP provides free demo module exports only. Paid bundles and checkout are disabled.</p>
       {moduleExport && <div className="iac-generated-package" aria-live="polite">
         <div className="ep-panel-head"><div><span className="ep-eyebrow">FREE DEMO MODULE EXPORT · {moduleExport.packageBytes.toLocaleString()} BYTES</span><h3>{moduleExport.configurationId}</h3></div><button className="ep-primary" type="button" onClick={downloadModuleExport}>Download ZIP ↓</button></div>
         <p>{moduleExport.moduleIds.length} source modules · SHA-256 <code>{moduleExport.packageSha256}</code></p>

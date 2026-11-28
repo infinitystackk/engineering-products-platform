@@ -147,7 +147,7 @@ export default function AccountPortal() {
     <section className="account-card" aria-labelledby="account-title">
       <span className="eyebrow">SECURE PLATFORM ACCOUNT</span>
       <h1 id="account-title">{account ? `Welcome, ${account.displayName}` : mode === "login" ? "Welcome back" : "Create your account"}</h1>
-      <p className="account-lede">{account ? "Manage your customer profile, workspace and vendor application from one account." : "Sign in or create an account to manage your purchases, projects and vendor activity."}</p>
+      <p className="account-lede">{account ? "Manage your customer profile, workspace and vendor application from one account." : "Sign in or create an account to manage your free acquisitions, projects and publisher activity."}</p>
       {!ready ? <p role="status">Checking your account session…</p> : account ? <>
         <div className="account-summary">
           <div><span>ACCOUNT EMAIL</span><strong>{account.email}</strong></div>
@@ -205,6 +205,6 @@ export default function AccountPortal() {
       {notice && <p className="account-notice" role="status">{notice}</p>}
       <p className="account-security">Session tokens are held only in an HTTP-only, same-site cookie. Registration and password login are available only in Development/Testing until a production identity provider is configured.</p>
     </section>
-    <footer className="account-footer"><span>Engineering Products Platform</span><span>Secure workspace · Customer and vendor accounts</span></footer>
+    <footer className="account-footer"><span>Enginexa</span><span>Secure workspace · Buyer and publisher accounts</span></footer>
   </main>;
 }

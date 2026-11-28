@@ -48,8 +48,8 @@ export default async function Home() {
     <main>
       <header className="site-header">
         <a className="brand" href="/">
-          <span className="brand-mark">EP</span>
-          <span>Engineering Products<span className="brand-muted"> Platform</span></span>
+          <span className="brand-mark">EX</span>
+          <span>Enginexa<span className="brand-muted"> Engineering the next generation.</span></span>
         </a>
         <nav aria-label="Main navigation">
           <a href="#catalogue">Catalogue</a>
@@ -111,7 +111,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer><span>© 2026 Engineering Products Platform</span><span>DEMO ENVIRONMENT · NO PAYMENTS OR CUSTOMER DOWNLOADS</span></footer>
+      <footer><span>© 2026 Enginexa</span><span>FREE-ONLY MVP · SECURE ENTITLED DOWNLOADS · NO PAID CHECKOUT</span></footer>
     </main>
   );
 }
