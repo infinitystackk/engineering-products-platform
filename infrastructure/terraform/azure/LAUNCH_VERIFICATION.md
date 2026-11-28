@@ -158,3 +158,20 @@ Keep the runner online during deployment. If it was started interactively, run `
 GitHub assigned [run 46166333424](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46166333424) to `engineering-products-mac`. Runtime architecture and tool setup passed, as did the GitHub immutable claim check. Azure Login reported “No subscriptions found”. Terraform and backend preflight were skipped, and the run removed its per-job credential directory successfully. Verify the tenant and subscription values and inspect the existing service principal's effective access using Azure Portal **Subscriptions → target subscription → Access control (IAM) → Check access**. Preserve the current app, federation and role assignments while diagnosing access.
 
 The repository contains the three OIDC secrets, the database administrator secret and the optional backend key. It has no Actions variables. Enter the existing approved settings under **Settings → Secrets and variables → Actions → Variables** using the names checked by `scripts/azure/infrastructure-only.sh`. Foundation remains unplanned. There is no application URL or deployed resource cost to verify.
+
+### Fresh dispatch after subscription access was granted
+
+Attempt 2 of run `46166333424` reused its original `main` dispatch. The first-attempt check rejected it. A fresh dispatch is required for each operation. [Run 46169430824](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46169430824) passed the dispatch guard and immutable branch claim check. Azure accepted OIDC, exposed the expected enabled subscription and tenant, and confirmed the subscription Contributor assignment was to the service principal authenticated by `CLIENT_ID`. All four Terraform roots initialized with the backend disabled and validated on the Mac.
+
+The foundation remains configured for West India. The repository does not yet have the twelve required foundation variables. Use approved values from the actual Azure environment:
+
+| Repository variables | Terraform purpose |
+| --- | --- |
+| `AZURE_NAME_PREFIX`, `AZURE_DEPLOYMENT_PRINCIPAL_ID` | Resource naming prefix and existing deployment service-principal object ID |
+| `AZURE_NETWORK_CIDR`, `AZURE_APPS_CIDR`, `AZURE_DATABASE_CIDR`, `AZURE_PRIVATE_ENDPOINT_CIDR` | VNet and the three workload subnet ranges |
+| `AZURE_DATABASE_SKU`, `AZURE_DATABASE_ADMIN_LOGIN`, `AZURE_DATABASE_PASSWORD_VERSION` | Regional PostgreSQL SKU and administrator configuration |
+| `AZURE_ALERT_EMAIL`, `AZURE_MONTHLY_BUDGET`, `AZURE_BUDGET_START_DATE` | Operations contact and approved budget configuration |
+
+`AZURE_DATABASE_OPERATOR_CIDRS` is optional and defaults to an empty list. Subscription Contributor excludes role-assignment creation. The identity will need separately verified authorization for the workload role assignments before apply. No role assignment was created or changed in these runs.
+
+[Diagnostic run 46169601987](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46169601987) reached the existing private `tfstate` container using OIDC Blob access. Blob soft delete and container soft delete were enabled. Blob versioning was disabled. The recovery guard stopped the run before remote Terraform initialization, West India availability checks or planning. No backend settings or other Azure resources were changed.

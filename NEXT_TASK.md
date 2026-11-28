@@ -220,3 +220,5 @@ Use the online `engineering-products-mac` runner to verify OIDC, backend and Wes
 The Mac runner is working. Azure Login reached subscription discovery and returned “No subscriptions found”. Inspect the configured subscription and effective service-principal access before retrying. Repository variables also remain unset.
 
 For a retry use **Actions → Azure infrastructure only → Run workflow** on `main`, with `preflight` and `foundation` selected and all optional inputs empty. Re-run jobs reuses the existing dispatch and is rejected.
+
+The fresh preflight verified OIDC, the enabled subscription, and the Contributor assignee. The existing backend blocks planning because Blob versioning is disabled. In Azure Portal, open **Storage accounts → tfstaterk → Data management → Data protection** and review enabling Blob versioning. Configure the twelve approved repository variables before the first foundation plan.
