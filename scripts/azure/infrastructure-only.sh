@@ -4,7 +4,7 @@ set -euo pipefail
 case "${OPERATION:?}" in preflight|plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
 case "${STACK:?}" in foundation|migration|release) ;; *) exit 2 ;; esac
 [[ "$AZURE_STATE_ACCOUNT" == tfstaterk && "$AZURE_STATE_CONTAINER" == tfstate ]]
-export TF_VAR_location=westindia
+: "${TF_VAR_location:?Set the reviewed foundation location}"
 storage="$(az storage account show --name "$AZURE_STATE_ACCOUNT" --resource-group "$TF_VAR_resource_group" \
   --query '{id:id,region:primaryLocation,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,publicBlobs:allowBlobPublicAccess,sharedKeys:allowSharedKeyAccess,encryption:encryption.services.blob.enabled}' --output json)"
 expected_account="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$TF_VAR_resource_group/providers/Microsoft.Storage/storageAccounts/$AZURE_STATE_ACCOUNT"
@@ -45,26 +45,8 @@ if ! jq -e '.name == "tfstate" and .publicAccess == null' <<< "$container" >/dev
 fi
 
 if [[ "$OPERATION" == preflight || "$STACK" == foundation ]]; then
-  region="$(az account list-locations --query "[?name=='westindia'].displayName | [0]" -o tsv)"
-  [[ -n "$region" ]] || { echo 'West India is unavailable to this subscription.' >&2; exit 1; }
-  region_ok=true
-  for entry in Microsoft.App/managedEnvironments Microsoft.DBforPostgreSQL/flexibleServers; do
-    namespace="${entry%/*}"
-    resource="${entry#*/}"
-    locations="$(az provider show --namespace "$namespace" \
-      --query "{registered:registrationState,locations:resourceTypes[?resourceType=='$resource'].locations | [0]}" -o json)"
-    jq -c --arg provider "$entry" --arg region "$region" \
-      '{provider:$provider,registration:.registered,westIndia:((.locations // []) | index($region) != null)}' <<< "$locations"
-    if ! jq -e --arg region "$region" '.registered == "Registered" and ((.locations // []) | index($region) != null)' \
-      <<< "$locations" >/dev/null; then
-      region_ok=false
-    fi
-  done
   python3 scripts/azure/check-foundation-network.py
-  if [[ "$region_ok" != true ]]; then
-    echo 'West India resource provider prerequisites failed. Remote Terraform initialization is blocked.' >&2
-    exit 1
-  fi
+  python3 scripts/azure/check-foundation-region.py --verify
 fi
 if [[ "$OPERATION" == preflight ]]; then
   printf '%s\n' "$container" "$storage" "$recovery"

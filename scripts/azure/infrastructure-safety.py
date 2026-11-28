@@ -114,7 +114,7 @@ def azure_verify(resource, *, absent=False):
     result = json.loads(check.stdout)
     region = result.get("location")
     if (result.get("id", "").lower() != resource["id"].lower()
-            or region not in (None, "", "global", "westindia", "West India")
+            or (region and "".join(region.lower().split()) not in ("global", os.environ["TF_VAR_location"]))
             or result.get("provisioning") not in (None, "Succeeded")
             or (resource["type"] == TEMPORARY_TYPE and result.get("provisioning") != "Succeeded")):
         reject(f"Unexpected Azure resource status for {resource['address']}; preserve resources for diagnosis.")

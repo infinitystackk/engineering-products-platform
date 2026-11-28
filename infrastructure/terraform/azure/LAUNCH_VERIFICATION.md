@@ -181,3 +181,9 @@ The foundation remains configured for West India. The repository does not yet ha
 [Run 46172385650](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46172385650) confirmed OIDC access to the expected subscription and private backend container. Blob versioning and both soft-delete controls passed. The configured subnets met the size, containment and non-overlap checks. Azure returned zero visible subscription VNets. The application subnet is delegated to Container Apps, the database subnet to PostgreSQL, and the private endpoint subnet enforces NSG network policies.
 
 The provider API reported both Microsoft.App and Microsoft.DBforPostgreSQL as NotRegistered. Their resource-type catalogs did not advertise West India in this subscription response. Region and SKU availability therefore remain unverified. No remote initialization, workload state write, plan, apply, or destructive operation ran.
+
+### Central India foundation selection
+
+The [authenticated catalog run](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46174372853) returned Central India and South India as the common India regions. Central India has a public Hot ZRS Blob meter. The retail PostgreSQL storage rate was US$0.131 per GB-month in Central India and US$0.1737 in South India. The representative B1ms compute and Basic registry rates tied. This comparison uses public retail meters and estimates, and does not select or approve a database SKU.
+
+The foundation, workflow and post-apply checks now use Central India. Regional services move together in the proposed configuration. The existing resource group, backend, network ranges, identities and role-assignment topology remain in place. Preflight reads the supporting provider catalogs, SKU capabilities, and visible network inventory before Terraform can initialize its remote backend.

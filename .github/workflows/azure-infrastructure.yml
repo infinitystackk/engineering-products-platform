@@ -64,6 +64,7 @@ jobs:
       AZURE_CORE_OUTPUT: none
       AZURE_STATE_ACCOUNT: tfstaterk
       AZURE_STATE_CONTAINER: tfstate
+      TF_VAR_location: centralindia
       TF_VAR_resource_group: engineerings-product-platform-rg
       TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
       TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
@@ -113,9 +114,6 @@ jobs:
           subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
       - name: Confirm Azure account and Contributor assignee
         run: python3 scripts/azure/check-infrastructure-azure-account.py
-      - name: Discover common foundation regions
-        if: inputs.operation == 'preflight' && inputs.stack == 'foundation'
-        run: python3 scripts/azure/check-foundation-region.py
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.11.4

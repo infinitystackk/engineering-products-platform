@@ -92,3 +92,7 @@ Use the existing backend infrastructure with newly initialized workload state an
 ### Self-hosted runner amendment
 
 Route the sole active workflow to the dedicated Apple Silicon runner. Validate its identity and architecture and isolate Azure and Terraform data for each job.
+
+### Central India foundation target
+
+Select Central India for the fresh foundation. The authenticated Azure provider catalogs advertise both required services in Central India and South India. Public retail rates and the existing Standard_ZRS storage requirement favor Central India among those candidates. Verify subscription SKU availability and provider registration before initializing the remote backend.

@@ -324,3 +324,5 @@ The first self-hosted run confirmed the Mac architecture and GitHub OIDC claims.
 The failed retry of run 46166333424 was attempt 2 of the original dispatch. The first-attempt safeguard now reports how to start a fresh preflight. The workflow also verifies the selected subscription and checks the Contributor assignee against the authenticated service principal's object ID without logging credentials.
 
 The twelve foundation variables are present, and the database password is stored as a repository secret. The configured IPv4 subnets pass size, containment and non-overlap checks. The PostgreSQL SKU format and monthly budget amount need correction. A fresh preflight confirmed OIDC access, the backend's private container, Blob versioning and both soft-delete protections.
+
+The authenticated regional inventory identified Central India and South India as the common India regions. The foundation and workflow now target Central India. Preflight checks the regional support intersection, registered dependencies, ZRS storage, Container Apps profiles and the configured PostgreSQL SKU.

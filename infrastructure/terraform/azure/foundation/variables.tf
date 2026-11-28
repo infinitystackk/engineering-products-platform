@@ -26,10 +26,10 @@ variable "database_password_version" {
 
 variable "location" {
   type    = string
-  default = "westindia"
+  default = "centralindia"
   validation {
-    condition     = var.location == "westindia"
-    error_message = "The reviewed production target is West India."
+    condition     = var.location == "centralindia"
+    error_message = "The reviewed production target is Central India."
   }
 }
 
