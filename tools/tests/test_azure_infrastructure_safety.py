@@ -45,6 +45,17 @@ class InfrastructureSafetyTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             check_plan({"resource_changes": [association]}, [], "apply", "foundation")
 
+    def test_private_endpoint_nsg_can_only_be_attached_to_a_new_subnet(self):
+        subnet = change("azurerm_subnet.private_endpoints", ["create"])
+        association = change(
+            "module.private_endpoint_security.azurerm_subnet_network_security_group_association.subnet",
+            ["create"],
+        )
+        association["type"] = SAFETY["SUBNET_ASSOCIATION"]
+        check_plan({"resource_changes": [subnet, association]}, [], "apply", "foundation")
+        with self.assertRaises(SystemExit):
+            check_plan({"resource_changes": [association]}, [], "apply", "foundation")
+
     def test_rejects_drift_and_changes_to_existing_objects(self):
         for plan in (
             {"resource_drift": [change(job, ["update"])]},

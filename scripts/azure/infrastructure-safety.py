@@ -37,6 +37,8 @@ FOUNDATION_CREATES = {
     "azurerm_monitor_diagnostic_setting.artifact_queue",
     "azurerm_monitor_diagnostic_setting.vault_audit",
     "azurerm_consumption_budget_resource_group.marketplace",
+    "module.private_endpoint_security.azurerm_network_security_group.subnet",
+    "module.private_endpoint_security.azurerm_subnet_network_security_group_association.subnet",
     "module.subnet_security.azurerm_network_security_group.subnet",
     "module.subnet_security.azurerm_network_security_rule.postgres",
     "module.subnet_security.azurerm_subnet_network_security_group_association.subnet",
@@ -170,6 +172,10 @@ def check_plan(plan, context, operation, stack):
             reject(f"Import, move or deposed object prohibited: {r['address']}.")
     new_subnets = {r.get("index") for r in different
                    if r["address"].startswith("azurerm_subnet.workload[") and r["change"]["actions"] == ["create"]}
+    creates_private_subnet = any(
+        r["address"] == "azurerm_subnet.private_endpoints" and r["change"]["actions"] == ["create"]
+        for r in different
+    )
     for r in different:
         c = r["change"]
         address = re.sub(r'\["[^"\\]+"\]', '', r["address"])
@@ -183,7 +189,10 @@ def check_plan(plan, context, operation, stack):
             reject(f"Action is outside the selected stack's create-only scope: {r['address']}.")
         if not cleanup and r["type"] == SUBNET_ASSOCIATION:
             match = re.fullmatch(r'module\.subnet_security\["(apps|database)"\]\..+', r["address"])
-            if not match or match[1] not in new_subnets:
+            new_subnet = creates_private_subnet if address.startswith("module.private_endpoint_security.") else (
+                match is not None and match[1] in new_subnets
+            )
+            if not new_subnet:
                 reject(f"Cannot attach an NSG to a pre-existing subnet: {r['address']}.")
     if cleanup:
         if {r["address"] for r in different} != set(target):

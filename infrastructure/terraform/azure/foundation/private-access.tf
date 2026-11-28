@@ -36,6 +36,8 @@ resource "azurerm_subnet" "private_endpoints" {
   resource_group_name  = local.group.name
   virtual_network_name = azurerm_virtual_network.marketplace.name
   address_prefixes     = [var.private_endpoint_cidr]
+
+  private_endpoint_network_policies = "NetworkSecurityGroupEnabled"
 }
 
 resource "azurerm_private_dns_zone" "workload" {
@@ -60,6 +62,8 @@ resource "azurerm_private_endpoint" "workload" {
   subnet_id           = azurerm_subnet.private_endpoints.id
   tags                = var.tags
 
+  depends_on = [module.private_endpoint_security]
+
   private_service_connection {
     name                           = each.key
     private_connection_resource_id = each.value.id
@@ -71,4 +75,13 @@ resource "azurerm_private_endpoint" "workload" {
     name                 = each.value.dns_zone
     private_dns_zone_ids = [azurerm_private_dns_zone.workload[each.value.dns_zone].id]
   }
+}
+
+module "private_endpoint_security" {
+  source              = "../modules/subnet-security"
+  name                = "${local.prefix}-private-endpoints-nsg"
+  location            = var.location
+  resource_group_name = local.group.name
+  tags                = var.tags
+  subnet_id           = azurerm_subnet.private_endpoints.id
 }

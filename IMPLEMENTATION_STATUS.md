@@ -316,3 +316,5 @@ The infrastructure workflow supports initial state creation in the existing back
 ### Apple Silicon Azure runner integration
 
 The main-only infrastructure workflow targets the verified repository runner and isolates Azure CLI credentials and Terraform working data from the Mac account's default configuration.
+
+Terraform initialization and validation passed for all four roots. The private-endpoint subnet now enforces an NSG, and six plan guards pass. Checkov reported 49 passes and 18 failures with zero skips. The Next.js production build and all 85 API tests passed with temporary PostgreSQL, including two migration runs and a least-privilege runtime-role check.

@@ -140,3 +140,15 @@ The remaining scan findings cover Basic ACR controls that require a different ti
 The infrastructure workflow targets the repository runner `engineering-products-mac` with the `self-hosted`, `macOS` and `azure-terraform` labels. It verifies ARM64 in the job and uses temporary per-run Azure CLI and Terraform configuration directories. The existing `ARM_ACCESS_KEY` repository secret is available as a backend-only fallback when Entra Blob access fails and the storage account allows key authentication. `AZURE_DATABASE_ADMIN_PASSWORD` is available for foundation planning. PowerShell is unnecessary for the OIDC, backend and Terraform steps.
 
 Keep the runner online during deployment. If it was started interactively, run `./run.sh` from its runner installation directory. If it was installed as a service, run `./svc.sh start` there. When the runner is no longer needed, stop it, then use **Settings → Actions → Runners → engineering-products-mac → Remove** and follow the removal command displayed there.
+
+### Remaining Checkov findings
+
+| Controls | Current disposition |
+| --- | --- |
+| `CKV_AZURE_136` | PostgreSQL has 14-day point-in-time recovery. Geo-redundancy needs West India capability evidence and a cost and recovery decision. |
+| `CKV_AZURE_237`, `233`, `167`, `165`, `139` | ACR Basic lacks the requested dedicated endpoints, Premium resilience and retention configuration, geo-replication and Private Link. Public network reachability remains open. Anonymous pull and admin credentials are disabled and role assignments are repository-scoped. |
+| `CKV_AZURE_164`, `166`, `163` | Existing image workflows define digest signing and verification, Trivy vulnerability and secret gates, and SBOMs. The disabled workflows produced no launch evidence. Registry-native quarantine and continuously managed scanning remain open. |
+| `CKV_AZURE_33`, `CKV2_AZURE_21` | Workload Queue and Blob diagnostic settings declare read, write and delete categories through Azure Monitor. The Queue rule inspects legacy account logging. The Blob rules still flag both workload containers and the optional bootstrap state container. Verify audit ingestion on the workload and existing backend separately. |
+| `CKV_AZURE_206`, `CKV2_AZURE_1` | Artifact storage uses ZRS and platform-managed encryption. Cross-region recovery and customer-managed keys need lifecycle and cost decisions. |
+| `CKV2_AZURE_57` | PostgreSQL uses delegated VNet integration, private DNS, disabled public network access and workload/operator source restrictions. The rule expects the separate Private Link design. |
+| `CKV2_AZURE_31` | The NSG module attaches to application, PostgreSQL and private-endpoint subnets. The private endpoint subnet enforces NSG policies. Verify live links before clearing any finding. |
