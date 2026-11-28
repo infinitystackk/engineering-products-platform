@@ -47,17 +47,24 @@ fi
 if [[ "$OPERATION" == preflight || "$STACK" == foundation ]]; then
   region="$(az account list-locations --query "[?name=='westindia'].displayName | [0]" -o tsv)"
   [[ -n "$region" ]] || { echo 'West India is unavailable to this subscription.' >&2; exit 1; }
+  region_ok=true
   for entry in Microsoft.App/managedEnvironments Microsoft.DBforPostgreSQL/flexibleServers; do
     namespace="${entry%/*}"
     resource="${entry#*/}"
     locations="$(az provider show --namespace "$namespace" \
       --query "{registered:registrationState,locations:resourceTypes[?resourceType=='$resource'].locations | [0]}" -o json)"
-    jq -e --arg region "$region" '.registered == "Registered" and ((.locations // []) | index($region) != null)' \
-      <<< "$locations" >/dev/null || {
-      echo "$entry is not registered or does not advertise $region for this subscription." >&2
-      exit 1
-    }
+    jq -c --arg provider "$entry" --arg region "$region" \
+      '{provider:$provider,registration:.registered,westIndia:((.locations // []) | index($region) != null)}' <<< "$locations"
+    if ! jq -e --arg region "$region" '.registered == "Registered" and ((.locations // []) | index($region) != null)' \
+      <<< "$locations" >/dev/null; then
+      region_ok=false
+    fi
   done
+  python3 scripts/azure/check-foundation-network.py
+  if [[ "$region_ok" != true ]]; then
+    echo 'West India resource provider prerequisites failed. Remote Terraform initialization is blocked.' >&2
+    exit 1
+  fi
 fi
 if [[ "$OPERATION" == preflight ]]; then
   printf '%s\n' "$container" "$storage" "$recovery"
