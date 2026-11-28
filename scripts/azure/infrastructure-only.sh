@@ -174,8 +174,13 @@ else
   printf '%s\n' "${TEMPORARY_ADDRESSES:-[]}" > "$approval_context"
 fi
 
-if ! "${tf[@]}" plan -input=false -lock-timeout=30s ${plan_args[@]+"${plan_args[@]}"} -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
-  echo "Terraform plan failed for $STACK. Raw diagnostics were not published." >&2
+if ! "${tf[@]}" plan -json -input=false -lock-timeout=30s ${plan_args[@]+"${plan_args[@]}"} -out="$scratch/review.tfplan" >"$scratch/plan.log" 2>&1; then
+  jq -Rr 'fromjson? | select(.type == "diagnostic" and .diagnostic.severity == "error") |
+    .diagnostic as $d |
+    ($d.summary // "" | if test("^[A-Za-z][A-Za-z ]{2,100}$") then . else "Provider or Terraform error" end) as $summary |
+    ($d.range.filename // "" | if test("^[A-Za-z0-9_./-]+[.]tf$") then . else "source unavailable" end) as $file |
+    "Terraform: " + $summary + " (" + $file + ":" + (($d.range.start.line // 0) | tostring) + ")"' "$scratch/plan.log" >&2
+  echo "Terraform plan failed for $STACK. Diagnostic details and input values were withheld." >&2
   exit 1
 fi
 
@@ -190,12 +195,16 @@ fingerprint="$(
   printf '### Azure infrastructure · %s\n\n' "$STACK"
   printf 'Source commit: `%s`\n\nState lineage: `%s` · serial: `%s`\n\nPlan fingerprint: `%s`\n\n' \
     "$GITHUB_SHA" "$EXPECTED_STATE_LINEAGE" "$EXPECTED_STATE_SERIAL" "$fingerprint"
+  jq -r '[.resource_changes[]?.change.actions] as $a |
+    "Plan: " + ([$a[] | select(index("create"))] | length | tostring) +
+    " to add, " + ([$a[] | select(index("update"))] | length | tostring) +
+    " to change, " + ([$a[] | select(index("delete"))] | length | tostring) + " to destroy."' "$scratch/plan.json"
   printf '| Address | Actions | Proposed SKU or tier |\n|---|---|---|\n'
   jq -r '.resource_changes[]? | select(.change.actions != ["no-op"]) |
     [.address, (.change.actions | join(", ")), (.change.after |
       if type == "object" then (.sku_name // .sku // .account_tier // "") else "" end |
       if type == "string" then . else "" end)] | "| " + join(" | ") + " |"' "$scratch/plan.json"
-} >> "$GITHUB_STEP_SUMMARY"
+} | tee -a "$GITHUB_STEP_SUMMARY"
 
 python3 scripts/azure/infrastructure-safety.py check-plan "$scratch/plan.json" "$approval_context"
 [[ "$OPERATION" == apply || "$OPERATION" == cleanup ]] || exit 0
