@@ -84,3 +84,7 @@ This file records decisions that materially affect architecture or delivery. Add
 ### GitHub Free amendment
 
 The dedicated infrastructure workflow uses a fresh main-only dispatch and an exact immutable branch OIDC subject without GitHub environment or branch-protection dependencies. Apply permits only narrowly defined infrastructure creates. Cleanup requires a verified creation record and a reviewed deletion plan for the explicitly temporary manual migration job. Other workflows remain frozen until launch authorization.
+
+### Fresh West India foundation amendment
+
+Use the existing backend infrastructure with newly initialized workload state and deploy workloads only to West India. The reviewed foundation plan can create its declared resources and private networking. Keep create-only apply, protected cleanup provenance and exact deletion checks. Prefer identity-based Blob access and support an optional existing account key solely for the state backend.

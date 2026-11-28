@@ -13,10 +13,10 @@ on:
         required: true
       state_lineage:
         type: string
-        description: Reviewed existing state lineage (plan or apply)
+        description: Reviewed state lineage (omit for first plan)
       state_serial:
         type: string
-        description: Reviewed existing state serial (plan or apply)
+        description: Reviewed state serial (omit for first plan)
       reviewed_plan_sha256:
         type: string
         description: Fingerprint from a reviewed plan and explicit spend approval (apply)
@@ -64,8 +64,8 @@ jobs:
       TF_VAR_resource_group: engineerings-product-platform-rg
       TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
       TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
-      TF_VAR_secret_operator_group: ${{ vars.AZURE_SECRET_OPERATOR_GROUP }}
       TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
+      TF_VAR_private_endpoint_cidr: ${{ vars.AZURE_PRIVATE_ENDPOINT_CIDR }}
       TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
       TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
       TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
@@ -129,6 +129,7 @@ jobs:
           CREATION_RUN: ${{ inputs.creation_run }}
           API_DIGEST: ${{ inputs.api_digest }}
           WEB_DIGEST: ${{ inputs.web_digest }}
+          BACKEND_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
           TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
         run: bash scripts/azure/infrastructure-only.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

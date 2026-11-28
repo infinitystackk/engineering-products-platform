@@ -10,7 +10,6 @@ variable "network_cidr" { type = string }
 variable "apps_cidr" { type = string }
 variable "database_cidr" { type = string }
 variable "deployment_principal_id" { type = string }
-variable "secret_operator_group" { type = string }
 variable "database_admin_login" { type = string }
 variable "database_sku" { type = string }
 variable "alert_email" { type = string }
@@ -27,10 +26,10 @@ variable "database_password_version" {
 
 variable "location" {
   type    = string
-  default = "centralindia"
+  default = "westindia"
   validation {
-    condition     = var.location == "centralindia"
-    error_message = "The reviewed production target is Central India."
+    condition     = var.location == "westindia"
+    error_message = "The reviewed production target is West India."
   }
 }
 

@@ -124,3 +124,13 @@ Only `azurerm_container_app_job.migration` can be opted into cleanup. An apply m
 Terraform format and validation passed in all four roots. Workflow lint, shell syntax and four focused plan-guard tests passed. Checkov reported 32 passes and 26 failures with zero skips. The existing scan findings remain open, including ACR network isolation and supply-chain controls, vault and storage network isolation, storage logging, and geo-redundant backup. PostgreSQL uses a delegated subnet with public access disabled. The subnet NSGs use a module. Those implementations should be considered when evaluating the private-endpoint and NSG findings.
 
 No live Terraform plan, apply, application deployment or cleanup was performed.
+
+## Fresh West India infrastructure
+
+The current workload target is `westindia`. The existing backend can remain in its own region. There are no workload state files to migrate. A first `plan` without lineage or serial may initialize an empty state through Terraform's Azure backend lease. It fails if state tracks resources or outputs. The plan summary records the new lineage, serial and fingerprint for apply. Existing populated state always requires explicitly reviewed metadata. The workflow never applies bootstrap or release.
+
+OIDC authenticates Azure control-plane operations and is the default for Blob access. The workflow falls back to `AZURE_STORAGE_ACCOUNT_KEY` only when its OIDC read of the backend container fails, a key is already configured and the storage account permits key authentication. Terraform receives the key through the step environment. The container's privacy, HTTPS, TLS, encryption, versioning and recovery settings still have to pass. The preflight checks that the subscription advertises both Container Apps environments and PostgreSQL Flexible Server in West India.
+
+The create-only foundation plan permits the existing declared workload resources, including budget, logging, RBAC, and private networking. Vault and artifact Blob data planes have public access disabled and use private endpoints and DNS. Artifact operators need a routed network and DNS access to work with vault secrets or artifacts after launch. No workloads or database migration jobs are started by foundation.
+
+The remaining scan findings cover Basic ACR controls that require a different tier or separate service, signing and scan controls, regional database backup capabilities, customer-managed storage encryption, and rule coverage for existing diagnostics and delegated PostgreSQL networking. Storage uses ZRS and Blob and Queue diagnostic categories are enabled. The Terraform plan and actual provider availability must be reviewed before spending. Existing runtime identity federation and state storage are preserved.

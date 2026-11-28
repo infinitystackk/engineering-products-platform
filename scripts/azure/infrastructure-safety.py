@@ -7,12 +7,44 @@ import subprocess
 import sys
 
 
-FREE_CREATES = {
-    "azurerm_network_security_group",
-    "azurerm_network_security_rule",
-    "azurerm_role_assignment",
-    "azurerm_user_assigned_identity",
-    "azurerm_container_app_job",
+FOUNDATION_CREATES = {
+    "azurerm_virtual_network.marketplace",
+    "azurerm_subnet.workload",
+    "azurerm_subnet.private_endpoints",
+    "azurerm_private_dns_zone.postgres",
+    "azurerm_private_dns_zone.workload",
+    "azurerm_private_dns_zone_virtual_network_link.postgres",
+    "azurerm_private_dns_zone_virtual_network_link.workload",
+    "azurerm_private_endpoint.workload",
+    "azurerm_postgresql_flexible_server.marketplace",
+    "azurerm_postgresql_flexible_server_database.marketplace",
+    "azurerm_log_analytics_workspace.marketplace",
+    "azurerm_container_app_environment.marketplace",
+    "azurerm_container_registry.marketplace",
+    "azurerm_storage_account.artifacts",
+    "azurerm_storage_container.artifacts",
+    "azurerm_key_vault.marketplace",
+    "azurerm_user_assigned_identity.workload",
+    "azurerm_role_assignment.registry_pull",
+    "azurerm_role_assignment.registry_push",
+    "azurerm_role_assignment.runtime_secrets",
+    "azurerm_role_assignment.publisher_quarantine",
+    "azurerm_role_assignment.publisher_published",
+    "azurerm_role_assignment.api_published",
+    "azurerm_monitor_action_group.operators",
+    "azurerm_monitor_metric_alert.database_cpu",
+    "azurerm_monitor_diagnostic_setting.artifact_access",
+    "azurerm_monitor_diagnostic_setting.artifact_queue",
+    "azurerm_monitor_diagnostic_setting.vault_audit",
+    "azurerm_consumption_budget_resource_group.marketplace",
+    "module.subnet_security.azurerm_network_security_group.subnet",
+    "module.subnet_security.azurerm_network_security_rule.postgres",
+    "module.subnet_security.azurerm_subnet_network_security_group_association.subnet",
+}
+SUBNET_ASSOCIATION = "azurerm_subnet_network_security_group_association"
+ARM_STATUS_TYPES = {
+    "azurerm_virtual_network", "azurerm_postgresql_flexible_server", "azurerm_container_app_environment",
+    "azurerm_storage_account", "azurerm_key_vault", "azurerm_container_registry", "azurerm_private_endpoint",
 }
 TEMPORARY_TYPE = "azurerm_container_app_job"
 TEMPORARY_ADDRESS = "azurerm_container_app_job.migration"
@@ -80,7 +112,7 @@ def azure_verify(resource, *, absent=False):
     result = json.loads(check.stdout)
     region = result.get("location")
     if (result.get("id", "").lower() != resource["id"].lower()
-            or region not in (None, "", "global", "centralindia", "Central India")
+            or region not in (None, "", "global", "westindia", "West India")
             or result.get("provisioning") not in (None, "Succeeded")
             or (resource["type"] == TEMPORARY_TYPE and result.get("provisioning") != "Succeeded")):
         reject(f"Unexpected Azure resource status for {resource['address']}; preserve resources for diagnosis.")
@@ -122,7 +154,12 @@ def cleanup_context(record, state):
     return entries
 
 
-def check_plan(plan, context, operation):
+def check_plan(plan, context, operation, stack):
+    allowed = {
+        "foundation": FOUNDATION_CREATES,
+        "migration": {TEMPORARY_ADDRESS},
+        "release": set(),
+    }[stack]
     different = changes(plan)
     cleanup = operation in CLEANUP_OPERATIONS
     target = {r["address"]: r for r in context} if cleanup else {}
@@ -131,16 +168,23 @@ def check_plan(plan, context, operation):
     for r in plan.get("resource_changes", []):
         if r.get("previous_address") or r["change"].get("importing") or r.get("deposed"):
             reject(f"Import, move or deposed object prohibited: {r['address']}.")
+    new_subnets = {r.get("index") for r in different
+                   if r["address"].startswith("azurerm_subnet.workload[") and r["change"]["actions"] == ["create"]}
     for r in different:
         c = r["change"]
+        address = re.sub(r'\["[^"\\]+"\]', '', r["address"])
         if cleanup:
             entry = target.get(r["address"], {})
             if (c["actions"] != ["delete"] or r["type"] != TEMPORARY_TYPE
                     or (c.get("before") or {}).get("id") != entry.get("id") or not entry):
                 reject(f"Unexpected cleanup action on {r['address']}.")
-        elif (c["actions"] != ["create"] or r["type"] not in FREE_CREATES
+        elif (c["actions"] != ["create"] or address not in allowed
               or (r["type"] == TEMPORARY_TYPE and not manual_job(c.get("after")))):
-            reject(f"Update, deletion, replacement or potentially billable creation prohibited: {r['address']}.")
+            reject(f"Action is outside the selected stack's create-only scope: {r['address']}.")
+        if not cleanup and r["type"] == SUBNET_ASSOCIATION:
+            match = re.fullmatch(r'module\.subnet_security\["(apps|database)"\]\..+', r["address"])
+            if not match or match[1] not in new_subnets:
+                reject(f"Cannot attach an NSG to a pre-existing subnet: {r['address']}.")
     if cleanup:
         if {r["address"] for r in different} != set(target):
             reject("Cleanup plan does not delete exactly the verified temporary job.")
@@ -168,7 +212,8 @@ def verify(plan, context, state, serial, operation):
         if not state_item or state_item["type"] != item["type"]:
             reject(f"Could not confirm created resource {address} in Terraform state.")
         entry = {"address": address, "type": item["type"], "id": state_item["values"].get("id")}
-        azure_verify(entry)
+        if item["type"] in ARM_STATUS_TYPES or item["type"] == TEMPORARY_TYPE:
+            azure_verify(entry)
         created[address] = entry
         print(f"Verified Azure resource: {address}")
     if context:
@@ -190,7 +235,7 @@ if __name__ == "__main__":
     if command == "cleanup-context":
         print(json.dumps(cleanup_context(*data)))
     elif command == "check-plan":
-        check_plan(*data, os.environ["OPERATION"])
+        check_plan(*data, os.environ["OPERATION"], os.environ["STACK"])
     elif command == "verify":
         verify(*data, os.environ["OPERATION"])
     else:

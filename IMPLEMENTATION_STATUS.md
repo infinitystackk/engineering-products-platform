@@ -308,3 +308,7 @@ After publication GitHub verified all 12 preserved workflows manually disabled a
 ### GitHub Free dispatch and temporary cleanup
 
 The dedicated workflow now uses branch-bound immutable OIDC, verifies the existing workflow freeze, and binds infrastructure apply and cleanup to reviewed plans. Terraform formatting and all four root validations passed. Workflow lint, shell syntax and four plan-guard tests passed. Checkov reported 32 passes and 26 failures. Live federation and state ownership verification remain blocked. See the [GitHub Free infrastructure dispatch](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md#github-free-infrastructure-dispatch).
+
+### Fresh Azure foundation in West India
+
+The infrastructure workflow supports initial state creation in the existing backend and a reviewed create-only foundation plan. West India is gated on actual subscription provider availability. Vault and artifact storage use private access and artifact diagnostics cover both Blob and Queue services. See the [fresh infrastructure handoff](infrastructure/terraform/azure/LAUNCH_VERIFICATION.md#fresh-west-india-infrastructure).

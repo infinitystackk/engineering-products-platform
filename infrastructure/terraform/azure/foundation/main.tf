@@ -128,6 +128,7 @@ resource "azurerm_storage_account" "artifacts" {
   shared_access_key_enabled       = false
   default_to_oauth_authentication = true
   allow_nested_items_to_be_public = false
+  public_network_access_enabled   = false
 
   blob_properties {
     versioning_enabled = true
@@ -158,15 +159,21 @@ resource "azurerm_storage_container" "artifacts" {
 data "azurerm_client_config" "current" {}
 
 resource "azurerm_key_vault" "marketplace" {
-  tags                       = var.tags
-  for_each                   = toset(["api", "migration"])
-  name                       = "${local.prefix}-${each.key}-kv"
-  resource_group_name        = local.group.name
-  location                   = var.location
-  tenant_id                  = data.azurerm_client_config.current.tenant_id
-  sku_name                   = "standard"
-  rbac_authorization_enabled = true
-  purge_protection_enabled   = true
+  tags                          = var.tags
+  for_each                      = toset(["api", "migration"])
+  name                          = "${local.prefix}-${each.key}-kv"
+  resource_group_name           = local.group.name
+  location                      = var.location
+  tenant_id                     = data.azurerm_client_config.current.tenant_id
+  sku_name                      = "standard"
+  rbac_authorization_enabled    = true
+  public_network_access_enabled = false
+  purge_protection_enabled      = true
+
+  network_acls {
+    bypass         = "None"
+    default_action = "Deny"
+  }
   soft_delete_retention_days = 30
 
   lifecycle {

@@ -208,3 +208,7 @@ The freeze is published and verified. Keep it in place. Resolve private-reposito
 ### Current infrastructure dispatch gate
 
 The GitHub Free path supersedes the protection and environment prerequisites above for the dedicated infrastructure workflow. Before dispatch, confirm that the existing Entra credential matches the immutable main-branch subject and confirm ownership of the selected backend state. Keep all 12 launch workflow registrations disabled.
+
+### Fresh West India deployment gate
+
+Run the dedicated preflight to verify the existing OIDC identity, backend controls and West India provider availability. Foundation plans require the configured network, including a separate private endpoint subnet, the database administrator secret, the existing deployment principal object ID, and approved budget and operator contact inputs. Preserve the backend and keep the 12 launch workflows disabled.
