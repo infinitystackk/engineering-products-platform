@@ -152,3 +152,9 @@ Keep the runner online during deployment. If it was started interactively, run `
 | `CKV_AZURE_206`, `CKV2_AZURE_1` | Artifact storage uses ZRS and platform-managed encryption. Cross-region recovery and customer-managed keys need lifecycle and cost decisions. |
 | `CKV2_AZURE_57` | PostgreSQL uses delegated VNet integration, private DNS, disabled public network access and workload/operator source restrictions. The rule expects the separate Private Link design. |
 | `CKV2_AZURE_31` | The NSG module attaches to application, PostgreSQL and private-endpoint subnets. The private endpoint subnet enforces NSG policies. Verify live links before clearing any finding. |
+
+### Live preflight on the Mac
+
+GitHub assigned [run 46166333424](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46166333424) to `engineering-products-mac`. Runtime architecture and tool setup passed, as did the GitHub immutable claim check. Azure Login reported “No subscriptions found”. Terraform and backend preflight were skipped, and the run removed its per-job credential directory successfully. Verify the tenant and subscription values and inspect the existing service principal's effective access using Azure Portal **Subscriptions → target subscription → Access control (IAM) → Check access**. Preserve the current app, federation and role assignments while diagnosing access.
+
+The repository contains the three OIDC secrets, the database administrator secret and the optional backend key. It has no Actions variables. Enter the existing approved settings under **Settings → Secrets and variables → Actions → Variables** using the names checked by `scripts/azure/infrastructure-only.sh`. Foundation remains unplanned. There is no application URL or deployed resource cost to verify.

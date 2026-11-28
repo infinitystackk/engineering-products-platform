@@ -216,3 +216,5 @@ Run the dedicated preflight to verify the existing OIDC identity, backend contro
 ### Self-hosted launch gate
 
 Use the online `engineering-products-mac` runner to verify OIDC, backend and West India preflight. Foundation configuration still needs repository variables for network, resource names, database settings and the approved budget. The OIDC, database administrator and optional backend key secret names are present.
+
+The Mac runner is working. Azure Login reached subscription discovery and returned “No subscriptions found”. Inspect the configured subscription and effective service-principal access before retrying. Repository variables also remain unset.
