@@ -32,6 +32,12 @@ account=(--account-name "$AZURE_STATE_ACCOUNT" --container-name "$AZURE_STATE_CO
 recovery="$(az storage account blob-service-properties show --account-name "$AZURE_STATE_ACCOUNT" \
   --resource-group "$TF_VAR_resource_group" \
   --query '{versioning:isVersioningEnabled,blobSoftDelete:deleteRetentionPolicy,containerSoftDelete:containerDeleteRetentionPolicy}' -o json)"
+if [[ "$OPERATION" == preflight ]]; then
+  jq -c --arg mode "$auth_mode" '{authentication:$mode, expectedName:(.name == "tfstate"),
+    publicAccess:(.publicAccess // "none")}' <<< "$container"
+  jq -c '{versioning:(.versioning == true), blobSoftDelete:(.blobSoftDelete.enabled == true),
+    containerSoftDelete:(.containerSoftDelete.enabled == true)}' <<< "$recovery"
+fi
 if ! jq -e '.name == "tfstate" and .publicAccess == null' <<< "$container" >/dev/null ||
    ! jq -e '.versioning and .blobSoftDelete.enabled and .containerSoftDelete.enabled' <<< "$recovery" >/dev/null; then
   echo 'State container privacy or backup controls failed verification.' >&2
