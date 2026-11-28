@@ -222,3 +222,5 @@ The Mac runner is working. Azure Login reached subscription discovery and return
 For a retry use **Actions → Azure infrastructure only → Run workflow** on `main`, with `preflight` and `foundation` selected and all optional inputs empty. Re-run jobs reuses the existing dispatch and is rejected.
 
 The fresh preflight verified OIDC, the enabled subscription, and the Contributor assignee. The existing backend blocks planning because Blob versioning is disabled. In Azure Portal, open **Storage accounts → tfstaterk → Data management → Data protection** and review enabling Blob versioning. Configure the twelve approved repository variables before the first foundation plan.
+
+Blob versioning is now enabled. Correct `AZURE_DATABASE_SKU` to the approved AzureRM tier-prefixed SKU and `AZURE_MONTHLY_BUDGET` to a positive number in the subscription billing currency. Review the current West India provider evidence before planning. Keep the approved CIDRs, backend and OIDC configuration in place.

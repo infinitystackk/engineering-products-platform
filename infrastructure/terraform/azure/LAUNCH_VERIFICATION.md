@@ -175,3 +175,9 @@ The foundation remains configured for West India. The repository does not yet ha
 `AZURE_DATABASE_OPERATOR_CIDRS` is optional and defaults to an empty list. Subscription Contributor excludes role-assignment creation. The identity will need separately verified authorization for the workload role assignments before apply. No role assignment was created or changed in these runs.
 
 [Diagnostic run 46169601987](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46169601987) reached the existing private `tfstate` container using OIDC Blob access. Blob soft delete and container soft delete were enabled. Blob versioning was disabled. The recovery guard stopped the run before remote Terraform initialization, West India availability checks or planning. No backend settings or other Azure resources were changed.
+
+### Backend recovery and West India verification
+
+[Run 46172385650](https://github.com/Ravi-kumar532/engineering-products-platform/actions/runs/46172385650) confirmed OIDC access to the expected subscription and private backend container. Blob versioning and both soft-delete controls passed. The configured subnets met the size, containment and non-overlap checks. Azure returned zero visible subscription VNets. The application subnet is delegated to Container Apps, the database subnet to PostgreSQL, and the private endpoint subnet enforces NSG network policies.
+
+The provider API reported both Microsoft.App and Microsoft.DBforPostgreSQL as NotRegistered. Their resource-type catalogs did not advertise West India in this subscription response. Region and SKU availability therefore remain unverified. No remote initialization, workload state write, plan, apply, or destructive operation ran.

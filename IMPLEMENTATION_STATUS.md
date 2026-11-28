@@ -322,3 +322,5 @@ Terraform initialization and validation passed for all four roots. The private-e
 The first self-hosted run confirmed the Mac architecture and GitHub OIDC claims. Azure Login returned “No subscriptions found”. No backend preflight or infrastructure changes ran. The local npm production audit and NuGet vulnerability audit reported no vulnerable packages from their configured sources.
 
 The failed retry of run 46166333424 was attempt 2 of the original dispatch. The first-attempt safeguard now reports how to start a fresh preflight. The workflow also verifies the selected subscription and checks the Contributor assignee against the authenticated service principal's object ID without logging credentials.
+
+The twelve foundation variables are present, and the database password is stored as a repository secret. The configured IPv4 subnets pass size, containment and non-overlap checks. The PostgreSQL SKU format and monthly budget amount need correction. A fresh preflight confirmed OIDC access, the backend's private container, Blob versioning and both soft-delete protections.
