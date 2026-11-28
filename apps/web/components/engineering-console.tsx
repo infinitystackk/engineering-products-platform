@@ -1,136 +1,108 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { chartSeries, initialActivity, products, type ProductId } from "@/lib/demo-data";
+import { products } from "@/lib/demo-data";
 import InfrastructureFactory from "@/components/infrastructure-factory";
-import WorkspaceContext from "@/components/workspace-context";
 
-type Activity = { id:string; title:string; detail:string; time:string; tone:string };
-type DemoState = { activity:Activity[]; incidents:number; deployments:number; alerts:number; runs:number; notes:Record<string,string> };
-const STORAGE_KEY = "engineering-platform-demo-v1";
-const defaults:DemoState = { activity:initialActivity, incidents:4, deployments:28, alerts:7, runs:12, notes:{} };
+type Probe = { status: "available" | "unavailable"; httpStatus: number | null };
+type PlatformStatus = {
+  checkedAt: string;
+  live: Probe;
+  ready: Probe;
+  catalogue: Probe;
+  publishedProductCount: number | null;
+};
 
-function Sparkline({ values, color="#a6e36b" }: { values:number[]; color?:string }) {
-  const points = values.map((v,i)=>`${(i/(values.length-1))*300},${90-(v/100)*78}`).join(" ");
-  return <svg viewBox="0 0 300 100" role="img" aria-label="Illustrative demo trend chart" className="ep-sparkline"><defs><linearGradient id="ep-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".25"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs><polygon points={`0,100 ${points} 300,100`} fill="url(#ep-fill)"/><polyline points={points} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
-}
-
-function Metric({label,value,delta,series,color}:{label:string;value:string;delta:string;series:number[];color?:string}) {
-  return <article className="ep-metric"><div className="ep-metric-head"><span>{label}</span><span className="ep-metric-dot"/></div><strong>{value}</strong><div className="ep-metric-bottom"><span>{delta}</span><Sparkline values={series} color={color}/></div></article>;
-}
-
-function Badge({children,tone="neutral"}:{children:React.ReactNode;tone?:string}) {
-  return <span className={`ep-badge ${tone}`}>{children}</span>;
-}
+const statusFor = (id: string) => {
+  if (id === "iac") return "Working foundation";
+  if (id === "devops") return "Limited foundation";
+  if (id === "ai-data") return "Partial foundation";
+  return "Not implemented";
+};
 
 export default function EngineeringConsole() {
   const pathname = usePathname();
   const router = useRouter();
-  const pathParts = pathname.split("/").filter(Boolean);
-  const isProducts = pathname === "/console/products";
-  const slug = pathParts.length === 3 && pathParts[1] === "products" ? pathParts[2] : "";
-  const current = products.find(p=>p.id===slug) || null;
-  const [activeNav,setActiveNav] = useState(current || isProducts ? "Products" : "Overview");
-  const [sectionView,setSectionView] = useState("Overview");
-  const [environment,setEnvironment] = useState("Development");
-  const [project,setProject] = useState("Platform Core");
-  const [theme,setTheme] = useState<"dark"|"light">("dark");
-  const [query,setQuery] = useState("");
-  const [palette,setPalette] = useState(false);
-  const [notifications,setNotifications] = useState(false);
-  const [state,setState] = useState<DemoState>(defaults);
-  const [hydrated,setHydrated] = useState(false);
-  const [toast,setToast] = useState("");
-  const [filter,setFilter] = useState("All");
-  const [selectedProvider,setSelectedProvider] = useState("Azure");
-  const [prompt,setPrompt] = useState("Summarize the latest deployment risks for the platform.");
-  const [logQuery,setLogQuery] = useState("");
-  const [running,setRunning] = useState(false);
+  const slug = pathname.startsWith("/console/products/") ? pathname.split("/").at(-1) : undefined;
+  const selected = products.find((product) => product.id === slug);
+  const [status, setStatus] = useState<PlatformStatus | null>(null);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("All");
 
-  const onContextChange=useCallback((projectName:string,environmentName:string)=>{setProject(projectName);setEnvironment(environmentName)},[]);
+  async function refreshStatus() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/platform/status", { cache: "no-store" });
+      if (!response.ok) throw new Error("Status request failed");
+      setStatus(await response.json() as PlatformStatus);
+      setError(false);
+    } catch {
+      setStatus(null);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  useEffect(()=>{ try { const raw=localStorage.getItem(STORAGE_KEY); if(raw) setState({...defaults,...JSON.parse(raw)}); } catch {} setHydrated(true); },[]);
-  useEffect(()=>{ if(hydrated) localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); },[state,hydrated]);
-  useEffect(()=>{ const onKey=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setPalette(v=>!v)} if(event.key==="Escape"){setPalette(false);setNotifications(false)}}; window.addEventListener("keydown",onKey); return ()=>window.removeEventListener("keydown",onKey); },[]);
-  const notify=(message:string)=>{setToast(message);window.setTimeout(()=>setToast(""),2600)};
-  const act=(title:string,detail:string)=>{setState(s=>({ ...s,activity:[{id:`a-${Date.now()}`,title,detail,time:"Just now",tone:"success"},...s.activity].slice(0,12),runs:s.runs+1}));notify(title)};
-  const go=(id:string)=>{setPalette(false);setActiveNav(id);setSectionView(id);router.push(id==="Overview"?"/console":id==="Products"?"/console/products":`/console/products/${id.toLowerCase()}`)};
-  const filteredProducts=useMemo(()=>products.filter(p=>(filter==="All"||p.group===filter)&&`${p.name} ${p.description} ${p.group}`.toLowerCase().includes(query.toLowerCase())),[filter,query]);
-  const visibleLogs=["10:42:08 INFO  checkout-api request completed 200 · 42ms","10:42:07 INFO  worker queue depth stable · 12","10:42:04 WARN  payment-provider latency above baseline · 820ms","10:42:01 INFO  deployment platform-api 2.8.0 healthy","10:41:58 DEBUG cache hit ratio 94.2%","10:41:52 INFO  readiness probe passed"].filter(x=>x.toLowerCase().includes(logQuery.toLowerCase()));
+  useEffect(() => { void refreshStatus(); }, []);
 
-  const runAction=(label:string)=>{
-    if(running)return;
-    setRunning(true);
-    window.setTimeout(()=>{setRunning(false);act(label,`${current?.name||"Platform"} · ${project} · ${environment} · simulated demo action`);if(current?.id==="aiops")setState(s=>({...s,incidents:Math.max(0,s.incidents-1)}));if(current?.id==="monitoring")setState(s=>({...s,alerts:s.alerts+1}));if(current?.id==="devops"||current?.id==="argocd"||current?.id==="helm")setState(s=>({...s,deployments:s.deployments+1}));},950);
+  const badge = (probe?: Probe) => {
+    const available = probe?.status === "available";
+    return <span className={`ep-badge ${available ? "success" : "warning"}`}>{available ? "Available" : loading ? "Checking" : "Unavailable"}</span>;
   };
+  const visibleProducts = useMemo(() => products.filter((product) =>
+    (group === "All" || product.group === group) &&
+    `${product.name} ${product.description} ${product.group} ${product.capabilities.join(" ")}`.toLowerCase().includes(query.toLowerCase())
+  ), [group, query]);
 
-  const renderOverview=()=> <div className="ep-content">
-    <div className="ep-welcome"><div><div className="ep-eyebrow"><i/> ENGINEERING CONTROL PLANE / OVERVIEW</div><h1>Good afternoon<span className="ep-green">.</span></h1><p>Your engineering estate at a glance. Here's what is happening across your products.</p></div><button className="ep-primary" onClick={()=>go("Products")}>Explore products <span>↗</span></button></div>
-    <div className="ep-metrics"><Metric label="ACTIVE PRODUCTS" value="09" delta="+2 this quarter" series={chartSeries.quality}/><Metric label="RUNNING WORKFLOWS" value="12" delta="3 executing now" series={chartSeries.traffic} color="#9b8bff"/><Metric label="DEPLOYMENT SUCCESS" value="98.4%" delta="+2.1% vs last month" series={chartSeries.quality} color="#70c9b0"/><Metric label="OPEN INCIDENTS" value={String(state.incidents).padStart(2,"0")} delta="2 need attention" series={chartSeries.latency} color="#f2a36c"/></div>
-    <div className="ep-main-grid"><section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">PLATFORM TELEMETRY</span><h2>Operational pulse</h2></div><Badge tone="success">All systems nominal</Badge></div><div className="ep-chart-summary"><strong>99.96%</strong><span>Platform availability · last 30 days</span><Badge tone="success">+0.08%</Badge></div><Sparkline values={chartSeries.traffic} color="#a8e56e"/><div className="ep-chart-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>NOW</span></div></section>
-    <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">ENVIRONMENT HEALTH</span><h2>Environments</h2></div><span className="ep-more">•••</span></div>{["Development","Test","Staging","Production"].map((x,i)=><div className="ep-env-row" key={x}><span className="ep-env-icon">{["⌘","◇","◈","◎"][i]}</span><span>{x}</span><Badge tone={i===3?"success":"success"}>Healthy</Badge></div>)}</section>
-    <section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">ENGINEERING PORTFOLIO</span><h2>Product workspaces</h2></div><button className="ep-text-button" onClick={()=>go("Products")}>View all products ↗</button></div><div className="ep-product-grid">{products.slice(0,6).map(p=><button className="ep-product-tile" key={p.id} onClick={()=>router.push(`/console/products/${p.id}`)}><span className="ep-product-glyph" style={{color:p.accent,background:`${p.accent}18`}}>{p.glyph}</span><span><strong>{p.name}</strong><small>{p.tagline}</small></span><span className="ep-arrow">↗</span></button>)}</div></section>
-    <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">ACTIVITY STREAM</span><h2>Recent activity</h2></div><Badge>Live demo</Badge></div><ActivityList items={state.activity.slice(0,5)}/></section>
-    </div>
-  </div>;
+  return <div className="ep-app">
+    <aside className="ep-sidebar">
+      <button className="ep-brand" onClick={() => router.push("/console")}><span className="ep-brand-mark">EP</span><span>engineering<span>platform</span></span></button>
+      <div className="ep-workspace-label">WORKSPACE</div>
+      <div className="ep-workspace-switch"><span className="ep-workspace-avatar">E</span><span><strong>Engineering platform</strong><small>Owner-scoped features require sign in</small></span></div>
+      <div className="ep-nav-label">PLATFORM</div>
+      <nav className="ep-side-nav">
+        <button className={!slug && pathname === "/console" ? "active" : ""} onClick={() => router.push("/console")}><span>◫</span>Overview</button>
+        <button className={pathname.startsWith("/console/products") ? "active" : ""} onClick={() => router.push("/console/products")}><span>▦</span>Product foundations</button>
+        <button onClick={() => router.push("/console/product-factory")}><span>✦</span>Product Factory</button>
+        <button onClick={() => router.push("/console/marketplace/products")}><span>▤</span>Marketplace owner</button>
+        <button onClick={() => router.push("/console/marketplace/reviews")}><span>◉</span>Marketplace review</button>
+        <button onClick={() => router.push("/account")}><span>⚙</span>Account</button>
+      </nav>
+      <div className="ep-sidebar-bottom"><div className="ep-upgrade-card"><span>DELIVERY STATUS</span><strong>Build on verified<br />capabilities.</strong><small>Unimplemented areas are identified in the catalog.</small></div></div>
+    </aside>
 
-  const renderProducts=()=> <div className="ep-content"><div className="ep-welcome"><div><div className="ep-eyebrow"><i/> PRODUCT CATALOG / NINE MODULES</div><h1>Engineering products<span className="ep-green">.</span></h1><p>One connected workspace for every engineering discipline.</p></div></div><div className="ep-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search products and capabilities..." aria-label="Search products and capabilities"/><select value={filter} onChange={e=>setFilter(e.target.value)}><option>All</option>{["AI & Data","Operations","Data","Delivery","Cloud"].map(x=><option key={x}>{x}</option>)}</select></div><div className="ep-catalog-grid">{filteredProducts.map(p=><button key={p.id} className="ep-catalog-card" onClick={()=>router.push(`/console/products/${p.id}`)}><div className="ep-catalog-card-head"><span className="ep-product-glyph large" style={{color:p.accent,background:`${p.accent}18`}}>{p.glyph}</span><Badge tone="success">Demo ready</Badge></div><span className="ep-eyebrow">{p.group.toUpperCase()}</span><h2>{p.name}</h2><p>{p.description}</p><div className="ep-capabilities">{p.capabilities.map(c=><span key={c}>{c}</span>)}</div><div className="ep-card-foot">OPEN WORKSPACE <span>↗</span></div></button>)}</div></div>;
-
-  const renderProduct=()=> {
-    if(!current)return <div className="ep-content"><div className="ep-welcome"><div><div className="ep-eyebrow"><i/> WORKSPACE NOT FOUND</div><h1>Unknown module<span className="ep-green">.</span></h1><p>Choose one of the nine available product workspaces.</p></div><button className="ep-primary" onClick={()=>go("Products")}>Browse products</button></div></div>;
-    if(current.id==="iac")return <InfrastructureFactory/>;
-    const demoRows:Record<ProductId,string[][]>={
-      mlops:[["fraud-detection-v3","Production","98.2%","2h ago"],["demand-forecast-v2","Staging","94.8%","Yesterday"],["churn-classifier-v1","Archived","91.4%","Oct 29"]],
-      aiops:[["INC-2048 · API latency spike","High","Investigating","2 min"],["INC-2046 · Queue saturation","Medium","Acknowledged","18 min"],["INC-2041 · Node pressure","Low","Resolved","1 hr"]],
-      dbops:[["platform-postgres","PostgreSQL 16","Healthy","42%"],["analytics-warehouse","PostgreSQL 15","Healthy","68%"],["orders-replica","PostgreSQL 16","Warning","81%"]],
-      llmops:[["GPT-4.1","OpenAI · API","Active","$128.40"],["Claude Sonnet","Anthropic · API","Active","$96.20"],["Gemini 2.5 Pro","Google · API","Mock","$44.80"]],
-      devops:[["platform-api · #284","Build → Test → Deploy","Succeeded","4m 12s"],["web-storefront · #283","Build → Security → Test","Running","2m 08s"],["worker-service · #282","Build → Test → Deploy","Failed","6m 44s"]],
-      argocd:[["platform-api","Synced","Healthy","v2.8.0"],["web-storefront","OutOfSync","Progressing","v1.14.2"],["worker-service","Synced","Degraded","v0.9.1"]],
-      helm:[["platform-stack","platform/charts","Deployed","2.8.0"],["observability","infra/charts","Deployed","1.12.0"],["worker","platform/charts","Pending","0.9.1"]],
-      monitoring:[["checkout-api","99.98%","Healthy","42ms"],["catalogue-api","99.91%","Healthy","86ms"],["payment-worker","98.72%","Degraded","820ms"]],
-      iac:[["network-baseline","Azure","Planned","6 resources"],["container-platform","AWS","Validated","4 resources"],["observability-stack","GCP","Drift detected","9 resources"]]
-    };
-    const rows=demoRows[current.id];
-    return <div className="ep-content"><div className="ep-welcome ep-product-welcome"><div><div className="ep-eyebrow"><i/> PRODUCT WORKSPACE / {current.id.toUpperCase()}</div><div className="ep-title-line"><span className="ep-product-glyph hero-glyph" style={{color:current.accent,background:`${current.accent}18`}}>{current.glyph}</span><h1>{current.name}<span className="ep-green">.</span></h1></div><p>{current.description}</p></div><div className="ep-actions"><Badge tone="success">Demo mode</Badge><button className="ep-primary" onClick={()=>runAction(primaryAction(current.id))} disabled={running}>{running?"Processing…":primaryAction(current.id)} <span>↗</span></button></div></div>
-      <div className="ep-product-stats"><Metric label={metricLabels(current.id)[0]} value={metricValues(current.id)[0]} delta="Across selected project" series={chartSeries.traffic}/><Metric label={metricLabels(current.id)[1]} value={metricValues(current.id)[1]} delta="Updated moments ago" series={chartSeries.quality} color={current.accent}/><Metric label={metricLabels(current.id)[2]} value={metricValues(current.id)[2]} delta="Demo telemetry" series={chartSeries.latency} color="#f2a36c"/></div>
-      <div className="ep-main-grid"><section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">{current.tagline.toUpperCase()}</span><h2>{workspaceTitle(current.id)}</h2></div><Badge tone="success">Sample data</Badge></div><div className="ep-table-wrap"><table className="ep-table"><thead><tr>{tableHeaders(current.id).map(h=><th key={h}>{h}</th>)}<th> </th></tr></thead><tbody>{rows.map((row,i)=><tr key={row[0]}>{row.map((cell,j)=><td key={j}>{j===1||j===2?<Badge tone={cell.includes("Warning")||cell.includes("Degraded")||cell==="Failed"||cell==="OutOfSync"?"warning":"success"}>{cell}</Badge>:cell}</td>)}<td><button className="ep-row-action" onClick={()=>notify(`Opened ${row[0]} details (demo)`)}>•••</button></td></tr>)}</tbody></table></div><div className="ep-panel-footer"><span>Showing {rows.length} of {rows.length} demo records</span><button className="ep-text-button" onClick={()=>runAction("Refreshed workspace data")}>Refresh data ↻</button></div></section>
-      <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">SIGNAL OVERVIEW</span><h2>Performance trend</h2></div><Badge>24 hours</Badge></div><div className="ep-chart-summary"><strong>{current.id==="llmops"?"$269.40":current.id==="monitoring"?"99.96%":current.id==="aiops"?String(state.incidents):"94.8%"}</strong><span>{current.id==="llmops"?"Estimated demo spend":current.id==="monitoring"?"Service availability":current.id==="aiops"?"Open incidents":"Current signal"}</span></div><Sparkline values={chartSeries[current.id==="aiops"?"latency":"traffic"]} color={current.accent}/><div className="ep-chart-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>NOW</span></div></section>
-      <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">QUICK OPERATIONS</span><h2>Actions</h2></div></div><div className="ep-action-list">{actionsFor(current.id).map(a=><button key={a} onClick={()=>runAction(a)} disabled={running}><span>＋</span>{a}<span>↗</span></button>)}</div></section>
-
-      {current.id==="llmops"&&<section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">PROMPT PLAYGROUND</span><h2>Prompt draft</h2></div><Badge>Local only</Badge></div><textarea className="ep-textarea" value={prompt} onChange={e=>setPrompt(e.target.value)}/><button className="ep-primary ep-full" onClick={()=>runAction("Prompt evaluation completed")}>Run sample evaluation ↗</button></section>}
-      {current.id==="monitoring"&&<section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">LOG EXPLORER</span><h2>Recent logs</h2></div></div><input className="ep-inline-input" value={logQuery} onChange={e=>setLogQuery(e.target.value)} placeholder="Filter log messages…"/><div className="ep-log-list">{visibleLogs.map(line=><code key={line}>{line}</code>)}</div></section>}
-      <section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">CAPABILITY MAP</span><h2>Included in this workspace</h2></div></div><div className="ep-capability-grid">{current.capabilities.map((c,i)=><div key={c}><span>{String(i+1).padStart(2,"0")}</span><strong>{c}</strong><Badge tone="success">Demo</Badge></div>)}</div><p className="ep-disclaimer">Illustrative data and simulated operations. External cloud, cluster, database and AI provider integrations are not connected.</p></section>
-      </div></div>;
-  };
-
-  const renderPlatformSection=()=> {
-    const title=sectionView;
-    const descriptions:Record<string,string>={Deployments:"Release activity and environment promotion across the platform.",Workflows:"A single view of reusable engineering workflows and recent runs.",Activity:"An auditable, chronological stream of demo workspace activity.",Integrations:"Connector readiness across source control, cloud, observability and AI providers.",Settings:"Workspace preferences and demo operator configuration."};
-    return <div className="ep-content"><div className="ep-welcome"><div><div className="ep-eyebrow"><i/> PLATFORM / {title.toUpperCase()}</div><h1>{title}<span className="ep-green">.</span></h1><p>{descriptions[title]||"Shared platform operations and configuration."}</p></div>{title==="Deployments"&&<button className="ep-primary" onClick={()=>runAction("Simulated deployment rollout")}>Simulate rollout ↗</button>}</div>
-    {title==="Activity"?<section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">AUDIT STREAM</span><h2>Recent platform events</h2></div><Badge>Local demo history</Badge></div><ActivityList items={state.activity}/></section>:
-    title==="Integrations"?<div className="ep-catalog-grid">{[["GitHub","Source control","Connected · read-only"],["Azure","Cloud provider","Demo adapter · no credentials"],["AWS","Cloud provider","Demo adapter · no credentials"],["Google Cloud","Cloud provider","Demo adapter · no credentials"],["OpenTelemetry","Observability","Sample telemetry"],["LLM providers","AI model APIs","Mock provider only"]].map((item,i)=><article className="ep-panel ep-integration-card" key={item[0]}><div className="ep-panel-head"><div><span className="ep-eyebrow">CONNECTOR / 0{i+1}</span><h2>{item[0]}</h2></div><Badge tone={i===0?"success":"warning"}>{i===0?"Connected":"Demo"}</Badge></div><p>{item[1]}</p><p className="ep-helper">{item[2]}</p><button className="ep-text-button" onClick={()=>notify(`${item[0]} connector status checked (demo)`)}>Check connector ↗</button></article>)}</div>:
-    title==="Settings"?<div className="ep-main-grid"><section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">PREFERENCES</span><h2>Appearance</h2></div></div><div className="ep-action-list"><button onClick={()=>setTheme(t=>t==="dark"?"light":"dark")}>Toggle {theme==="dark"?"light":"dark"} theme <span>↗</span></button><button onClick={()=>notify("Reduced-motion follows your operating-system preference")}>Motion preference <span>↗</span></button></div></section><section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">WORKSPACE</span><h2>Active context</h2></div></div><p>Project: <strong>{project}</strong></p><p>Environment: <strong>{environment}</strong></p><p className="ep-helper">Change project and environment using the selectors in the top navigation.</p></section></div>:
-    <div className="ep-main-grid"><section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">RELEASE CONTROL</span><h2>{title==="Deployments"?"Recent deployments":"Workflow execution timeline"}</h2></div><Badge tone="success">Demo data</Badge></div><div className="ep-table-wrap"><table className="ep-table"><thead><tr><th>WORKLOAD</th><th>ENVIRONMENT</th><th>STATUS</th><th>UPDATED</th></tr></thead><tbody>{[["platform-api","Production","Succeeded","4 min ago"],["web-storefront","Staging","Running","12 min ago"],["worker-service","Development","Succeeded","28 min ago"]].map(row=><tr key={row[0]}>{row.map((cell,i)=><td key={i}>{i===2?<Badge tone="success">{cell}</Badge>:cell}</td>)}</tr>)}</tbody></table></div><button className="ep-primary ep-inline-primary" onClick={()=>runAction(title==="Deployments"?"Simulated deployment rollout":"Simulated workflow execution")}>{title==="Deployments"?"Simulate rollout":"Run workflow"} ↗</button></section><section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">EXECUTION HEALTH</span><h2>Workflow status</h2></div></div><Metric label="RUNS TODAY" value={String(state.runs)} delta="Demo executions" series={chartSeries.traffic}/><Metric label="DEPLOYMENTS" value={String(state.deployments)} delta="Simulated releases" series={chartSeries.quality}/></section></div>}
-    <p className="ep-disclaimer">This section uses local sample data. Connector status and operational actions do not call external systems.</p></div>;
-  };
-
-  const navItems=[["Overview","◫"],["Products","▦"],["Infrastructure","⌁"],["Deployments","↗"],["Workflows","⌘"],["Monitoring","◉"],["Activity","◷"],["Integrations","⎇"],["Settings","⚙"]];
-  return <div className={`ep-app ${theme}`}>
-    <aside className="ep-sidebar"><button className="ep-brand" onClick={()=>router.push("/console")}><span className="ep-brand-mark">EP</span><span>engineering<span>platform</span></span></button><div className="ep-workspace-label">WORKSPACE</div><button className="ep-workspace-switch" onClick={()=>router.push("/account")}><span className="ep-workspace-avatar">W</span><span><strong>Workspace context</strong><small>Tenant-scoped when signed in</small></span><b>↗</b></button><div className="ep-nav-label">PLATFORM</div><nav className="ep-side-nav">{navItems.map(([label,glyph])=><button key={label} className={activeNav===label?"active":""} onClick={()=>{if(label==="Overview"||label==="Products")go(label);else if(label==="Infrastructure"){setActiveNav(label);router.push("/console/products/iac")}else if(label==="Monitoring"){setActiveNav(label);router.push("/console/products/monitoring")}else{setActiveNav(label);setSectionView(label);router.push("/console")}}}><span>{glyph}</span>{label}{label==="Activity"&&<i>{state.activity.length}</i>}</button>)}</nav><div className="ep-sidebar-bottom"><div className="ep-upgrade-card"><span>✦ PLATFORM INSIGHT</span><strong>One control plane.<br/>Less context switching.</strong><button onClick={()=>go("Products")}>Explore modules ↗</button></div><div className="ep-user"><span className="ep-user-avatar">A</span><span><strong>Account</strong><small>Manage session</small></span><button aria-label="Open account" onClick={()=>router.push("/account")}>↗</button></div></div></aside>
-    <main className="ep-main"><header className="ep-topbar"><div className="ep-breadcrumb"><span>Workspace</span><b>/</b><strong>{current?.name|| (isProducts?"Products":sectionView)}</strong></div><div className="ep-top-actions"><label className="ep-global-search"><span>⌕</span><input aria-label="Open command search" placeholder="Search anything…" onFocus={()=>setPalette(true)} readOnly/><kbd>⌘ K</kbd></label><WorkspaceContext onContextChange={onContextChange}/><button className="ep-icon-button" aria-label="Notifications" onClick={()=>setNotifications(v=>!v)}>♧<i/></button><button className="ep-icon-button" aria-label="Toggle theme" onClick={()=>setTheme(t=>t==="dark"?"light":"dark")}>{theme==="dark"?"☼":"☾"}</button><a className="ep-avatar" href="/account" aria-label="Account">A</a></div></header>
-    {current?renderProduct():isProducts?renderProducts():sectionView!=="Overview"?renderPlatformSection():renderOverview()}
-    <footer className="ep-footer"><span>ENGINEERING PRODUCTS PLATFORM <b>·</b> DEMO ENVIRONMENT</span><span><i/> All demo services operational <b>·</b> v0.2.0</span></footer></main>
-    {toast&&<div className="ep-toast"><span>✓</span>{toast}</div>}
-    {notifications&&<div className="ep-popover ep-notifications"><div className="ep-panel-head"><h2>Notifications</h2><button onClick={()=>setNotifications(false)}>×</button></div><ActivityList items={state.activity.slice(0,4)}/><button className="ep-text-button" onClick={()=>{setNotifications(false);go("Activity")}}>View activity ↗</button></div>}
-    {palette&&<div className="ep-modal-backdrop" onClick={()=>setPalette(false)}><div className="ep-command-modal" role="dialog" aria-modal="true" aria-label="Command palette" onClick={e=>e.stopPropagation()}><div className="ep-command-input"><span>⌕</span><input autoFocus aria-label="Search command palette" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const match=products.find(p=>`${p.name} ${p.tagline} ${p.description} ${p.group}`.toLowerCase().includes(query.toLowerCase()));if(match){setPalette(false);setQuery("");setActiveNav("Products");router.push(`/console/products/${match.id}`)}}}} placeholder="Search products or jump to a workspace…"/><kbd>ESC</kbd></div><div className="ep-command-label">PRODUCT WORKSPACES</div>{products.filter(p=>`${p.name} ${p.tagline} ${p.description} ${p.group}`.toLowerCase().includes(query.toLowerCase())).map(p=><button key={p.id} aria-label={p.name} onClick={()=>{setPalette(false);setQuery("");setActiveNav("Products");router.push(`/console/products/${p.id}`)}}><span className="ep-command-glyph" style={{color:p.accent}}>{p.glyph}</span><span><strong>{p.name}</strong><small>{p.tagline}</small></span><kbd>↵</kbd></button>)}<div className="ep-command-hint">Navigate with search · Escape to close</div></div></div>}
+    <main className="ep-main">
+      <header className="ep-topbar"><div className="ep-breadcrumb"><span>Workspace</span><b>/</b><strong>{selected?.name ?? (slug ? "Product foundations" : "Overview")}</strong></div><div className="ep-top-actions"><a className="ep-avatar" href="/account" aria-label="Account">A</a></div></header>
+      {selected?.id === "iac" ? <InfrastructureFactory /> : selected ? <div className="ep-content">
+        <div className="ep-welcome"><div><div className="ep-eyebrow"><i /> PRODUCT CAPABILITY STATUS</div><h1>{selected.name}<span className="ep-green">.</span></h1><p>{selected.description}</p></div><span className="ep-badge warning">{statusFor(selected.id)}</span></div>
+        <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">IMPLEMENTATION SCOPE</span><h2>Current capability</h2></div></div>
+          <p>{selected.id === "ai-data" ? "AI & Data is one product with AIOps, MLOps, LLMOps, and DataOps domains. No solution release is currently approved for public listing; private candidate details remain in the marketplace review workflow." : selected.id === "devops" ? "A pipeline plan validator exists. There is no connected source control, runner, deployment history, or release promotion workflow. Private solution candidates are not listed here." : "This product area is not implemented in the application yet. The catalog text describes intended scope, not working functionality."}</p>
+          <p className="ep-helper">No sample telemetry, external integrations, or operational results are displayed here.</p>
+          {selected.id === "ai-data" && <a className="ep-text-button" href="/ai-data">Browse the central AI &amp; Data solution catalogue ↗</a>}
+        </section>
+      </div> : pathname === "/console/products" ? <div className="ep-content">
+        <div className="ep-welcome"><div><div className="ep-eyebrow"><i /> PRODUCT CATALOG / CAPABILITY STATUS</div><h1>Product foundations<span className="ep-green">.</span></h1><p>Current implementation status for each engineering product area.</p></div></div>
+        <div className="ep-toolbar"><input aria-label="Search products and capabilities" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products and capabilities..." /><select aria-label="Category" value={group} onChange={(event) => setGroup(event.target.value)}><option>All</option>{[...new Set(products.map((product) => product.group))].map((category) => <option key={category}>{category}</option>)}</select></div>
+        <div className="ep-catalog-grid">{visibleProducts.map((product) => <article key={product.id} className="ep-panel ep-integration-card">
+          <div className="ep-panel-head"><div><span className="ep-eyebrow">{product.group.toUpperCase()}</span><h2>{product.name}</h2></div><span className="ep-badge warning">{statusFor(product.id)}</span></div>
+          <p>{product.description}</p><p className="ep-helper">{product.id === "iac" ? "Plan validation and configuration generation are implemented as a limited foundation." : product.id === "devops" ? "A plan validator exists; connected execution and deployment capabilities are not implemented." : "Planned capability; not currently available in this application."}</p>
+          {product.id === "iac" && <a className="ep-text-button" href="/console/products/iac">Open foundation ↗</a>}
+        </article>)}</div>
+      </div> : <div className="ep-content">
+        <div className="ep-welcome"><div><div className="ep-eyebrow"><i /> PLATFORM / VERIFIED STATUS</div><h1>Engineering control plane<span className="ep-green">.</span></h1><p>Live checks against the configured API. No simulated operational metrics are shown.</p></div><button className="ep-primary" onClick={() => void refreshStatus()} disabled={loading}>{loading ? "Checking…" : "Refresh status ↻"}</button></div>
+        <div className="ep-main-grid">
+          <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">API PROCESS</span><h2>Liveness</h2></div>{badge(status?.live)}</div><p>Checks whether the API process responds to its liveness endpoint.</p><small>{status?.live.httpStatus ? `HTTP ${status.live.httpStatus}` : "No response received"}</small></section>
+          <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">DEPENDENCIES</span><h2>Readiness</h2></div>{badge(status?.ready)}</div><p>Reports the API readiness endpoint, including configured dependency checks.</p><small>{status?.ready.httpStatus ? `HTTP ${status.ready.httpStatus}` : "No response received"}</small></section>
+          <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">PUBLISHED CATALOG</span><h2>Catalogue API</h2></div>{badge(status?.catalogue)}</div><p>{status?.publishedProductCount === null || status?.publishedProductCount === undefined ? "Published product count unavailable." : `${status.publishedProductCount} published products returned by the API.`}</p><small>{status?.catalogue.httpStatus ? `HTTP ${status.catalogue.httpStatus}` : "No response received"}</small></section>
+          <section className="ep-panel ep-span-2"><div className="ep-panel-head"><div><span className="ep-eyebrow">IMPLEMENTED WORKFLOWS</span><h2>Available application routes</h2></div></div><div className="ep-action-list"><a href="/console/product-factory">Product Factory workflow ↗</a><a href="/console/marketplace/products">Marketplace owner product management ↗</a><a href="/console/marketplace/reviews">Marketplace release review ↗</a><a href="/console/products">Product implementation status ↗</a></div></section>
+          <section className="ep-panel"><div className="ep-panel-head"><div><span className="ep-eyebrow">CHECK DETAILS</span><h2>Probe result</h2></div></div><p>{error ? "The status endpoint could not be reached." : status ? `Last checked ${new Date(status.checkedAt).toLocaleString()}.` : "Waiting for the configured API."}</p><p className="ep-helper">A failed check means unavailable from this web server; it does not identify the underlying cause.</p></section>
+        </div>
+      </div>}
+      <footer className="ep-footer"><span>ENGINEERING PRODUCTS PLATFORM <b>·</b> IMPLEMENTATION STATUS</span><span>{error ? "API status unavailable" : "Status derived from live API probes"}</span></footer>
+    </main>
   </div>;
 }
-
-function ActivityList({items}:{items:Activity[]}) { return <div className="ep-activity-list">{items.map(a=><div className="ep-activity-row" key={a.id}><span className={`ep-activity-dot ${a.tone}`}/><div><strong>{a.title}</strong><small>{a.detail}</small></div><time>{a.time}</time></div>)}</div>; }
-function primaryAction(id:ProductId){return ({mlops:"Start training run",aiops:"Run root cause analysis",dbops:"Run database health check",llmops:"Evaluate prompt",devops:"Trigger pipeline",argocd:"Synchronize application",helm:"Install chart release",monitoring:"Generate metric sample",iac:"Generate Terraform plan"} as Record<ProductId,string>)[id];}
-function actionsFor(id:ProductId){return ({mlops:["Register model","Start training run","Deploy selected model"],aiops:["Generate simulated incident","Run root cause analysis","Trigger safe remediation"],dbops:["Add demo database","Run backup simulation","Execute health check"],llmops:["Add mock provider","Create prompt version","Run sample evaluation"],devops:["Trigger pipeline","Promote release","View build report"],argocd:["Register application","Simulate configuration drift","Rollback application"],helm:["Create chart release","Upgrade release","Rollback release"],monitoring:["Create alert","Acknowledge alert","Simulate service recovery"],iac:["Select infrastructure module","Generate Terraform plan","Simulate deployment"]} as Record<ProductId,string[]>)[id];}
-function metricLabels(id:ProductId){return ({mlops:["REGISTERED MODELS","EXPERIMENTS","MODEL ACCURACY"],aiops:["OPEN INCIDENTS","CORRELATED ALERTS","MTTR"],dbops:["DATABASES","AVG. QUERY TIME","BACKUP SUCCESS"],llmops:["MODEL PROVIDERS","TOKENS TODAY","EST. SPEND"],devops:["PIPELINE RUNS","SUCCESS RATE","DEPLOYMENTS"],argocd:["APPLICATIONS","SYNCED","CLUSTERS"],helm:["CHARTS","ACTIVE RELEASES","UPGRADES"],monitoring:["SERVICES","ACTIVE ALERTS","AVAILABILITY"],iac:["CLOUD PROVIDERS","MANAGED MODULES","RESOURCES"]} as Record<ProductId,string[]>)[id];}
-function metricValues(id:ProductId){return ({mlops:["24","18","94.8%"],aiops:["04","18","6m 24s"],dbops:["12","42ms","99.9%"],llmops:["03","1.28M","$269"],devops:["128","98.4%","28"],argocd:["18","16 / 18","03"],helm:["32","24","08"],monitoring:["42","07","99.96%"],iac:["03","12","64"]} as Record<ProductId,string[]>)[id];}
-function workspaceTitle(id:ProductId){return ({mlops:"Model registry",aiops:"Incident intelligence",dbops:"Database inventory",llmops:"Provider & model catalog",devops:"Pipeline execution history",argocd:"Application sync inventory",helm:"Chart release inventory",monitoring:"Service health inventory",iac:"Infrastructure module plans"} as Record<ProductId,string>)[id];}
-function tableHeaders(id:ProductId){return ({mlops:["MODEL","STAGE","ACCURACY","UPDATED"],aiops:["INCIDENT","SEVERITY","STATUS","AGE"],dbops:["DATABASE","ENGINE","HEALTH","CAPACITY"],llmops:["MODEL","PROVIDER","STATUS","SPEND"],devops:["PIPELINE","STAGES","RESULT","DURATION"],argocd:["APPLICATION","SYNC","HEALTH","REVISION"],helm:["RELEASE","CHART","STATUS","VERSION"],monitoring:["SERVICE","SLO","HEALTH","LATENCY"],iac:["MODULE","PROVIDER","PLAN STATUS","RESOURCES"]} as Record<ProductId,string[]>)[id];}

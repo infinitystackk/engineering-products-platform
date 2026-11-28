@@ -1,0 +1,89 @@
+trigger:
+  branches:
+    include: [main, develop]
+  paths:
+    include:
+      - products/devops/ado-variable-search/*
+      - products/devops/ado-variable-search/**
+      - products/package_delivery.py
+      - tools/solution_standards/*
+      - tools/solution_standards/**
+      - shared/schemas/engineering-solution.v1.schema.json
+      - products/devops/ado-variable-search/azure-pipelines.yml
+
+pr:
+  branches:
+    include: [main, develop]
+  paths:
+    include:
+      - products/devops/ado-variable-search/*
+      - products/devops/ado-variable-search/**
+      - products/package_delivery.py
+      - tools/solution_standards/*
+      - tools/solution_standards/**
+      - shared/schemas/engineering-solution.v1.schema.json
+
+pool:
+  vmImage: ubuntu-24.04
+
+steps:
+  - task: UsePythonVersion@0
+    displayName: Select Python 3.11
+    inputs:
+      versionSpec: "3.11"
+      architecture: x64
+
+  - pwsh: |
+      Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+      Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force
+      Install-Module PSScriptAnalyzer -MinimumVersion 1.23.0 -Scope CurrentUser -Force
+      @('products/devops/ado-variable-search/src/AdoVariableSearch.psm1', 'products/devops/ado-variable-search/Search-AdoPipelineVariables.ps1', 'products/devops/ado-variable-search/tests/AdoVariableSearch.Tests.ps1') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity @('Error', 'Warning') -EnableExit }
+      Invoke-Pester -Path products/devops/ado-variable-search/tests -CI
+    displayName: Lint and test PowerShell
+
+  - script: python3 tools/solution_standards/validate_config.py --schema products/devops/ado-variable-search/config/ado-variable-search.schema.json --configuration products/devops/ado-variable-search/config/ado-variable-search.example.json
+    displayName: Validate configuration
+
+  - script: python3 products/package_delivery.py --product ado-variable-search
+    displayName: Build, extract, and verify candidate package
+
+  - script: |
+      product_version="$(python3 -c "import json; print(json.load(open('products/devops/ado-variable-search/PRODUCT.json'))['version'])")"
+      python3 tools/solution_standards/validate.py \
+        --package-root products/devops/ado-variable-search --repository-root . \
+        --verification package-validated \
+        --archive "artifacts/delivery-products/ado-variable-search-${product_version}.zip" \
+        --checksums artifacts/delivery-products/SHA256SUMS \
+        --sbom "artifacts/delivery-products/sbom/ado-variable-search-${product_version}.spdx.json" \
+        --report "$(Agent.TempDirectory)/ado-variable-search-package-acceptance.json" \
+        --clean-install --scan
+    displayName: Verify package, SBOM, checksum and acceptance
+
+  - task: PublishPipelineArtifact@1
+    displayName: Retain private candidate and evidence
+    inputs:
+      targetPath: "$(Build.SourcesDirectory)/artifacts/delivery-products"
+      artifact: "ado-variable-search-candidate-evidence"
+      publishLocation: pipeline
+
+  - task: AzureCLI@2
+    displayName: Optional external Azure DevOps fixture organization test
+    condition: and(succeeded(), eq(variables['ADO_EXTERNAL_TESTS'], 'true'))
+    inputs:
+      azureSubscription: "$(ADO_ARM_WIF_SERVICE_CONNECTION)"
+      scriptType: pscore
+      scriptLocation: inlineScript
+      inlineScript: |
+        if (-not $env:ADO_TEST_ORGANIZATION -or -not $env:ADO_TEST_TERM) { throw "A dedicated test organization and search term are required." }
+        $adoBearer = az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken --output tsv
+        if ($LASTEXITCODE -ne 0 -or -not $adoBearer) { throw "The WIF identity could not acquire an Azure DevOps resource token." }
+        $env:ADO_ACCESS_TOKEN = "$($adoBearer)"
+        & ./products/devops/ado-variable-search/Search-AdoPipelineVariables.ps1 -Operation execute -Organization $env:ADO_TEST_ORGANIZATION -SearchTerm $env:ADO_TEST_TERM -AuthMode environment-token -ReportPath "$(Agent.TempDirectory)/ado-external-scan.json"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    env:
+      ADO_TEST_ORGANIZATION: $(ADO_TEST_ORGANIZATION)
+      ADO_TEST_TERM: $(ADO_TEST_TERM)
+
+# Enable ADO_EXTERNAL_TESTS only with an Azure RM WIF service connection, a
+# dedicated non-production Azure DevOps test organization and a safe test term.
+# The normal CI validation never requires external credentials.

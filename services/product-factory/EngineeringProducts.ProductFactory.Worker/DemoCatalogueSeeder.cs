@@ -21,6 +21,12 @@ internal static class DemoCatalogueSeeder
             .UseNpgsql(connectionString)
             .Options;
 
+        var artifactRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("ProductRegistry__ArtifactsPath")
+            ?? Path.Combine(Directory.GetCurrentDirectory(), "artifacts", "demo"));
+        var artifactRelativePath = Path.GetRelativePath(artifactRoot, Path.GetFullPath(build.ArtifactPath));
+        if (artifactRelativePath == ".." || artifactRelativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            throw new InvalidOperationException("The demo artifact must be stored under the configured published artifact root.");
+
         await using var db = new PlatformDbContext(options);
         var now = DateTimeOffset.UtcNow;
 
@@ -60,15 +66,21 @@ internal static class DemoCatalogueSeeder
                 Version = request.Version,
                 ManifestJson = manifestJson,
                 ArtifactSha256 = build.Sha256,
+                ArtifactRelativePath = artifactRelativePath,
                 Status = "published",
                 CreatedAtUtc = now,
                 PublishedAtUtc = now
             };
             db.ProductReleases.Add(release);
         }
-        else if (release.Status != "published" || release.ArtifactSha256 != build.Sha256 || release.ManifestJson != manifestJson)
+        else if (release.Status != "published" || release.ArtifactSha256 != build.Sha256 || !ManifestMatches(release.ManifestJson, manifestJson) ||
+                 (release.ArtifactRelativePath is not null && release.ArtifactRelativePath != artifactRelativePath))
         {
             throw new InvalidOperationException("The existing product version differs from this demo build; published releases cannot be replaced.");
+        }
+        else if (release.ArtifactRelativePath is null)
+        {
+            release.ArtifactRelativePath = artifactRelativePath;
         }
 
         var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == product.Id);
@@ -99,5 +111,27 @@ internal static class DemoCatalogueSeeder
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private static bool ManifestMatches(string existingJson, string expectedJson)
+    {
+        try
+        {
+            using var existing = JsonDocument.Parse(existingJson);
+            using var expected = JsonDocument.Parse(expectedJson);
+            if (existing.RootElement.ValueKind != JsonValueKind.Object || expected.RootElement.ValueKind != JsonValueKind.Object)
+                return false;
+
+            var existingProperties = existing.RootElement.EnumerateObject()
+                .ToDictionary(property => property.Name, property => property.Value.GetRawText(), StringComparer.Ordinal);
+            var expectedProperties = expected.RootElement.EnumerateObject()
+                .ToDictionary(property => property.Name, property => property.Value.GetRawText(), StringComparer.Ordinal);
+            return existingProperties.Count == expectedProperties.Count &&
+                existingProperties.All(pair => expectedProperties.TryGetValue(pair.Key, out var value) && pair.Value == value);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }

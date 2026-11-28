@@ -43,7 +43,7 @@ stages:
             displayName: Validate Compose configuration
 
   - stage: Deploy_Dev
-    displayName: Deploy to development (approval-controlled)
+    displayName: Development deployment blocked until a target and provider task are configured
     dependsOn: Validate
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/develop'))
     jobs:
@@ -67,5 +67,5 @@ stages:
                 # workload identity federation only after subscription/resource
                 # scope and environment approvals are configured by an administrator.
                 - pwsh: |
-                    Write-Host "Validation passed. Configure the approved OIDC deployment task for this environment."
-                  displayName: OIDC deployment integration gate
+                    Write-Error "Deployment blocked: no approved provider, deployment target, or deploy task is configured."
+                  displayName: Fail closed until deployment is configured

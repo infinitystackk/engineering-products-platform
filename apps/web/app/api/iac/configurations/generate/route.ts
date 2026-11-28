@@ -1,3 +1,5 @@
+import { platformApiBase } from "@/lib/platform-api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -9,8 +11,9 @@ export async function POST(request: Request) {
     return Response.json({ errors: ["Request body must be valid JSON."] }, { status: 400 });
   }
 
-  const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
+
   try {
+    const apiBase = platformApiBase();
     const response = await fetch(`${apiBase}/api/iac/configurations/generate`, {
       method: "POST",
       headers: { "content-type": "application/json" },

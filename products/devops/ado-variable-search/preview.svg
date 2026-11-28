@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Azure DevOps variable search report</title>
+  <desc id="desc">A secure pipeline discovery diagram with variable-name-only results and scan completeness status.</desc>
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#10182b"/><stop offset="1" stop-color="#172d46"/></linearGradient><linearGradient id="accent"><stop stop-color="#62e8c7"/><stop offset="1" stop-color="#61a8ff"/></linearGradient></defs>
+  <rect width="960" height="540" rx="28" fill="url(#bg)"/><circle cx="760" cy="82" r="130" fill="#2c8cff" opacity=".08"/>
+  <text x="64" y="78" fill="#75e6d0" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">ENGINEERING SOLUTION / DEVOPS</text>
+  <text x="64" y="132" fill="#f5f8ff" font-family="Arial,sans-serif" font-size="38" font-weight="700">Pipeline Variable Search</text>
+  <text x="64" y="169" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="18">Read-only discovery · secret values omitted · incomplete scans surfaced</text>
+  <rect x="64" y="216" width="832" height="252" rx="18" fill="#0d1423" stroke="#354761"/>
+  <rect x="88" y="240" width="290" height="64" rx="12" fill="#15253a" stroke="#31516c"/><text x="108" y="267" fill="#c8d8eb" font-family="Arial,sans-serif" font-size="13">SEARCH TERM</text><text x="108" y="291" fill="#fff" font-family="monospace" font-size="18">DB_PASSWORD</text>
+  <rect x="638" y="240" width="232" height="64" rx="12" fill="#12372f" stroke="#287a67"/><circle cx="664" cy="272" r="7" fill="#62e8c7"/><text x="682" y="278" fill="#8cf0d8" font-family="Arial,sans-serif" font-size="16" font-weight="700">PARTIAL SCAN</text>
+  <text x="96" y="346" fill="#71839b" font-family="Arial,sans-serif" font-size="13">PROJECT</text><text x="287" y="346" fill="#71839b" font-family="Arial,sans-serif" font-size="13">PIPELINE</text><text x="558" y="346" fill="#71839b" font-family="Arial,sans-serif" font-size="13">MATCH</text><text x="748" y="346" fill="#71839b" font-family="Arial,sans-serif" font-size="13">VISIBILITY</text>
+  <path d="M94 363h778M94 412h778" stroke="#253449"/><text x="96" y="394" fill="#e0eaf6" font-family="Arial,sans-serif" font-size="15">Payments</text><text x="287" y="394" fill="#e0eaf6" font-family="Arial,sans-serif" font-size="15">Release API</text><text x="558" y="394" fill="#74c6ff" font-family="Arial,sans-serif" font-size="15">variable definition</text><text x="748" y="394" fill="#f2cb70" font-family="Arial,sans-serif" font-size="14">secret metadata</text>
+  <text x="96" y="443" fill="#879bb4" font-family="Arial,sans-serif" font-size="14">3 projects · 18 definitions · 4 groups · 2 matches · 1 permission failure</text>
+  <rect x="64" y="492" width="174" height="5" rx="3" fill="url(#accent)"/>
+</svg>

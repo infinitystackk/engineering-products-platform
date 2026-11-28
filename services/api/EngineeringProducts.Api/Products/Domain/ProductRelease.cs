@@ -7,6 +7,7 @@ public sealed class ProductRelease
     public required string Version { get; set; }
     public required string ManifestJson { get; set; }
     public required string ArtifactSha256 { get; set; }
+    public string? ArtifactRelativePath { get; set; }
     public required string Status { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? PublishedAtUtc { get; set; }

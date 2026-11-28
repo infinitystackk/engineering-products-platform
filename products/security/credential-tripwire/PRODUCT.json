@@ -1,0 +1,15 @@
+{
+  "slug": "credential-tripwire",
+  "name": "Credential Tripwire",
+  "version": "1.0.0",
+  "status": "tested-candidate-unpublished",
+  "problem": "Credentials accidentally committed to source can be replicated into insecure locations.",
+  "summary": "Offline read-only scan for several common credential patterns with redacted output.",
+  "technologies": ["Python 3.9+", "Regular expressions"],
+  "platforms": ["Linux", "macOS", "Windows"],
+  "dependencies": [],
+  "recommended_price": { "amount": "5.00", "currency": "USD", "active": false },
+  "preview": "preview.svg",
+  "entrypoint": "src/credential_tripwire.py",
+  "license": "MIT"
+}

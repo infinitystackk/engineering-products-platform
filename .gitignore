@@ -51,3 +51,14 @@ packages/
 *.log
 tmp/
 temp/
+
+# Terraform local metadata, plans, inputs and state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.tfbackend
+crash.*.log
+/infrastructure/terraform/azure/bootstrap/backend_override.tf

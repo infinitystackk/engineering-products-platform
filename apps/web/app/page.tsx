@@ -1,3 +1,7 @@
+import { platformApiBase } from "@/lib/platform-api";
+
+import { MarketplaceProductCard } from "@/components/product-presentation";
+
 export const dynamic = "force-dynamic";
 
 type CatalogueProduct = {
@@ -11,39 +15,11 @@ type CatalogueProduct = {
   currency: string;
 };
 
-function formatPrice(minorUnits: number, currency: string) {
-  try {
-    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
-  } catch {
-    return `${currency} ${(minorUnits / 100).toFixed(2)}`;
-  }
-}
-
 async function getProducts(): Promise<CatalogueProduct[]> {
-  const baseUrl = process.env.PLATFORM_API_URL ?? "http://localhost:8080";
+  const baseUrl = platformApiBase();
   const response = await fetch(`${baseUrl}/api/catalogue/products`, { cache: "no-store" });
   if (!response.ok) throw new Error(`Catalogue API returned HTTP ${response.status}`);
   return response.json() as Promise<CatalogueProduct[]>;
-}
-
-function ProductCard({ product }: { product: CatalogueProduct }) {
-  return (
-    <article className="product-card">
-      <div className="card-topline">
-        <span className="category">{product.category.replaceAll("-", " ")}</span>
-        <span className="version">v{product.version}</span>
-      </div>
-      <div className="product-icon" aria-hidden="true">⌘</div>
-      <h2>{product.name}</h2>
-      <p>{product.summary}</p>
-      <div className="store-price">{formatPrice(product.priceMinorUnits, product.currency)} <span>per release</span></div>
-      <div className="card-footer">
-        <span>Published {new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
-        <a className="included" href={`/products/${encodeURIComponent(product.slug)}`}>View product details ↗</a>
-      </div>
-    </article>
-  );
 }
 
 export default async function Home() {
@@ -110,7 +86,7 @@ export default async function Home() {
         ) : products.length === 0 ? (
           <div className="state-panel"><strong>The catalogue is ready for its first release.</strong><p>No published products were returned by the API.</p></div>
         ) : (
-          <div className="product-grid">{products.map(product => <ProductCard key={product.slug} product={product} />)}</div>
+          <div className="product-grid">{products.map(product => <MarketplaceProductCard key={product.slug} product={product} />)}</div>
         )}
       </section>
 
@@ -124,7 +100,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer><span>© 2026 Engineering Products Platform</span><span>DEMO ENVIRONMENT · NO PAYMENTS OR CUSTOMER DOWNLOADS</span></footer>
+      <footer><span>© 2026 Engineering Products Platform</span><span>DEVELOPMENT DEMO · SIMULATED CHECKOUT · NO REAL PAYMENTS</span></footer>
     </main>
   );
 }

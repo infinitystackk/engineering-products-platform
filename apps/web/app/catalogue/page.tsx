@@ -1,3 +1,7 @@
+import { platformApiBase } from "@/lib/platform-api";
+
+import { MarketplaceProductCard } from "@/components/product-presentation";
+
 export const dynamic = "force-dynamic";
 
 type Product = {
@@ -10,17 +14,8 @@ class CatalogueApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
-function price(minorUnits: number, currency: string) {
-  try {
-    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minorUnits / (10 ** digits));
-  } catch {
-    return `${currency} ${(minorUnits / 100).toFixed(2)}`;
-  }
-}
-
 async function getJson<T>(path: string): Promise<T> {
-  const api = process.env.PLATFORM_API_URL ?? "http://localhost:8080";
+  const api = platformApiBase();
   const response = await fetch(`${api}${path}`, { cache: "no-store" });
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { title?: string; errors?: Record<string, string[]> };
@@ -83,14 +78,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     {filterError && <section className="state-panel" role="alert"><strong>Check your search options.</strong><p>{filterError}</p></section>}
     {unavailable ? <section className="state-panel" role="alert"><strong>Catalogue search is temporarily unavailable.</strong><p>The catalogue service did not respond. Try again later.</p></section> : result?.items.length ? <>
       <div className="catalogue-result-summary"><span>{result.totalCount} published {result.totalCount === 1 ? "product" : "products"}</span><span>Page {result.page} of {result.totalPages}</span></div>
-      <div className="product-grid">{result.items.map(product => <article className="product-card" key={product.slug}>
-        <div className="card-topline"><span className="category">{product.category.replaceAll("-", " ")}</span><span className="version">v{product.version}</span></div>
-        <div className="product-icon" aria-hidden="true">⌘</div><h2>{product.name}</h2><p>{product.summary}</p>
-        <div className="store-price">{price(product.priceMinorUnits, product.currency)} <span>per release</span></div>
-        <div className="card-footer"><span>Published {new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span><a className="included" href={`/products/${encodeURIComponent(product.slug)}`}>View details ↗</a></div>
-      </article>)}</div>
+      <div className="product-grid">{result.items.map(product => <MarketplaceProductCard key={product.slug} product={product} />)}</div>
       <nav className="catalogue-pagination" aria-label="Catalogue pages"><a aria-disabled={result.page <= 1} href={result.page > 1 ? pageUrl(result.page - 1) : undefined}>← Previous</a><span>Page {result.page} / {result.totalPages}</span><a aria-disabled={result.page >= result.totalPages} href={result.page < result.totalPages ? pageUrl(result.page + 1) : undefined}>Next →</a></nav>
     </> : <section className="state-panel"><strong>No published products match these filters.</strong><p>Clear a filter or try a broader search.</p><a href="/catalogue">Clear filters ↗</a></section>}
-    <footer><span>© 2026 Engineering Products Platform</span><span>Published catalogue · Checkout and downloads are not enabled</span></footer>
+    <footer><span>© 2026 Engineering Products Platform</span><span>Published catalogue · Development checkout is simulated</span></footer>
   </main>;
 }

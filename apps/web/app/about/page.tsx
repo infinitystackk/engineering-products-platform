@@ -14,6 +14,16 @@ const ecosystem = [
   { number: "06", title: "Engineering Services", detail: "Services that help turn ideas into outcomes." }
 ];
 
+const workflow = [
+  { number: "01", title: "Discover", detail: "Collect public engineering issue leads and keep their source links with the opportunity." },
+  { number: "02", title: "Validate", detail: "Review evidence and confidence. Issue volume is not treated as proof of demand." },
+  { number: "03", title: "Reuse", detail: "Compare existing approaches before deciding whether a new product is justified." },
+  { number: "04", title: "Build", detail: "An operator can prepare a draft from the reviewed issue-triage template." },
+  { number: "05", title: "Test", detail: "The fixed template's unit tests run before a draft can be prepared." },
+  { number: "06", title: "Package", detail: "The archive, manifest and digest are checked, then stored as a private draft." },
+  { number: "07", title: "Review", detail: "Drafts can enter a private approval queue. Approval decisions and publishing are not available yet." }
+];
+
 export default function AboutPage() {
   return (
     <main className="about-shell">
@@ -92,9 +102,19 @@ export default function AboutPage() {
         <p className="about-vision-note"><span>VISION IN PROGRESS</span> This ecosystem describes the direction we are building towards; availability varies by capability.</p>
       </section>
 
+      <section className="about-workflow" aria-labelledby="about-workflow-title">
+        <div className="about-section-kicker"><span>03</span><span>FROM PROBLEM TO PRODUCT</span></div>
+        <div className="about-workflow-heading">
+          <div><span className="about-eyebrow">A HUMAN-REVIEWED PROCESS</span><h2 id="about-workflow-title">Evidence first.<br/><em>Products with purpose.</em></h2></div>
+          <p>The Product Factory currently supports public issue research, persisted evidence, rule-based validation, operator scoring and a fixed-template private draft. It does not use an AI provider, run recurring research, or publish products.</p>
+        </div>
+        <ol className="about-workflow-grid">{workflow.map(step => <li key={step.number}><span>{step.number}</span><h3>{step.title}</h3><p>{step.detail}</p></li>)}</ol>
+        <div className="about-trust-note"><span>QUALITY STATUS</span><p>Published releases are versioned and show their artifact digest. Local Development has a no-money simulated checkout and entitlement-checked downloads. Production payments, production downloads, independent security scanning and approval decisions remain unavailable.</p><a href="/catalogue">Browse published releases <span aria-hidden="true">↗</span></a></div>
+      </section>
+
       <section className="about-mission">
         <div className="about-mission-glow" aria-hidden="true"/>
-        <div className="about-section-kicker"><span>03</span><span>OUR NORTH STAR</span></div>
+        <div className="about-section-kicker"><span>04</span><span>OUR NORTH STAR</span></div>
         <div className="about-mission-grid">
           <article><span className="about-eyebrow">MISSION / THE WORK</span><h2>Make engineering solutions more accessible, reliable and scalable through a unified digital ecosystem.</h2></article>
           <article className="about-vision"><span className="about-eyebrow">VISION / THE DIRECTION</span><h2>Make engineering products <em>smarter to discover,</em> easier to access, and more powerful to deliver.</h2></article>

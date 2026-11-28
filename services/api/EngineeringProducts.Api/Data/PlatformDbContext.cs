@@ -2,6 +2,8 @@ using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Workspaces.Domain;
+using EngineeringProducts.Api.ProductFactory.Domain;
+using EngineeringProducts.Api.Commerce.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EngineeringProducts.Api.Data;
@@ -10,12 +12,20 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 {
     public DbSet<ProductRecord> Products => Set<ProductRecord>();
     public DbSet<ProductRelease> ProductReleases => Set<ProductRelease>();
+    public DbSet<ProductReviewDecision> ProductReviewDecisions => Set<ProductReviewDecision>();
     public DbSet<CatalogueListing> CatalogueListings => Set<CatalogueListing>();
     public DbSet<PlatformTenant> Tenants => Set<PlatformTenant>();
     public DbSet<PlatformUser> Users => Set<PlatformUser>();
     public DbSet<PlatformAuditEvent> AuditEvents => Set<PlatformAuditEvent>();
     public DbSet<PlatformProject> Projects => Set<PlatformProject>();
     public DbSet<PlatformEnvironment> Environments => Set<PlatformEnvironment>();
+    public DbSet<ProductFactoryProblem> ProductFactoryProblems => Set<ProductFactoryProblem>();
+    public DbSet<ProductFactoryEvidence> ProductFactoryEvidence => Set<ProductFactoryEvidence>();
+    public DbSet<ProductFactoryAgentExecution> ProductFactoryAgentExecutions => Set<ProductFactoryAgentExecution>();
+    public DbSet<ProductFactorySolution> ProductFactorySolutions => Set<ProductFactorySolution>();
+    public DbSet<ProductFactoryProductDraft> ProductFactoryProductDrafts => Set<ProductFactoryProductDraft>();
+    public DbSet<CommercePurchase> CommercePurchases => Set<CommercePurchase>();
+    public DbSet<CommerceEntitlement> CommerceEntitlements => Set<CommerceEntitlement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +38,13 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.Slug).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            entity.HasIndex(x => x.OwnerTenantId).HasFilter("\"OwnerTenantId\" IS NOT NULL");
+            entity.ToTable(table => table.HasCheckConstraint("CK_products_OwnerAssociation",
+                "(\"OwnerTenantId\" IS NULL AND \"OwnerUserId\" IS NULL) OR (\"OwnerTenantId\" IS NOT NULL AND \"OwnerUserId\" IS NOT NULL)"));
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.OwnerTenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.OwnerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.Slug).IsUnique();
         });
 
@@ -38,11 +55,27 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.Version).HasMaxLength(80).IsRequired();
             entity.Property(x => x.ManifestJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.ArtifactSha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ArtifactRelativePath).HasMaxLength(512);
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
             entity.HasIndex(x => new { x.ProductId, x.Version }).IsUnique();
             entity.HasOne(x => x.Product)
                 .WithMany()
                 .HasForeignKey(x => x.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductReviewDecision>(entity =>
+        {
+            entity.ToTable("product_review_decisions", "product_registry");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Action).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Comment).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.HasIndex(x => new { x.ProductReleaseId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.ReviewerUserId, x.CreatedAtUtc });
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.ReviewerUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -126,6 +159,136 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasIndex(x => new { x.ProjectId, x.Status, x.Tier });
             entity.HasOne<PlatformProject>().WithMany().HasForeignKey(x => x.ProjectId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductFactoryProblem>(entity =>
+        {
+            entity.ToTable("problems", "product_factory", table =>
+                table.HasCheckConstraint("CK_product_factory_problems_price", "\"RecommendedPriceMinorUnits\" BETWEEN 0 AND 1000000"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1200).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Confidence).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.FrequencyAssessment).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.CurrentWorkarounds).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ExistingSolutionsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.SolutionGap).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.AutomationPotential).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.SecurityImplications).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.AffectedRolesJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.ScoreFactorsJson).HasColumnType("jsonb");
+            entity.Property(x => x.ScoringRationale).HasMaxLength(1000);
+            entity.Property(x => x.Complexity).HasMaxLength(24);
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Fingerprint }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.OpportunityScore });
+        });
+
+        modelBuilder.Entity<ProductFactoryEvidence>(entity =>
+        {
+            entity.ToTable("evidence", "product_factory");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Source).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ExternalId).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.SourceUrl).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.SourceTitle).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.Summary).HasMaxLength(1200).IsRequired();
+            entity.Property(x => x.Repository).HasMaxLength(300).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Source, x.ExternalId }).IsUnique();
+            entity.HasIndex(x => new { x.ProblemId, x.Repository });
+            entity.HasOne(x => x.Problem).WithMany(x => x.Evidence)
+                .HasForeignKey(x => x.ProblemId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
+        modelBuilder.Entity<ProductFactoryAgentExecution>(entity =>
+        {
+            entity.ToTable("agent_executions", "product_factory", table =>
+            {
+                table.HasCheckConstraint("CK_product_factory_execution_tokens", "\"TokenCount\" >= 0");
+                table.HasCheckConstraint("CK_product_factory_execution_cost", "\"EstimatedCostUsd\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Agent).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Provider).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.InputJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.OutputJson).HasColumnType("jsonb");
+            entity.Property(x => x.FailureCode).HasMaxLength(100);
+            entity.Property(x => x.EstimatedCostUsd).HasPrecision(12, 6);
+            entity.HasIndex(x => new { x.TenantId, x.Agent, x.Status, x.StartedAtUtc });
+        });
+
+        modelBuilder.Entity<ProductFactorySolution>(entity =>
+        {
+            entity.ToTable("solutions", "product_factory");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(3000).IsRequired();
+            entity.Property(x => x.Technology).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Architecture).HasMaxLength(5000).IsRequired();
+            entity.Property(x => x.AcceptanceCriteriaJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Authorship).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.ProblemId, x.CreatedAtUtc });
+            entity.HasOne(x => x.Problem).WithMany().HasForeignKey(x => x.ProblemId)
+                .OnDelete(DeleteBehavior.Restrict).IsRequired();
+        });
+
+        modelBuilder.Entity<ProductFactoryProductDraft>(entity =>
+        {
+            entity.ToTable("product_drafts", "product_factory", table =>
+            {
+                table.HasCheckConstraint("CK_product_factory_draft_price", "\"PriceMinorUnits\" BETWEEN 0 AND 1000000");
+                table.HasCheckConstraint("CK_product_factory_draft_currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Slug).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Version).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.ArtifactRelativePath).HasMaxLength(512).IsRequired();
+            entity.Property(x => x.ArtifactSha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.TestReportJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.ManifestJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Slug, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
+            entity.HasOne<ProductFactoryProblem>().WithMany().HasForeignKey(x => x.ProblemId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CommercePurchase>(entity =>
+        {
+            entity.ToTable("purchases", "commerce", table =>
+            {
+                table.HasCheckConstraint("CK_commerce_purchases_price", "\"PriceMinorUnits\" BETWEEN 0 AND 1000000");
+                table.HasCheckConstraint("CK_commerce_purchases_currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(x => x.PaymentStatus).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.CreatedAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductRecord>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CommerceEntitlement>(entity =>
+        {
+            entity.ToTable("entitlements", "commerce");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.ProductReleaseId }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.RevokedAtUtc, x.ExpiresAtUtc });
+            entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CommercePurchase>().WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
 
         base.OnModelCreating(modelBuilder);

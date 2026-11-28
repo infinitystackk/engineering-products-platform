@@ -7,20 +7,19 @@ type Product = {
   name: string;
   area: string;
   description: string;
-  status: "Foundation" | "Planned";
+  status: "Foundation" | "Partial foundation" | "Planned";
   glyph: string;
   capabilities: string[];
+  cataloguePath?: string;
 };
 
 const products: Product[] = [
-  { slug: "devops", name: "DevOps", area: "Delivery", description: "Reusable build, test, release and environment-promotion workflows.", status: "Foundation", glyph: "⌘", capabilities: ["Pipelines", "Approvals", "Artifacts"] },
+  { slug: "devops", name: "DevOps", area: "Delivery", description: "Limited pipeline plan-validation foundation. No DevOps solution release is currently listed publicly.", status: "Foundation", glyph: "⌘", capabilities: ["Plan validation", "Release evidence"] },
   { slug: "iac", name: "Infrastructure as Code", area: "Cloud", description: "Composable cloud foundations, policy checks, plan reviews and drift visibility.", status: "Planned", glyph: "⌁", capabilities: ["Terraform", "Bicep", "CloudFormation"] },
   { slug: "argocd", name: "ArgoCD & GitOps", area: "Delivery", description: "Git-driven application delivery, sync health, drift and rollback operations.", status: "Planned", glyph: "⎈", capabilities: ["Sync", "Drift", "Rollback"] },
   { slug: "helm", name: "Helm", area: "Delivery", description: "Chart lifecycle, values validation, release history and safe upgrades.", status: "Planned", glyph: "◈", capabilities: ["Charts", "Values", "Releases"] },
   { slug: "monitoring", name: "Monitoring", area: "Operations", description: "Unified service health, metrics, logs, traces, SLOs and alert workflows.", status: "Planned", glyph: "◉", capabilities: ["Metrics", "Traces", "SLOs"] },
-  { slug: "aiops", name: "AIOps", area: "AI & Data", description: "Correlate operational signals and surface explainable incident recommendations.", status: "Planned", glyph: "✳", capabilities: ["Correlation", "Anomaly", "RCA"] },
-  { slug: "mlops", name: "MLOps", area: "AI & Data", description: "Track datasets, experiments, model versions, evaluation and deployment.", status: "Planned", glyph: "⌬", capabilities: ["Experiments", "Registry", "Drift"] },
-  { slug: "llmops", name: "LLMOps", area: "AI & Data", description: "Manage model providers, prompt versions, evaluation, guardrails and cost.", status: "Planned", glyph: "✧", capabilities: ["Models", "Prompts", "Evaluation"] },
+  { slug: "ai-data", name: "AI & Data", area: "AI & Data", description: "One engineering product with AIOps, MLOps, LLMOps and DataOps domains. No solution release is currently listed publicly.", status: "Partial foundation", glyph: "✧", capabilities: ["AIOps", "MLOps", "LLMOps", "DataOps"] },
   { slug: "dbops", name: "DBOps", area: "Data", description: "Govern database lifecycle, migrations, backups, performance and recovery.", status: "Planned", glyph: "▤", capabilities: ["Migrations", "Backup", "Performance"] },
   { slug: "product-factory", name: "Product Factory", area: "Platform", description: "Build deterministic, validated packages from approved product sources.", status: "Foundation", glyph: "⬡", capabilities: ["Manifest", "Package", "Validate"] },
 ];
@@ -62,11 +61,11 @@ export default function ProductsPage() {
         </div>
         <div className="portfolio-grid">
           {filtered.map((product, index) => <article className="module-card" key={product.slug} style={{ animationDelay: `${index * 45}ms` }}>
-            <div className="module-card-top"><span className="module-glyph">{product.glyph}</span><span className={product.status === "Foundation" ? "module-status foundation" : "module-status"}>{product.status}</span></div>
+            <div className="module-card-top"><span className="module-glyph">{product.glyph}</span><span className={product.status !== "Planned" ? "module-status foundation" : "module-status"}>{product.status}</span></div>
             <span className="module-area">{product.area}</span>
             <h2>{product.name}</h2><p>{product.description}</p>
             <div className="capability-list">{product.capabilities.map(capability => <span key={capability}>{capability}</span>)}</div>
-            <div className="module-card-foot"><span>MODULE / {product.slug.toUpperCase()}</span><span>{product.status === "Foundation" ? "IN REPOSITORY" : "ROADMAP"} ↗</span></div>
+            <div className="module-card-foot"><span>PRODUCT / {product.slug.toUpperCase()}</span>{product.slug === "ai-data" ? <a href="/ai-data">PRODUCT AVAILABILITY ↗</a> : <span>{product.status === "Foundation" ? "FOUNDATION · NO PUBLIC RELEASE" : "ROADMAP"}</span>}</div>
           </article>)}
         </div>
         {filtered.length === 0 && <div className="state-panel"><strong>No modules match that search.</strong><p>Try another keyword or select a different area.</p></div>}

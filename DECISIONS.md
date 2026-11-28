@@ -29,3 +29,47 @@ This file records decisions that materially affect architecture or delivery. Add
 - Context: The Product Factory will build packages from multiple languages and potentially external product repositories.
 - Decision: Use command allowlists, timeouts, isolated build environments, dependency and secret scanning, and no production credentials in build jobs.
 - Consequences: Product Factory execution design must treat all product content and build scripts as untrusted.
+
+## ADR-0005: AI & Data is one versioned product with solution domains
+- Status: Accepted
+- Date: 2026-11-26
+- Context: AIOps, MLOps, LLMOps, and DataOps must form the solution taxonomy of one engineering product, rather than independent dashboard-only product entries.
+- Decision: Publish one AI & Data product manifest and central solution catalogue. Group independently installable, versioned solutions under the four domains. Record cloud compatibility, technology, deployment model, and maturity per solution. A domain label does not assert that a solution exists; planned domains have no executable entries. Use the existing marketplace artifact/package and private review lifecycle.
+- Consequences: Do not add AIOps, MLOps, LLMOps, or DataOps as standalone product cards or pretend workspaces. Keep cloud-native implementations provider-specific. Mark a solution production-ready only after install, configuration, execution, tests, package verification, deployment/security checks, and operational documentation have evidence. A shared offline CLI can be cross-cloud-compatible as an input contract but must not be called a cloud integration.
+
+## ADR-0006: Do not select an AWS/GCP provider without a sustainable $0 database and artifact path
+- Status: Accepted for this deployment task
+- Date: 2026-11-26
+- Context: The deployment request requires ongoing $0 spend, a durable PostgreSQL database and private package storage for India-near users, excludes Azure and excludes temporary trial credits.
+- Decision: Do not select or provision AWS or Google Cloud until a compatible database and artifact-storage design meets the stated cost and durability constraints. Current GCP free quotas cover Cloud Run compute but not a perpetual Cloud SQL PostgreSQL instance; Cloud Storage's free allowance is US-region-only. The current AWS Free account plan is time-limited and closes unless upgraded. Neon Free is an authorized separate-provider option for evaluation; its account/project still needs to be configured, and authorization does not permit GCP egress overages.
+- Consequences: Deployment status remains `BLOCKED_BY_COST_REQUIREMENT`. Do not create partial cloud infrastructure or describe the marketplace as deployed. Neon evaluation is authorized; next verify its region, capacity, recovery, object access and cross-cloud network cost. Obtain explicit approval before accepting any billable GCP egress or other overage. The app must gain a tested object-storage adapter before using ephemeral container compute.
+
+
+## ADR-0007: Use AWS Mumbai for the first paid deployment implementation
+- Status: Accepted; deployment authorized when AWS account context and protected release prerequisites are available
+- Date: 2026-11-26
+- Context: The owner selected AWS production in `ap-south-1` and later accepted the published scenario estimates and launch strategy. Azure and Google Cloud are out of scope for this milestone.
+- Decision: Build and deploy the AWS-specific implementation using the small-launch operating model while preserving PostgreSQL, Product Factory, private package storage and existing authorization gates. Do not use a hardcoded credential or bypass protected production approval.
+- Consequences: This direction supersedes ADR-0006's earlier provider-selection hold. The previous USD 24.53 estimate omitted Amplify SSR and multi-AZ Secrets Manager endpoint charges. Accepted planning estimates are USD 44.46 very-low, USD 59.19 small-launch, and USD 129.26 high-usage per month including GST planning. Small-launch is the initial operating model. If a final plan exceeds the upper planning reference, disclose the difference before adding capacity/services. Current status is `BLOCKED_BY_EXTERNAL_ACCOUNT_SETUP` and `BLOCKED_BY_TECHNICAL_FAILURE`; no AWS CLI/account context is configured in this workspace.
+
+## ADR-0008: Terraform and GitHub OIDC own the Azure deployment path
+
+- Status: Accepted for the Azure implementation. Live Azure bootstrap and provisioning require separate authorization.
+- Date: 2026-11-28
+- Context: The owner requested Azure production infrastructure using Terraform, GitHub Actions and environment-bound Microsoft Entra workload federation.
+- Decision: Isolate local-first administrator bootstrap state from GitHub-managed foundation, migration and application state. Use the protected `production` environment on `main`, short-lived federation, narrowly scoped RBAC, versionless Key Vault references and server-side API configuration. GitHub Actions releases validated image digests and runs the existing Terraform-managed migration job before applying the application root.
+- Consequences: The AWS implementation and its planning record are preserved. Production Azure work requires approved cost and account settings, bootstrap, live OIDC verification, database role and vault provisioning, and a successful approved GitHub Actions execution.
+
+## ADR-0009: Reuse the existing Azure backend and deployment principal
+
+- Status: Implemented locally. Live verification and provisioning are pending authorization.
+- Date: 2026-11-28
+- Decision: Reference the existing deployment group, `tfstaterk/tfstate` and Entra service principal. Keep bootstrap state encrypted and local until a separate admin-only state account is approved. Preserve the existing GitHub secret names and use authenticated GitHub policy and rollback lookups.
+- Consequences: Establish existing role and state ownership before planning changes. The protected workflow must compare the actual GitHub subject to the approved existing Entra credential before any production Terraform operation.
+
+## ADR-0010: Use tfstate and verify signed deployment candidates
+
+- Status: Implemented locally. Production activation is pending evidence and approvals.
+- Date: 2026-11-28
+- Decision: Correct the production backend to `tfstaterk/tfstate`, retain isolated local bootstrap state, and make container creation an explicit plan option after absence is proven. Prefer Central India Consumption and Basic ACR for the baseline. Verify candidate image signatures against the production workflow identity and source commit before migration, deployment or rollback.
+- Consequences: Legacy state remains under its current owner. Confirm regional capacity, credits, private-network requirements, and accepted security controls before any production change.

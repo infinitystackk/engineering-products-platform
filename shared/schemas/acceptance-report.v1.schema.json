@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-products.invalid/schemas/acceptance-report.v1.schema.json",
+  "title": "Engineering package acceptance report v1",
+  "type": "object",
+  "required": ["reportSchemaVersion", "productId", "productVersion", "verificationLevel", "checks", "tools", "acceptance", "overallStatus", "applicability", "passedChecks", "failedChecks", "warnings", "externalChecksNotVerified"],
+  "properties": {
+    "reportSchemaVersion": {"enum": ["1.0"]},
+    "productId": {"type": "string", "minLength": 1},
+    "productVersion": {"type": ["string", "null"]},
+    "verificationLevel": {"enum": ["MANIFEST_VALIDATED", "PACKAGE_INCOMPLETE", "PACKAGE_VALIDATED"]},
+    "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}},
+    "tools": {"type": "object"},
+    "acceptance": {"$ref": "#/$defs/acceptance"},
+    "overallStatus": {"enum": ["ACCEPTED", "PARTIAL", "REJECTED"]},
+    "applicability": {"type": "array", "items": {"type": "object", "required": ["ruleId", "status", "result", "reason"]}},
+    "passedChecks": {"type": "array", "items": {"type": "string"}},
+    "failedChecks": {"type": "array", "items": {"type": "string"}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "externalChecksNotVerified": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": ["ruleId", "status", "applicabilityStatus", "verification"],
+      "properties": {
+        "ruleId": {"type": "string", "minLength": 1},
+        "severity": {"type": "string"},
+        "status": {"enum": ["APPLICABLE", "NOT_APPLICABLE", "NOT_IMPLEMENTED", "NOT_VERIFIED", "NOT_SCANNED", "PASSED", "FAILED", "WARNING"]},
+        "applicabilityStatus": {"enum": ["APPLICABLE", "NOT_APPLICABLE", "NOT_IMPLEMENTED", "NOT_VERIFIED", "NOT_SCANNED"]},
+        "verification": {"type": "string"},
+        "file": {"type": ["string", "null"]},
+        "explanation": {"type": "string"},
+        "notApplicableReason": {"type": ["string", "null"]}
+      }
+    },
+    "acceptance": {
+      "type": "object",
+      "required": ["overallStatus", "counts"],
+      "properties": {
+        "overallStatus": {"enum": ["ACCEPTED", "PARTIAL", "REJECTED"]},
+        "counts": {"type": "object"}
+      }
+    }
+  }
+}

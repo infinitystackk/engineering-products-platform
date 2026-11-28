@@ -10,17 +10,69 @@ using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.Identity.Domain;
 using EngineeringProducts.Api.Workspaces.Api;
+using EngineeringProducts.Api.ProductFactory.Api;
+using EngineeringProducts.Api.ProductFactory.Application;
+using EngineeringProducts.Api.Commerce.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Amazon.Lambda.AspNetCoreServer.Hosting;
+using Amazon;
+using Amazon.RDS.Util;
+using Amazon.SecretsManager;
+using Amazon.SecretsManager.Model;
+using Npgsql;
 using System.Threading.RateLimiting;
 
+if (args is ["--migrate-database"])
+{
+    var configuration = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+    var migrationConnection = configuration.GetConnectionString("Postgres");
+    if (string.IsNullOrWhiteSpace(migrationConnection))
+        throw new InvalidOperationException("Migration requires ConnectionStrings__Postgres.");
+
+    var options = new DbContextOptionsBuilder<PlatformDbContext>()
+        .UseNpgsql(migrationConnection)
+        .Options;
+    await using var database = new PlatformDbContext(options);
+    await database.Database.MigrateAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
+
+var signingKeySecretArn = builder.Configuration["Authentication:Jwt:SigningKeySecretArn"];
+if (!string.IsNullOrWhiteSpace(signingKeySecretArn))
+{
+    var region = RegionEndpoint.GetBySystemName(builder.Configuration["Database:AwsRegion"] ?? "ap-south-1");
+    using var secretsManager = new AmazonSecretsManagerClient(region);
+    var signingKeyResponse = await secretsManager.GetSecretValueAsync(new GetSecretValueRequest
+    {
+        SecretId = signingKeySecretArn
+    });
+    if (string.IsNullOrWhiteSpace(signingKeyResponse.SecretString))
+        throw new InvalidOperationException("The configured JWT signing secret is empty.");
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["Authentication:Jwt:SigningKey"] = signingKeyResponse.SecretString
+    });
+}
 
 builder.Services.AddProblemDetails();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.Name = "engineering_platform_csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
 builder.Services.AddScoped<CatalogueQueryService>();
+builder.Services.AddScoped<ProductFactoryWorkflowService>();
+builder.Services.AddHttpClient<IPublicIssueResearchSource, GitHubIssueResearchSource>(client =>
+    client.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddSingleton<ProductPackageInspectionOptions>();
 builder.Services.AddSingleton<ProductPackageInspector>();
 builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
@@ -55,12 +107,55 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+    options.AddPolicy("product-factory-research", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("marketplace-download", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("sub")?.Value ?? $"ip:{context.Connection.RemoteIpAddress}",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("marketplace-write", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("sub")?.Value ?? $"ip:{context.Connection.RemoteIpAddress}",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 60,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
 });
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres");
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
-    builder.Services.AddDbContext<PlatformDbContext>(options => options.UseNpgsql(connectionString));
+    if (builder.Configuration.GetValue<bool>("Database:IamAuthentication"))
+    {
+        var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+        var region = RegionEndpoint.GetBySystemName(builder.Configuration["Database:AwsRegion"] ?? "ap-south-1");
+        dataSourceBuilder.UsePeriodicPasswordProvider((settings, _) =>
+        {
+            var token = RDSAuthTokenGenerator.GenerateAuthToken(region, settings.Host!, settings.Port, settings.Username!);
+            return ValueTask.FromResult(token);
+        }, TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(30));
+        var dataSource = dataSourceBuilder.Build();
+        builder.Services.AddSingleton(dataSource);
+        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseNpgsql(dataSource));
+    }
+    else
+    {
+        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseNpgsql(connectionString));
+    }
 }
 
 builder.Services.AddHealthChecks()
@@ -83,9 +178,20 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseRouting();
-app.UseRateLimiter();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    if (!app.Environment.IsDevelopment() && context.Request.IsHttps)
+        context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    await next();
+});
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
+app.UseAntiforgery();
 app.MapGet("/", () => Results.Ok(new
 {
     name = "Engineering Products Platform API",
@@ -103,7 +209,11 @@ app.MapHealthChecks("/health/ready", new()
 }).WithName("Readiness");
 
 app.MapCatalogueEndpoints();
+app.MapMarketplaceReviewEndpoints();
+app.MapMarketplaceOwnerEndpoints();
+app.MapCommerceEndpoints(builder.Environment);
 app.MapProductFactoryEndpoints();
+app.MapProductFactoryWorkflowEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
 app.MapIdentityEndpoints(builder.Environment);

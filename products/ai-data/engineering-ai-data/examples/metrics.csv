@@ -1,0 +1,9 @@
+timestamp,service,metric,value,unit,host
+2026-01-01T00:00:00Z,checkout-api,request_latency,42,ms,node-a
+2026-01-01T00:01:00Z,checkout-api,request_latency,43,ms,node-a
+2026-01-01T00:02:00Z,checkout-api,request_latency,41,ms,node-a
+2026-01-01T00:03:00Z,checkout-api,request_latency,420,ms,node-a
+2026-01-01T00:01:00Z,payment-api,error_rate,0.1,percent,node-b
+2026-01-01T00:02:00Z,payment-api,error_rate,0.1,percent,node-b
+2026-01-01T00:03:00Z,payment-api,error_rate,0.2,percent,node-b
+2026-01-01T00:04:00Z,payment-api,error_rate,8.0,percent,node-b

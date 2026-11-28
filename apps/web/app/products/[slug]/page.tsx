@@ -1,3 +1,9 @@
+import { platformApiBase } from "@/lib/platform-api";
+
+import { DevelopmentPurchase } from "@/components/development-purchase";
+import { ProductVisual } from "@/components/product-presentation";
+import { ProductAbout } from "@/components/product-about";
+
 export const dynamic = "force-dynamic";
 
 type CatalogueProduct = {
@@ -23,7 +29,7 @@ function formatPrice(minorUnits: number, currency: string) {
 }
 
 async function getProduct(slug: string): Promise<CatalogueProduct | null> {
-  const baseUrl = process.env.PLATFORM_API_URL ?? "http://localhost:8080";
+  const baseUrl = platformApiBase();
   const response = await fetch(`${baseUrl}/api/catalogue/products/${encodeURIComponent(slug)}`, { cache: "no-store" });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Catalogue API returned HTTP ${response.status}`);
@@ -54,20 +60,23 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
         <article className="product-detail">
           <span className="eyebrow">{product.category.replaceAll("-", " ")}</span>
           <h1>{product.name}</h1>
+          <ProductVisual slug={product.slug} name={product.name} />
           <p className="detail-summary">{product.summary}</p>
-          <p className="detail-description">{product.description}</p>
+          <ProductAbout content={product.description} />
           <div className="detail-facts">
             <div><span>Current release</span><strong>v{product.version}</strong></div>
             <div><span>Published</span><strong>{new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</strong></div>
             <div><span>Listed price</span><strong>{formatPrice(product.priceMinorUnits, product.currency)}</strong></div>
           </div>
-          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, release notes, and customer downloads are not currently provided by the platform.</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
-          <p className="detail-demo">Catalogue preview · Checkout and downloads are not enabled.</p>
+          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, and release notes are not yet provided. Local Development downloads require a simulated purchase and active entitlement; production checkout and downloads are unavailable.</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
+          {process.env.NODE_ENV === "development"
+            ? <DevelopmentPurchase slug={product.slug} formattedPrice={formatPrice(product.priceMinorUnits, product.currency)} />
+            : <p className="detail-demo">Product access is not enabled in this environment.</p>}
         </article>
       ) : (
         <section className="detail-state"><h1>Product not found</h1><p>This product is not currently available in the published catalogue.</p><a className="primary-link" href="/#catalogue">Browse catalogue <span aria-hidden="true">↗</span></a></section>
       )}
-      <footer><span>© 2026 Engineering Products Platform</span><span>DEMO ENVIRONMENT · NO PAYMENTS OR CUSTOMER DOWNLOADS</span></footer>
+      <footer><span>© 2026 Engineering Products Platform</span><span>DEVELOPMENT DEMO · SIMULATED CHECKOUT ONLY · NO REAL PAYMENTS</span></footer>
     </main>
   );
 }

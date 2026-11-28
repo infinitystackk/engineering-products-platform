@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cleanup() {
+  docker rm -f azure-test-web azure-test-unconfigured azure-test-api azure-test-postgres >/dev/null 2>&1 || true
+  docker network rm azure-image-tests >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+docker network create azure-image-tests
+docker run -d --name azure-test-postgres --network azure-image-tests --network-alias postgres \
+  -e POSTGRES_DB=marketplace -e POSTGRES_PASSWORD=disposable-ci-only postgres:16-alpine
+for attempt in {1..30}; do
+  if docker exec azure-test-postgres pg_isready -U postgres -d marketplace -h 127.0.0.1; then break; fi
+  sleep 2
+done
+docker exec -i azure-test-postgres psql -U postgres -d marketplace < scripts/azure/database-roles.sql
+docker exec azure-test-postgres psql -v ON_ERROR_STOP=1 -U postgres -d marketplace -c \
+  "ALTER ROLE marketplace_migrator PASSWORD 'disposable-ci-only'; ALTER ROLE marketplace_api PASSWORD 'disposable-ci-only';"
+export ConnectionStrings__Postgres='Host=postgres;Database=marketplace;Username=marketplace_migrator;Password=disposable-ci-only'
+
+# Validate the exact deployable API image on an empty database and on a retry.
+for attempt in 1 2; do
+  docker run --rm --network azure-image-tests -e ConnectionStrings__Postgres marketplace/api:build --migrate-database
+done
+# Rehearse a logical backup and restore in a separate disposable database.
+docker exec azure-test-postgres pg_dump -U postgres -Fc -d marketplace -f /tmp/marketplace-fixture.dump
+docker exec azure-test-postgres createdb -U postgres marketplace_restore
+docker exec azure-test-postgres pg_restore --exit-on-error -U postgres \
+  -d marketplace_restore /tmp/marketplace-fixture.dump
+migration_query='SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"'
+original="$(docker exec azure-test-postgres psql -v ON_ERROR_STOP=1 -U postgres -d marketplace -tAc "$migration_query")"
+restored="$(docker exec azure-test-postgres psql -v ON_ERROR_STOP=1 -U postgres -d marketplace_restore -tAc "$migration_query")"
+[[ -n "$original" && "$original" == "$restored" ]]
+export ConnectionStrings__Postgres='Host=postgres;Database=marketplace;Username=marketplace_api;Password=disposable-ci-only'
+docker run -d --name azure-test-api --network azure-image-tests --network-alias api \
+  -e ConnectionStrings__Postgres \
+  -e Authentication__Jwt__SigningKey="$(openssl rand -hex 32)" marketplace/api:build
+docker run -d --name azure-test-web --network azure-image-tests -p 127.0.0.1:3100:3000 \
+  -e PLATFORM_API_URL=http://api:8080 marketplace/web:build
+bash scripts/azure/smoke.sh http://127.0.0.1:3100
+
+docker run -d --name azure-test-unconfigured --network azure-image-tests -p 127.0.0.1:3101:3000 marketplace/web:build
+status="$(curl --silent --show-error --retry-connrefused --retry 10 --max-time 10 \
+  --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3101/api/platform/status)"
+[[ "$status" == 503 ]]

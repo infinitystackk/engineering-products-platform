@@ -1,3 +1,5 @@
+import { platformApiBase } from "@/lib/platform-api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,12 @@ async function proxy(request: Request, context: RouteContext) {
       (method === "POST" && ["me", "tenant"].includes(path)))
     return Response.json({ error: "Method not allowed." }, { status: 405 });
 
-  const apiBase = (process.env.PLATFORM_API_URL || "http://localhost:8080").replace(/\/$/, "");
   const headers = new Headers({ "cache-control": "no-store" });
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
   if (method === "POST") headers.set("content-type", "application/json");
-
   try {
+    const apiBase = platformApiBase();
     const upstream = await fetch(`${apiBase}/api/identity/${path}`, {
       method,
       headers,

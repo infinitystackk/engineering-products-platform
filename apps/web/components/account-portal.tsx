@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PurchaseHistory } from "@/components/development-purchase";
 
 type Account = {
   userId: string;
@@ -70,7 +71,7 @@ export default function AccountPortal() {
   };
 
   return <main className="account-page">
-    <header className="site-header"><a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a><nav aria-label="Main navigation"><a href="/">Catalogue</a><a href="/console">Engineering console</a></nav></header>
+    <header className="site-header"><a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a><nav aria-label="Main navigation"><a href="/">Catalogue</a><a href="/console">Engineering console</a><a href="/console/marketplace/products">Product management</a></nav></header>
     <section className="account-card" aria-labelledby="account-title">
       <span className="eyebrow">SECURE PLATFORM ACCOUNT</span>
       <h1 id="account-title">{account ? "Your account" : mode === "login" ? "Welcome back" : "Create your workspace"}</h1>
@@ -96,6 +97,7 @@ export default function AccountPortal() {
           <button className="account-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in securely" : "Create account"}</button>
         </form>
       </>}
+      {ready && account && <PurchaseHistory />}
       {error && <p className="account-error" role="alert">{error}</p>}
       <p className="account-security">Passwords are hashed by the API. Session tokens are held only in an HTTP-only, same-site cookie, never browser local storage.</p>
     </section>

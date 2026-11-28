@@ -1,0 +1,85 @@
+# Azure production launch verification
+
+**2026-11-28 · Implemented locally. Cloud launch is blocked.** The workspace is on `main`. Az CLI, an authenticated Azure session and Docker are unavailable here. The authenticated GitHub connector could inspect the private repository, and the deployment workflow still returned 404 on remote `main`. No cloud Terraform plan, apply, state change, GitHub settings change, commit, push, or product publication occurred.
+
+## Configuration and resource inventory
+
+| Root or stage | Intended resources and evidence |
+| --- | --- |
+| Bootstrap | Reads existing `engineerings-product-platform-rg`, `tfstaterk` and the Entra principal identified by `CLIENT_ID`. Reads the private `tfstate` container by default. The conditional create path is disabled by default and permits one private container after absence is confirmed, with destroy protection. The three candidate grants are container Blob Data Contributor and resource-group Contributor plus a conditional delegation role. |
+| Foundation | Central India VNet, delegated application and database subnets, reusable NSG module, private PostgreSQL DNS, private Flexible Server 16 and database, Consumption Container Apps environment, Basic ACR, separate ZRS artifact storage with private published and quarantine containers, two RBAC vaults, five managed identities, scoped grants, 30-day Log Analytics retention, audit diagnostics, action group, CPU alert, resource-group monthly budget. |
+| Migration | On-demand Container Apps Job using a separate managed identity for ACR and its vault. The scoped SQL migration login is supplied through a reference to its own Key Vault secret. The job image is a verified digest and retries are explicit. |
+| Release | Two non-root, digest-pinned Container Apps at 0–3 replicas each, HTTPS-only ingress, private API, public storefront, runtime-injected API origin, readiness/liveness probes and restart alerts. The smoke test sends a request to wake scaled-to-zero workloads before checking readiness. |
+| Rollback | Authenticated lookup of a successful source run, independently supplied known-good digests, signature verification tied to the source commit, database compatibility confirmation, Terraform delete/replacement guard, and repeated health checks. |
+
+Development continues via the local stack and browser fixture. Production reads runtime configuration and secrets from the deployment environment and vault references. The Azure roots use validated inputs and pinned provider selections with lockfiles. The tagging convention identifies the application and environment on new owned resources. Existing group, account, Entra app and federation are outside creation scope.
+
+## Changed files
+
+- Terraform under `infrastructure/terraform/azure` — bootstrap and its two mocked plan fixtures, foundation networking/database/registry/storage and budget, a reusable subnet security module, and the migration and release roots.
+- GitHub Actions under `.github/workflows` — Azure validation, plan, apply, production deploy and rollback.
+- Azure scripts — `preflight-read-only.sh`, `publish-images.sh`, `test-images.sh`, and `smoke-release.sh`.
+- Deployment contract tests — `tools/tests/test_azure_deployment.py`.
+- Runbook, verification documents, repository decisions and progress — `infrastructure/terraform/azure/README.md`, `PRE_BOOTSTRAP_VERIFICATION.md`, this report, `DECISIONS.md`, `IMPLEMENTATION_STATUS.md`, and `NEXT_TASK.md`.
+
+## Terraform plan and state review
+
+1. In an authenticated session, run `bash scripts/azure/preflight-read-only.sh` with the existing `CLIENT_ID`, `TENANT_ID` and `SUBSCRIPTION_ID` identifiers. The absence check for `tfstate` must succeed with Entra authentication. If present, review all blobs, versions, deleted entries and leases and reconcile authoritative owners and snapshots. A container access error blocks the preflight. Preserve the legacy `testate` container and its contents.
+2. Production keys are `foundation.tfstate`, `migration.tfstate`, and `release.tfstate`. Any occupied key must be matched to its owning Terraform root and its protected lineage, serial and inventory evidence. An unrelated key or active lease is a stop condition. Bootstrap state stays encrypted and local. The optional isolated bootstrap migration remains separately gated and must never write to production state.
+3. With provider registration already verified and working Azure/Graph read access, follow the [saved-plan commands](README.md#bootstrap-plan-after-approval). If `tfstate` exists, the mocked plan confirms the default path references it. If authenticated inventory confirms absence, select `TF_VAR_create_state_container=true` deliberately for the reviewed bootstrap plan. The second mocked plan confirms that path proposes one private container. No Azure plan ran. For either path, reconcile existing role assignments and approve only genuinely missing grants. Stop on any unexpected replacement, deletion, identity creation or request to change existing state.
+4. Confirm Central India PostgreSQL SKU allocation and Container Apps quotas in the intended subscription. Verify private operator routing/DNS and storage permissions. Confirm the remaining Azure credit and expiry in the billing portal. Review the foundation plan and projected charges, preserving all existing resources. The GitHub principal must have narrowly scoped state data access and the reviewed deployment grants. Contributor at the deployment resource group also has management access over the storage account placed inside that group. Review the effective storage boundary before approving.
+5. After the workflow diff is reviewed and publication is explicitly authorized, use the protected `verify-oidc` diagnostic. Compare the actual GitHub issuer, audience and subject with the existing credential using the [OIDC procedure](README.md#github-protection-and-oidc). Repository subject settings, secret metadata, environment reviewers, entitlement and Entra credentials are unverified. Leave federation and protection unchanged until authorized.
+
+## Security review and Checkov disposition
+
+Checkov 3.4.3 reported **32 passes, 26 failures, zero skips** in the final local scan. The rows below cover all policies from the earlier 24 findings and the additional findings. Several checks apply to multiple resources. **No exception is accepted and no rule is suppressed.** Any future exception needs its own approved scope, compensating control, owner, and expiry, with a decision before provisioning. These results do not establish regulatory compliance or production acceptance.
+
+| Policy | Review, remediation and outstanding risk |
+| --- | --- |
+| CKV_AZURE_136 — PostgreSQL geo backup | 14-day PITR and a local logical restore are in place. Regional-loss protection remains open. Confirm supported geo backup, cost and restore region in the chosen SKU and subscription before a live drill. |
+| CKV_AZURE_237 — ACR dedicated data endpoint | Basic lacks this feature. Entra repository-scoped access and signed digests address identity and image integrity. A separate endpoint or egress policy needs a Premium/network decision. |
+| CKV_AZURE_233 — ACR zone redundancy | Confirm actual tier/region behavior and decide acceptable registry outage exposure. Preserve signed known-good images and approve resilience spend if required. |
+| CKV_AZURE_167 — ACR untagged manifest retention | No auto-delete rule was enabled. Retention must distinguish rollback images and signature referrers from disposable candidates. Review a Basic-compatible retention process or Premium policy before enablement. |
+| CKV_AZURE_164 — ACR trusted images | Implemented Cosign keyless signing and exact workflow identity/issuer/source/digest verification before migration, release tagging or rollback. No registry-native trust policy or live signature evidence exists. Review public Sigstore metadata exposure before first use. |
+| CKV_AZURE_165 — ACR geo replication | The intended workload is single-region. Cross-region continuity remains a business decision and requires a reviewed registry/backup design. |
+| CKV_AZURE_166 — ACR quarantine | High/critical and secret scans run before candidate push. The candidate cannot be promoted without signature verification. A registry-native quarantine mechanism is absent. |
+| CKV_AZURE_163 — ACR scanning | Trivy image scanning and CycloneDX SBOMs are wired into GitHub Actions. A Defender registry plan or continuous post-push rescans are absent. Actual image scan and promotion evidence is blocked locally. |
+| CKV_AZURE_139 — ACR public network | Basic is network-reachable. Anonymous pull and administrator credentials are disabled. Entra permissions are conditioned per repository. Private registry access requires Premium, Private Link and reachable runners. Decision remains open. |
+| CKV_AZURE_33 — Queue logging | The artifact account uses Blob containers; no queue workflow is declared. Blob audit logging is configured. Confirm resource usage before considering a scoped Queue-only exception. |
+| CKV_AZURE_59 — Storage public access | Anonymous nested Blob access and account shared-key auth are disabled. Network reachability remains open pending a private routing decision and live access tests. |
+| CKV_AZURE_206 — Storage replication | Artifact storage moved to ZRS. It tolerates a zonal failure; cross-region replica/recovery is an open requirement. The existing state-account redundancy needs inspection. |
+| CKV_AZURE_189 — Key Vault public network, both vaults | Vault identity access is isolated by workload and vault. Purge protection, soft delete and audit events are configured. Public network reachability remains an open risk. |
+| CKV_AZURE_109 — Key Vault firewall, both vaults | No firewall allowlist was assumed for ephemeral runner and operator egress. Inventory approved paths and verify runtime references before restricting the vault endpoints. |
+| CKV2_AZURE_32 — Key Vault Private Endpoint, both vaults | Private endpoints are absent. If policy requires network isolation, price two endpoints, DNS and approved access paths. Rerun workload secret retrieval and operator tests after the change. |
+| CKV2_AZURE_33 — Storage Private Endpoint | No private endpoint in the artifact design. Private data-plane connectivity and the existing state runner path remain approval and verification items. |
+| CKV2_AZURE_57 — PostgreSQL Private Endpoint | PostgreSQL uses delegated private VNet integration, private DNS and disabled public access. NSG rules limit PostgreSQL access to the workload/service subnets and approved operator routes. Verify absence of public reachability and private access. A Private Link policy tests a different networking model. |
+| CKV2_AZURE_21 — Blob read logs | Quarantine/published access is emitted by the Blob-service diagnostic setting including StorageRead, StorageWrite and StorageDelete. Checkov still flags both containers, plus the optional production-state container. Live audit ingestion for artifacts and existing state must be verified independently. |
+| CKV2_AZURE_1 — Storage customer-managed key | Platform encryption remains the baseline. Key ownership and rotation requirements need an explicit decision before a customer-managed-key plan. |
+| CKV2_AZURE_31 — NSGs, both subnets | Both subnets are associated through the reusable module. Checkov still reports these links. Validate the ARM graph after a reviewed plan, including application platform egress and operator connectivity. |
+
+[ACR tier and access capabilities](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-skus) · [PostgreSQL delegated private networking and NSGs](https://learn.microsoft.com/en-us/azure/postgresql/network/concepts-networking-private) · [Sigstore signing](https://docs.sigstore.dev/cosign/signing/overview/)
+
+## Service selection and Central India estimate
+
+No production services were provisioned. These are intended tiers and indicative rates, not charges or a credit balance.
+
+- **Frontend and API:** Container Apps Consumption, zero minimum replicas. Free static hosting cannot preserve the current Next.js same-origin server routing, cookies, runtime configuration and private backend as a static export. The migration job runs on demand. [Static Web Apps hybrid limitations](https://learn.microsoft.com/en-us/azure/static-web-apps/deploy-nextjs-hybrid) · [Container Apps billing](https://azure.microsoft.com/en-us/pricing/details/container-apps/)
+- **Database:** Smallest approved available burstable SKU. `B_Standard_B1ms` at USD 0.0245/hour plus 32 GiB at USD 0.131/GiB-month is **USD 22.08/month** at 730 hours. Capacity and billing, including backup overage, are unverified.
+- **Registry:** Basic at USD 0.1666 per day, about **USD 5.07/month**. Premium was about **USD 50.69/month** at the earlier Central India retail meter, before endpoints, data processing, private DNS and runner access. Basic and Standard lack Private Link. Endpoint costs are hourly plus data processing. A new region-specific Private Link quote is pending because the retail query returned HTTP 429. [Private Link pricing](https://azure.microsoft.com/en-us/pricing/details/private-link/)
+- **Storage, Key Vault, DNS and monitoring:** Existing state account plus separately scoped ZRS artifacts. Allow roughly **USD 3–8/month** at very low data volumes and log ingestion, including private DNS zones, diagnostic logs and metric alerts. Egress, retained versions, backup overage, private connectivity, and log ingestion scale with usage. No NAT Gateway, VMs, AKS or application gateway is planned.
+
+Estimated **USD 30–35/month** with low usage inside available Container Apps grants, or **USD 46–52/month** with 200 active hours on both baseline replicas and the unused grant. Sustained active minimum-sized instances could reach **roughly USD 105–115/month** before extras, enough to exhaust an approximately USD 200 two-month credit. Estimates exclude taxes and unverified subscription pricing. Terraform budget alerts are 50%, 75%, 90% and 100% actual plus 100% forecast. They are not a spend cap. Verify balance, expiry, quotas and price before spending. [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
+
+## Test and release evidence
+
+| Check | Result |
+| --- | --- |
+| Terraform format, provider schemas and plans | **PASS locally.** Terraform 1.11.4 formatted and validated all four roots. Two mock bootstrap plan tests passed. An authenticated Azure plan is blocked. |
+| Workflow lint, Bash syntax and deployment contracts | **PASS locally.** actionlint, Bash syntax and 17 tooling tests passed, including signature fail-closed rollback and GitHub gate fixtures. No remote production workflow dispatched. |
+| API, migration and backup | **PASS locally.** 85 API tests, disposable PostgreSQL migration and retry, logical `pg_dump` and restore into a fresh database, matching migration history and a successful query as the restricted API role. Azure PITR and production rollback remain unverified. |
+| Browser, runtime configuration and packages | **PASS locally.** 19 regular Playwright cases and the separate missing-origin case, API and frontend builds, and local package output checks. npm audit reported zero vulnerabilities for the existing lockfile. |
+| Docker, Trivy, SBOMs and Cosign | **BLOCKED for execution.** Docker is unavailable. The workflow scans built images and attaches CycloneDX SBOMs to the protected build artifact. Verified candidate signing and rollback paths are present. No live image was scanned, signed or verified. |
+| Production deployment and smoke | **BLOCKED.** No application URL or production health results. The deployment verifies web `/api/platform/status`, internal API liveness and database readiness, catalogue fetch, and ready revisions before recording a successful release. |
+| Marketplace readiness | **BLOCKED.** Existing product malware and publication controls were preserved. Azure Blob runtime adapter, production customer identity and isolated product workflows remain open for a full marketplace launch. Existing private packages were not published. |
+
+Before deployment, obtain an authenticated preflight, evidence of usable credit and quota, repository review and workflow publication authorization, and resolution or explicit approval for the open security decisions. An approved, non-destructive live plan is required, followed by successful image and identity checks. Leave the subscription billing plan and all existing state intact.

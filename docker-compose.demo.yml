@@ -29,6 +29,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      ProductRegistry__ArtifactsPath: /artifacts
+      ProductRegistry__DeliveryArtifactsPath: /delivery-artifacts
+      ProductRegistry__UploadArtifactsPath: /uploads
+    volumes:
+      - ./artifacts/demo:/artifacts:ro
+      - ./artifacts/delivery-products:/delivery-artifacts:ro
+      - ./artifacts/uploads:/uploads
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -43,14 +50,18 @@ services:
     volumes:
       - ./:/workspace
       - ./artifacts/demo:/artifacts
+      - ./artifacts/delivery-products:/delivery-artifacts:ro
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=${POSTGRES_DB:-engineering_products};Username=${POSTGRES_USER:-app};Password=${POSTGRES_PASSWORD}
+      ProductRegistry__ArtifactsPath: /artifacts
+      ProductRegistry__DeliveryArtifactsPath: /delivery-artifacts
     entrypoint:
       - /bin/bash
       - -euc
       - |
         dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-demo products/cloud-engineering/sample-cloud-foundation services/product-factory/EngineeringProducts.ProductFactory.Worker/demo-build-request.json /artifacts/sample-cloud-foundation/1.0.0
+        dotnet run --project services/product-factory/EngineeringProducts.ProductFactory.Worker -- --seed-delivery-candidates
     depends_on:
       migrate:
         condition: service_completed_successfully

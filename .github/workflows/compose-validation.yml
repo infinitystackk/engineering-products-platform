@@ -161,7 +161,7 @@ jobs:
           echo "Checkpoint 5/6: verify console and all nine product workspaces"
           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console > /tmp/console.html ||
             diagnose "Console route returned a non-success response"
-          grep -q "Operational pulse" /tmp/console.html ||
+          grep -q "Engineering control plane" /tmp/console.html ||
             diagnose "Console route did not render the expected dashboard content"
 
           curl --connect-timeout 2 --max-time 10 --fail --silent http://127.0.0.1:3000/console/products > /tmp/product-catalogue.html ||
