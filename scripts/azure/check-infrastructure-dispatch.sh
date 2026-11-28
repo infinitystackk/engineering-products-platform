@@ -3,9 +3,12 @@ set -euo pipefail
 
 [[ "$GITHUB_REPOSITORY" == Ravi-kumar532/engineering-products-platform &&
    "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch &&
-   "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/azure-infrastructure.yml@refs/heads/main" &&
-   "$GITHUB_RUN_ATTEMPT" == 1 ]] || {
-  echo "Expected a fresh infrastructure-only dispatch from main." >&2
+   "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/azure-infrastructure.yml@refs/heads/main" ]] || {
+  echo "Expected a manual dispatch of azure-infrastructure.yml from main." >&2
+  exit 1
+}
+[[ "$GITHUB_RUN_ATTEMPT" == 1 ]] || {
+  echo "Reruns are blocked. Use Run workflow on main with operation preflight and stack foundation." >&2
   exit 1
 }
 : "${GH_TOKEN:?workflow read token required}"

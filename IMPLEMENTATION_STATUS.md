@@ -320,3 +320,5 @@ The main-only infrastructure workflow targets the verified repository runner and
 Terraform initialization and validation passed for all four roots. The private-endpoint subnet now enforces an NSG, and six plan guards pass. Checkov reported 49 passes and 18 failures with zero skips. The Next.js production build and all 85 API tests passed with temporary PostgreSQL, including two migration runs and a least-privilege runtime-role check.
 
 The first self-hosted run confirmed the Mac architecture and GitHub OIDC claims. Azure Login returned “No subscriptions found”. No backend preflight or infrastructure changes ran. The local npm production audit and NuGet vulnerability audit reported no vulnerable packages from their configured sources.
+
+The failed retry of run 46166333424 was attempt 2 of the original dispatch. The first-attempt safeguard now reports how to start a fresh preflight. The workflow also verifies the selected subscription and checks the Contributor assignee against the authenticated service principal's object ID without logging credentials.
