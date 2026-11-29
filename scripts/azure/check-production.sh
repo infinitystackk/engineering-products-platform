@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "${1:-}" in ''|--verify-protection) ;; *) exit 2 ;; esac
-[[ "$GITHUB_REPOSITORY" == Ravi-kumar532/engineering-products-platform &&
+[[ "$GITHUB_REPOSITORY" == infinitystackk/engineering-products-platform &&
    "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch &&
    "$GITHUB_REF_PROTECTED" == true && "$GITHUB_RUN_ATTEMPT" == 1 ]] || {
   echo "Expected a fresh dispatch from protected main in the production repository." >&2

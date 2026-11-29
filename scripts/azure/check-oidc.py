@@ -20,10 +20,10 @@ required = {
     "iss": "https://token.actions.githubusercontent.com",
     "aud": audience,
     "repository_id": "1448161197",
-    "repository_owner_id": "72733112",
     "ref": "refs/heads/main",
 }
 if os.environ.get("OIDC_CONTEXT") == "main-infrastructure":
+    required["repository_owner_id"] = "72733112"
     required["event_name"] = "workflow_dispatch"
     required["workflow_ref"] = (
         "Ravi-kumar532/engineering-products-platform/.github/workflows/"
@@ -32,6 +32,7 @@ if os.environ.get("OIDC_CONTEXT") == "main-infrastructure":
     if "environment" in claims:
         raise SystemExit("Expected branch-bound OIDC without an environment.")
 else:
+    required["repository_owner_id"] = "359810055"
     required["environment"] = "production"
 if any(claims.get(key) != value for key, value in required.items()):
     raise SystemExit("Unexpected issuer, audience, repository, environment or ref.")

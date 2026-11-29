@@ -164,7 +164,7 @@ class DeploymentContracts(unittest.TestCase):
 class ProductionGate(unittest.TestCase):
     def test_candidate_and_migration_run_provenance(self):
         sha = "1" * 40
-        repo = "Ravi-kumar532/engineering-products-platform"
+        repo = "infinitystackk/engineering-products-platform"
         valid = {
             "conclusion": "success", "run_attempt": 1, "event": "workflow_dispatch",
             "head_branch": "main", "head_sha": sha, "head_repository": {"full_name": repo},
@@ -284,7 +284,7 @@ class ProductionGate(unittest.TestCase):
             mock.chmod(0o755)
             env = {
                 "PATH": f"{directory}:{os.environ['PATH']}",
-                "GITHUB_REPOSITORY": "Ravi-kumar532/engineering-products-platform",
+                "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
                 "GITHUB_REF": "refs/heads/main",
                 "GITHUB_REF_PROTECTED": "true",
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
@@ -364,7 +364,7 @@ esac
                         ["bash", "scripts/azure/publish-images.sh", "candidate", "123"], cwd=REPO,
                         env=os.environ | {
                             "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": sha,
-                            "GITHUB_REPOSITORY": "Ravi-kumar532/engineering-products-platform",
+                            "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
                             "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture",
                             "GITHUB_OUTPUT": str(output), "WEB_SIGNATURE": web_valid,
                         },
@@ -403,7 +403,7 @@ esac
                         "PATH": f"{directory}:{os.environ['PATH']}",
                         "GH_TOKEN": "fixture",
                         "GITHUB_API_URL": "https://api.github.com",
-                        "GITHUB_REPOSITORY": "Ravi-kumar532/engineering-products-platform",
+                        "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
                         "TF_VAR_name_prefix": "fixture",
                         "TF_VAR_resource_group": "fixture",
                         "GITHUB_OUTPUT": str(output),
@@ -431,8 +431,8 @@ esac
 
 class OidcClaims(unittest.TestCase):
     def test_legacy_immutable_and_mismatched_claims(self):
-        legacy = "repo:Ravi-kumar532/engineering-products-platform:environment:production"
-        immutable = "repo:Ravi-kumar532@72733112/engineering-products-platform@1448161197:environment:production"
+        legacy = "repo:infinitystackk/engineering-products-platform:environment:production"
+        immutable = "repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production"
         for actual, approved, env_claim, allowed in (
             (legacy, legacy, "production", True),
             (immutable, immutable, "production", True),
@@ -445,7 +445,7 @@ class OidcClaims(unittest.TestCase):
                     "iss": "https://token.actions.githubusercontent.com",
                     "aud": "api://AzureADTokenExchange",
                     "repository_id": "1448161197",
-                    "repository_owner_id": "72733112",
+                    "repository_owner_id": "359810055",
                     "environment": env_claim,
                     "ref": "refs/heads/main",
                     "sub": actual,

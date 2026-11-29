@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish'
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -106,7 +106,7 @@ jobs:
           retention-days: 2
 
   production:
-    if: ${{ !cancelled() && github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
