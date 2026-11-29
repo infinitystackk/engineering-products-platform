@@ -56,6 +56,25 @@ if [[ "$OPERATION" == preflight ]]; then
   printf '%s\n' "$container" "$storage" "$recovery"
   az storage blob list "${account[@]}" --num-results '*' \
     --query '[].{key:name,lease:properties.lease}' -o json
+  if [[ "$STACK" == foundation ]]; then
+    state_exists="$(az storage blob exists "${account[@]}" --name foundation.tfstate --query exists -o tsv)"
+    case "$state_exists" in
+      true)
+        umask 077
+        inspection="$(mktemp -d "${RUNNER_TEMP:?}/foundation-inspection.XXXXXXXX")"
+        trap 'rm -rf -- "$inspection"' EXIT
+        az storage blob download "${account[@]}" --name foundation.tfstate \
+          --file "$inspection/state.json" --only-show-errors --output none
+        jq '{lineage, serial, managedInstances: [.resources[] | select(.mode == "managed") |
+          . as $r | .instances[] | {address: ([$r.module, $r.type, $r.name] | map(select(. != null)) | join(".")),
+            index: .index_key, deposed: (.deposed != null)}]}' "$inspection/state.json"
+        ;;
+      false) echo 'No foundation state blob exists.' ;;
+      *) echo 'Could not establish whether foundation state exists.' >&2; exit 1 ;;
+    esac
+    az resource list --resource-group "$TF_VAR_resource_group" --only-show-errors \
+      --query '[].{name:name,type:type,location:location}' -o json
+  fi
   exit 0
 fi
 
