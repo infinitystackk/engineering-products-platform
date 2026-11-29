@@ -192,7 +192,7 @@ fi
 fingerprint="$(
   { printf '%s\n' "$GITHUB_SHA" "$STACK" "$EXPECTED_STATE_LINEAGE" "$EXPECTED_STATE_SERIAL" "$cleanup" "${CREATION_RUN:-}"
     jq -cS . "$approval_context"
-    jq -cS 'del(.timestamp)' "$scratch/plan.json"
+    jq -cS -f scripts/azure/canonical-plan.jq "$scratch/plan.json"
   } | shasum -a 256 | cut -d ' ' -f 1
 )"
 {
