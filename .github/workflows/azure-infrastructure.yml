@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [verify-iam, preflight, plan, diagnose-plan, apply, cleanup-plan, cleanup]
+        options: [verify-iam, preflight, inspect-recovery-lock, plan, diagnose-plan, apply, cleanup-plan, cleanup]
         required: true
       stack:
         type: choice
@@ -126,12 +126,12 @@ jobs:
         if: inputs.operation != 'verify-iam'
         run: python3 scripts/azure/check-infrastructure-azure-account.py
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
-        if: inputs.operation != 'verify-iam'
+        if: inputs.operation != 'verify-iam' && inputs.operation != 'inspect-recovery-lock'
         with:
           terraform_version: 1.11.4
           terraform_wrapper: false
       - name: Format and validate infrastructure
-        if: inputs.operation != 'verify-iam'
+        if: inputs.operation != 'verify-iam' && inputs.operation != 'inspect-recovery-lock'
         run: |
           terraform fmt -check -recursive infrastructure/terraform/azure
           for stack in bootstrap foundation migration release; do
@@ -166,7 +166,7 @@ jobs:
           API_DIGEST: ${{ inputs.api_digest }}
           WEB_DIGEST: ${{ inputs.web_digest }}
           BACKEND_STORAGE_KEY: ${{ secrets.ARM_ACCESS_KEY }}
-          TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
+          TF_VAR_database_admin_password: ${{ inputs.stack == 'foundation' && inputs.operation != 'preflight' && inputs.operation != 'inspect-recovery-lock' && secrets.AZURE_DATABASE_ADMIN_PASSWORD || '' }}
         run: bash scripts/azure/infrastructure-only.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.operation == 'apply' && steps.execute.outputs.cleanup_record == 'true'

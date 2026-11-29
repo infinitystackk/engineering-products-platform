@@ -86,7 +86,7 @@ case "$operation" in
     }
     fingerprint="$(
       { printf '%s\n' "$GITHUB_SHA" "$stack" "$CANDIDATE_RUN" "$expected_lineage" "$expected_serial"
-        jq -cS 'del(.timestamp)' "$scratch/plan.json"
+        jq -cS -f scripts/azure/canonical-plan.jq "$scratch/plan.json"
       } | shasum -a 256 | cut -d ' ' -f 1
     )"
     {

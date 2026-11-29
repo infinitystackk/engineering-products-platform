@@ -233,6 +233,8 @@ Review the IAM diagnostic refinement before publishing it. Then run a fresh `ver
 
 ### Application launch sequence
 
+Apply run 46256803875 lost its runner while applying. Read-only inventory run 46315618996 found serial 4, 24 managed instances, and a lease on `foundation.tfstate`. The `inspect-recovery-lock` operation reads only the lease metadata and reports whether the owner matches the runner, without exposing the lease identifier. After owner verification, confirmation that no writer is active, and explicit unlock approval, preserve a protected state snapshot and reconcile the existing resources before planning. Candidate imports from the inventory include the artifact account, three private DNS links, and the application and database NSGs. Verify exact Azure IDs, ownership, child resources, and subnet associations before selecting imports. Keep the ordinary Apply guard in place.
+
 Foundation Apply run 46255625708 found the same 52 additions but stopped on a changed fingerprint. Use the foundation-only `diagnose-plan` operation with the existing lineage and serial to compare two plans within one run. It reports schema paths and ordering differences without values and exits before Apply.
 
 Diagnostic run 46256097292 isolated the difference to ordering of the same entries in `relevant_attributes`. The fingerprint sorts only that array. Review a new foundation plan from the updated commit before applying.

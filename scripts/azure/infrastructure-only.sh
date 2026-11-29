@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "${OPERATION:?}" in preflight|plan|diagnose-plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
+case "${OPERATION:?}" in preflight|inspect-recovery-lock|plan|diagnose-plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
 case "${STACK:?}" in foundation|migration|release) ;; *) exit 2 ;; esac
 if [[ "$OPERATION" == diagnose-plan && "$STACK" != foundation ]]; then
   echo 'Plan diagnosis is available only for foundation.' >&2
   exit 2
 fi
 [[ "$AZURE_STATE_ACCOUNT" == tfstaterk && "$AZURE_STATE_CONTAINER" == tfstate ]]
+if [[ "$OPERATION" == inspect-recovery-lock ]]; then
+  [[ "$STACK" == foundation ]]
+  az storage blob show --account-name tfstaterk --container-name tfstate --name foundation.tfstate \
+    --auth-mode login --only-show-errors --output json \
+    --query '{lease:properties.lease, lastModified:properties.lastModified, lock:metadata.terraformlockid}' |
+    jq -e --arg owner "$(id -un)@$(hostname)" '
+      {lease, lastModified, lock: (if .lock == null then null else
+        (.lock | @base64d | fromjson | {
+          operation: (.Operation | select(type == "string" and test("^OperationType[A-Za-z]{1,20}$"))),
+          created: (.Created | select(type == "string" and test("^[0-9TZ:.+-]{20,40}$"))),
+          foundationPath: (.Path == "tfstate/foundation.tfstate"),
+          ownerMatchesRunner: (.Who == $owner)
+        }) end)}'
+  exit 0
+fi
 : "${TF_VAR_location:?Set the reviewed foundation location}"
 storage="$(az storage account show --name "$AZURE_STATE_ACCOUNT" --resource-group "$TF_VAR_resource_group" \
   --query '{id:id,region:primaryLocation,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,publicBlobs:allowBlobPublicAccess,sharedKeys:allowSharedKeyAccess,encryption:encryption.services.blob.enabled}' --output json)"
