@@ -62,7 +62,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     return `/catalogue?${next.toString()}`;
   };
 
-  return <main>
+  return <main data-catalogue-state={result ? "ready" : unavailable ? "unavailable" : "invalid-filter"}>
     <header className="site-header">
       <a className="brand" href="/"><span className="brand-mark">EP</span><span>Engineering Products<span className="brand-muted"> Platform</span></span></a>
       <nav aria-label="Main navigation"><a href="/catalogue">Catalogue</a><a href="/products">Products</a><a href="/console">Console</a><a href="/account">Account</a></nav>

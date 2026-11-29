@@ -26,22 +26,27 @@ export async function GET() {
   const [live, ready, catalogueResponse] = await Promise.all([
     probe(`${apiBase}/health/live`),
     probe(`${apiBase}/health/ready`),
-    fetch(`${apiBase}/api/catalogue/products`, { cache: "no-store", signal: AbortSignal.timeout(4_000) })
-      .then((response) => response)
+    fetch(`${apiBase}/api/catalogue/products/search?page=1&pageSize=1&sort=relevance`, {
+      cache: "no-store", signal: AbortSignal.timeout(4_000),
+    })
       .catch(() => null),
   ]);
-  const catalogue: Probe = catalogueResponse
-    ? { status: catalogueResponse.ok ? "available" : "unavailable", httpStatus: catalogueResponse.status }
-    : { status: "unavailable", httpStatus: null };
   let publishedProductCount: number | null = null;
   if (catalogueResponse?.ok) {
     try {
-      const body: unknown = await catalogueResponse.json();
-      if (Array.isArray(body)) publishedProductCount = body.length;
+      const body = await catalogueResponse.json() as { items?: unknown; totalCount?: unknown } | null;
+      if (body && Array.isArray(body.items) && typeof body.totalCount === "number"
+        && Number.isSafeInteger(body.totalCount) && body.totalCount >= body.items.length) {
+        publishedProductCount = body.totalCount;
+      }
     } catch {
-      // Availability is already represented by the probe; omit an unknown count.
+      // An invalid search response leaves the catalogue unavailable.
     }
   }
+  const catalogue: Probe = {
+    status: publishedProductCount === null ? "unavailable" : "available",
+    httpStatus: catalogueResponse?.status ?? null,
+  };
   return Response.json({ checkedAt: new Date().toISOString(), live, ready, catalogue, publishedProductCount }, {
     headers: { "cache-control": "no-store" },
   });
