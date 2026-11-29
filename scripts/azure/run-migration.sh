@@ -12,9 +12,12 @@ for attempt in {1..75}; do
   result="$(az containerapp job execution show --name "${job##*/}" --resource-group "$TF_VAR_resource_group" \
     --job-execution-name "$execution" --only-show-errors --query properties.status --output tsv)"
   case "$result" in
-    Succeeded) exit 0 ;;
+    Succeeded)
+      printf 'Database migration execution `%s` succeeded.\n' "$execution" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+      exit 0
+      ;;
     Processing|Running|Unknown|Pending) sleep 10 ;;
-    *) echo "Migration execution ended with status $result." >&2; exit 1 ;;
+    *) echo "Migration execution $execution ended with status $result." >&2; exit 1 ;;
   esac
 done
 echo "Migration execution did not finish within the allowed time." >&2

@@ -230,3 +230,7 @@ The selected foundation region is now Central India. Check the latest preflight 
 Review the local read-only OIDC IAM verification diff before publishing or dispatching. A live pass is required before a fresh foundation preflight and plan.
 
 Review the IAM diagnostic refinement before publishing it. Then run a fresh `verify-iam` for `foundation` to identify the exact delegation outcome before any correction is authorized.
+
+### Application launch sequence
+
+The approved foundation plan is still the latest successful plan, and the follow-up validation was canceled before the fingerprint check. Verify Foundation Apply and the live private database and vault access before application publication. The protected application workflow remains frozen. Once eligible protection and launch authorization are in place, follow the existing [application release steps](infrastructure/terraform/azure/README.md#plan-apply-and-release) using one signed candidate for both separately reviewed stack applies.

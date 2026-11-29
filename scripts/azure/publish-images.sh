@@ -9,10 +9,11 @@ registry="$(az acr show --name "$registry_name" --resource-group "$TF_VAR_resour
 
 verify_signature() {
   local reference="$1" source_commit="$2"
+  shift 2
   cosign verify \
     --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/azure-production-deploy.yml@refs/heads/main" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    -a "source_sha=$source_commit" "$reference" >/dev/null
+    -a "source_sha=$source_commit" "$@" "$reference" >/dev/null
 }
 
 case "$operation" in
@@ -40,10 +41,26 @@ case "$operation" in
       docker pull "$registry/marketplace/$image@$digest"
       [[ "$(docker image inspect --format '{{.Id}}' "$registry/marketplace/$image@$digest")" == "$local_id" ]]
       reference="$registry/marketplace/$image@$digest"
-      cosign sign --yes -a "source_sha=$GITHUB_SHA" "$reference"
-      verify_signature "$reference" "$GITHUB_SHA"
+      cosign sign --yes -a "source_sha=$GITHUB_SHA" -a "source_run=$GITHUB_RUN_ID" "$reference"
+      verify_signature "$reference" "$GITHUB_SHA" -a "source_run=$GITHUB_RUN_ID"
       printf '%s=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+      printf -- '- Candidate `%s` · `%s`\n' "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
     done
+    ;;
+  candidate)
+    run="${2:?candidate publication run required}"
+    [[ "$run" =~ ^[0-9]+$ ]]
+    tag="build-$GITHUB_SHA-$run-1"
+    az acr login --name "$registry_name" --only-show-errors
+    verified=()
+    for image in api web; do
+      digest="$(az acr repository show --name "$registry_name" --image "marketplace/$image:$tag" \
+        --query digest --output tsv --only-show-errors)"
+      [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+      verify_signature "$registry/marketplace/$image@$digest" "$GITHUB_SHA" -a "source_run=$run"
+      verified+=("$image=$digest")
+    done
+    printf '%s\n' "${verified[@]}" >> "$GITHUB_OUTPUT"
     ;;
   record)
     az acr login --name "$registry_name" --only-show-errors
@@ -78,6 +95,8 @@ case "$operation" in
       jq -e --arg sha "$source_sha" '
         .conclusion == "success" and .head_sha == $sha and .head_branch == "main" and
         .event == "workflow_dispatch" and .path == ".github/workflows/azure-production-deploy.yml"
+        and ((.display_title // "") |
+          ((startswith("Azure app ") | not) or test("^Azure app apply-release candidate [0-9]+$")))
       ' >/dev/null
     az acr login --name "$registry_name" --only-show-errors
     for image in api web; do

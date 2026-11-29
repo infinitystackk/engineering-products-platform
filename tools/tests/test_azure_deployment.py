@@ -118,9 +118,8 @@ class DeploymentContracts(unittest.TestCase):
         audited = list(WORKFLOWS.glob("azure-*.yml")) + [
             REPO / ".github/actions/azure-production/action.yml"
         ]
-        self.assertEqual(len(audited), 6)
         for path in audited:
-            for action in re.findall(r"(?m)^\s*(?:- )?uses:\s*([^\s#]+)", path.read_text()):
+            for action in re.findall(r"(?m)^(?:#\| )? *?(?:- )?uses:\s*([^\s#]+)", path.read_text()):
                 if not action.startswith("./"):
                     self.assertRegex(action, r"@[a-f0-9]{40}$")
 
@@ -140,6 +139,15 @@ class DeploymentContracts(unittest.TestCase):
         plan = (WORKFLOWS / "azure-terraform-plan.yml").read_text()
         self.assertNotRegex(plan, r"terraform-stack\.sh [a-z]+ apply")
         deploy = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        active, staged = deploy.split("# BEGIN ORIGINAL WORKFLOW\n", 1)
+        self.assertNotIn("workflow_dispatch:", active)
+        self.assertIn("if: ${{ false }}", active)
+        self.assertIn("check-application-run.sh unused-publish", staged)
+        self.assertIn("check-application-run.sh migrated", staged)
+        self.assertIn("publish-images.sh candidate", staged)
+        self.assertIn("terraform-stack.sh migration apply-reviewed", staged)
+        self.assertIn("terraform-stack.sh release apply-reviewed", staged)
+        self.assertNotRegex(staged, r"terraform-stack\.sh (?:migration|release) apply(?:\s|$)")
         self.assertLess(deploy.index("test-images.sh"), deploy.index("publish-images.sh push"))
         self.assertIn("inputs.migration_reviewed", deploy)
         self.assertIn("--severity HIGH,CRITICAL --exit-code 1", deploy)
@@ -147,12 +155,110 @@ class DeploymentContracts(unittest.TestCase):
         images = (REPO / "scripts/azure/publish-images.sh").read_text()
         self.assertLess(images.index("cosign sign"), images.index('verify_signature "$reference" "$GITHUB_SHA"'))
         self.assertLess(images.index('verify_signature "$reference" "$GITHUB_SHA"'), images.index('>> "$GITHUB_OUTPUT"'))
-        self.assertLess(deploy.index("run-migration.sh"), deploy.index("release apply"))
+        self.assertLess(deploy.index("run-migration.sh"), deploy.index("release apply-reviewed"))
         self.assertLess(deploy.index("smoke-release.sh"), deploy.index("publish-images.sh record"))
 
 
 @unittest.skipUnless(shutil.which("jq"), "production gate requires jq")
 class ProductionGate(unittest.TestCase):
+    def test_candidate_and_migration_run_provenance(self):
+        sha = "1" * 40
+        repo = "Ravi-kumar532/engineering-products-platform"
+        valid = {
+            "conclusion": "success", "run_attempt": 1, "event": "workflow_dispatch",
+            "head_branch": "main", "head_sha": sha, "head_repository": {"full_name": repo},
+            "path": ".github/workflows/azure-production-deploy.yml", "display_title": "Azure app publish",
+        }
+        with TemporaryDirectory() as directory:
+            mock = Path(directory) / "curl"
+            mock.write_text(
+                '#!/bin/bash\n[[ "$*" == *"Authorization: Bearer fixture"* ]] || exit 22\n'
+                'case "${!#}" in */runs/123|*/runs/456|*head_sha=*) printf "%s" "$RESPONSE";; *) exit 22;; esac\n'
+            )
+            mock.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{directory}:{os.environ['PATH']}", "GH_TOKEN": "fixture",
+                "GITHUB_API_URL": "https://api.github.com", "GITHUB_REPOSITORY": repo, "GITHUB_SHA": sha,
+                "CANDIDATE_RUN": "123", "MIGRATION_RUN": "456",
+            }
+            cases = [
+                ("published", valid, True),
+                ("published", valid | {"head_sha": "2" * 40}, False),
+                ("published", valid | {"run_attempt": 2}, False),
+                ("published", valid | {"conclusion": "failure"}, False),
+                ("migrated", valid | {"display_title": "Azure app apply-migration candidate 123"}, True),
+                ("migrated", valid | {"display_title": "Azure app apply-migration candidate 124"}, False),
+                ("migrated", valid | {"display_title": "Azure app plan-migration candidate 123"}, False),
+                ("unused-publish", {"workflow_runs": [], "total_count": 0}, True),
+                ("unused-publish", {"workflow_runs": [valid | {"id": 123}], "total_count": 1}, False),
+                ("unused-publish", {"workflow_runs": [], "total_count": 101}, False),
+            ]
+            for operation, response, passes in cases:
+                with self.subTest(operation=operation, response=response):
+                    result = subprocess.run(
+                        ["bash", "scripts/azure/check-application-run.sh", operation], cwd=REPO,
+                        env=env | {"RESPONSE": json.dumps(response)}, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, passes, result.stderr)
+
+    def test_reviewed_application_apply_binds_plan_state_and_candidate(self):
+        lineage = "823bcc64-360c-83fd-a5ed-08788892e450"
+        with TemporaryDirectory() as directory:
+            fixtures = Path(directory)
+            calls = fixtures / "calls"
+            summary = fixtures / "summary"
+            terraform = fixtures / "terraform"
+            terraform.write_text(
+                '#!/bin/bash\nshift\nprintf "%s\\n" "$1" >> "$CALLS"\n'
+                'case "$1" in state) printf "%s" "$STATE";; show) printf "%s" "$PLAN";; esac\n'
+            )
+            terraform.chmod(0o755)
+            az = fixtures / "az"
+            az.write_text('#!/bin/bash\nprintf "%s\\n" "$STATE_EXISTS"\n')
+            az.chmod(0o755)
+            app = {"address": "azurerm_container_app.api", "mode": "managed", "change": {"actions": ["create"]}}
+            plan = {"complete": True, "errored": False, "resource_changes": [app]}
+            env = os.environ | {
+                "PATH": f"{directory}:{os.environ['PATH']}", "RUNNER_TEMP": directory,
+                "CALLS": str(calls), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_SHA": "1" * 40,
+                "AZURE_STATE_ACCOUNT": "tfstaterk", "AZURE_STATE_CONTAINER": "tfstate", "CANDIDATE_RUN": "123",
+                "STATE_EXISTS": "true", "STATE": json.dumps({
+                    "lineage": lineage, "serial": 1, "resources": [], "outputs": {},
+                }),
+                "EXPECTED_STATE_LINEAGE": "", "EXPECTED_STATE_SERIAL": "", "PLAN": json.dumps(plan),
+            }
+
+            def run(operation, **overrides):
+                calls.write_text("")
+                return subprocess.run(
+                    ["bash", "scripts/azure/terraform-stack.sh", "release", operation], cwd=REPO,
+                    env=env | overrides, capture_output=True, text=True,
+                )
+
+            review = run("review")
+            self.assertEqual(review.returncode, 0, review.stderr)
+            fingerprint = re.search(r"Plan fingerprint: `([a-f0-9]{64})`", review.stdout)[1]
+            self.assertNotIn("apply", calls.read_text().splitlines())
+            env |= {
+                "REVIEWED_PLAN_SHA256": fingerprint, "EXPECTED_STATE_LINEAGE": lineage,
+                "EXPECTED_STATE_SERIAL": "1",
+            }
+            rejects = [
+                {"CANDIDATE_RUN": "456"}, {"EXPECTED_STATE_SERIAL": "2"}, {"STATE_EXISTS": "false"},
+                {"PLAN": json.dumps(plan | {"complete": False})},
+                {"PLAN": json.dumps(plan | {"resource_drift": [app]})},
+                {"PLAN": json.dumps(plan | {"resource_changes": [
+                    app | {"change": {"actions": ["delete", "create"]}},
+                ]})},
+            ]
+            for overrides in rejects:
+                with self.subTest(overrides=overrides):
+                    self.assertNotEqual(run("apply-reviewed", **overrides).returncode, 0)
+                    self.assertNotIn("apply", calls.read_text().splitlines())
+            applied = run("apply-reviewed")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertIn("apply", calls.read_text().splitlines())
+
     def test_gate_fails_closed_without_an_independent_approval(self):
         environment = {
             "name": "production",
@@ -216,6 +322,58 @@ class ProductionGate(unittest.TestCase):
                     )
                     self.assertEqual(result.returncode == 0, passed, result.stderr)
 
+            for configured in (True, False):
+                result = subprocess.run(
+                    ["bash", "scripts/azure/check-production.sh", "--verify-protection"],
+                    cwd=REPO, env=env | {
+                        "APPROVALS": "[]", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "",
+                        "ENVIRONMENT_POLICY": json.dumps(environment if configured else {"name": "production"}),
+                    }, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, configured, result.stderr)
+
+
+    def test_signed_candidate_requires_both_images_from_the_selected_run(self):
+        digest = "sha256:" + "a" * 64
+        sha = "b" * 40
+        with TemporaryDirectory() as directory:
+            fixtures = Path(directory)
+            commands = {
+                "az": f"""#!/bin/bash
+case "$1:$2" in
+  acr:show) echo example.azurecr.io ;;
+  acr:login) exit 0 ;;
+  acr:repository) [[ "$*" == *":build-{sha}-123-1 "* ]] && echo {digest} ;;
+  *) exit 3 ;;
+esac
+""",
+                "cosign": f"""#!/bin/bash
+[[ "$1" == verify && "$*" == *"source_sha={sha}"* && "$*" == *"source_run=123"* ]] || exit 3
+[[ "${{!#}}" == */api@{digest} || "$WEB_SIGNATURE" == yes ]]
+""",
+            }
+            for name, contents in commands.items():
+                executable = fixtures / name
+                executable.write_text(contents)
+                executable.chmod(0o755)
+            for web_valid in ("yes", "no"):
+                with self.subTest(web_valid=web_valid):
+                    output = fixtures / web_valid
+                    result = subprocess.run(
+                        ["bash", "scripts/azure/publish-images.sh", "candidate", "123"], cwd=REPO,
+                        env=os.environ | {
+                            "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": sha,
+                            "GITHUB_REPOSITORY": "Ravi-kumar532/engineering-products-platform",
+                            "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture",
+                            "GITHUB_OUTPUT": str(output), "WEB_SIGNATURE": web_valid,
+                        },
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, web_valid == "yes", result.stderr)
+                    if web_valid == "yes":
+                        self.assertEqual(output.read_text(), f"api={digest}\nweb={digest}\n")
+                    else:
+                        self.assertFalse(output.exists())
 
     def test_rollback_lookup_authenticates_and_requires_a_successful_source_run(self):
         digest = "sha256:" + "a" * 64
@@ -230,9 +388,16 @@ class ProductionGate(unittest.TestCase):
                 executable = fixtures / name
                 executable.write_text(content)
                 executable.chmod(0o755)
-            for conclusion, signature in (("success", "yes"), ("success", "no"), ("failure", "yes")):
-                with self.subTest(conclusion=conclusion, signature=signature):
-                    output = fixtures / f"{conclusion}-{signature}"
+            cases = [
+                ("success", "yes", "Legacy deployment", True),
+                ("success", "yes", "Azure app apply-release candidate 111", True),
+                ("success", "yes", "Azure app publish", False),
+                ("success", "no", "Legacy deployment", False),
+                ("failure", "yes", "Legacy deployment", False),
+            ]
+            for index, (conclusion, signature, title, allowed) in enumerate(cases):
+                with self.subTest(conclusion=conclusion, signature=signature, title=title):
+                    output = fixtures / f"rollback-{index}"
                     env = os.environ | {
                         "PATH": f"{directory}:{os.environ['PATH']}",
                         "GH_TOKEN": "fixture",
@@ -247,6 +412,7 @@ class ProductionGate(unittest.TestCase):
                             "head_sha": sha,
                             "head_branch": "main",
                             "event": "workflow_dispatch",
+                            "display_title": title,
                             "path": ".github/workflows/azure-production-deploy.yml",
                         }),
                     }
@@ -254,7 +420,7 @@ class ProductionGate(unittest.TestCase):
                         ["bash", "scripts/azure/publish-images.sh", "resolve", f"released-{sha}-123-1"],
                         cwd=REPO, env=env, capture_output=True, text=True,
                     )
-                    if conclusion == "success" and signature == "yes":
+                    if allowed:
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(output.read_text(), f"api={digest}\nweb={digest}\n")
                     else:

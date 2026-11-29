@@ -17,15 +17,35 @@ jobs:
 
 # BEGIN ORIGINAL WORKFLOW
 #| name: Azure production application deployment
+#| run-name: Azure app ${{ inputs.operation }}${{ inputs.operation != 'publish' && format(' candidate {0}', inputs.candidate_run) || '' }}
 #|
 #| on:
 #|   workflow_dispatch:
 #|     inputs:
+#|       operation:
+#|         description: Publish images or review/apply one application stack
+#|         type: choice
+#|         options: [publish, plan-migration, apply-migration, plan-release, apply-release]
+#|         required: true
+#|       candidate_run:
+#|         description: Successful image publication run ID for this exact main commit
+#|         type: string
+#|       migration_run:
+#|         description: Successful apply-migration run ID for this candidate (release)
+#|         type: string
+#|       state_lineage:
+#|         description: State lineage from the reviewed plan (required for Apply)
+#|         type: string
+#|       state_serial:
+#|         description: State serial from the reviewed plan (required for Apply)
+#|         type: string
+#|       reviewed_plan_sha256:
+#|         description: Fingerprint of the separately approved stack plan (Apply only)
+#|         type: string
 #|       migration_reviewed:
-#|         description: Confirm migrations are backward-compatible and the backup/recovery evidence was reviewed
+#|         description: Confirm migration compatibility, private database access and reviewed recovery evidence
 #|         type: boolean
 #|         default: false
-#|         required: true
 #|
 #| permissions:
 #|   contents: read
@@ -36,15 +56,24 @@ jobs:
 #|
 #| jobs:
 #|   build:
-#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main'
+#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish'
 #|     runs-on: ubuntu-24.04
 #|     timeout-minutes: 60
+#|     permissions:
+#|       contents: read
+#|       actions: read
 #|     outputs:
 #|       archive_sha256: ${{ steps.package.outputs.archive_sha256 }}
 #|     steps:
 #|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 #|         with:
 #|           persist-credentials: false
+#|       - name: Reuse an existing successful publication for this commit
+#|         env:
+#|           GH_TOKEN: ${{ github.token }}
+#|         run: |
+#|           bash scripts/azure/check-production.sh --verify-protection
+#|           bash scripts/azure/check-application-run.sh unused-publish
 #|       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
 #|         with:
 #|           node-version: 22
@@ -94,8 +123,8 @@ jobs:
 #|           if-no-files-found: error
 #|           retention-days: 2
 #|
-#|   deploy:
-#|     if: github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.migration_reviewed
+#|   production:
+#|     if: ${{ !cancelled() && github.repository == 'Ravi-kumar532/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
 #|     runs-on: ubuntu-24.04
 #|     environment: production
 #|     timeout-minutes: 90
@@ -118,12 +147,24 @@ jobs:
 #|       AZURE_STATE_CONTAINER: tfstate
 #|       TF_VAR_resource_group: engineerings-product-platform-rg
 #|       TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+#|       CANDIDATE_RUN: ${{ inputs.candidate_run }}
+#|       MIGRATION_RUN: ${{ inputs.migration_run }}
 #|     steps:
 #|       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 #|         with:
 #|           persist-credentials: false
 #|       - uses: ./.github/actions/azure-production
+#|       - name: Verify candidate and migration run provenance
+#|         if: inputs.operation != 'publish'
+#|         env:
+#|           OPERATION: ${{ inputs.operation }}
+#|         run: |
+#|           bash scripts/azure/check-application-run.sh published
+#|           case "$OPERATION" in
+#|             plan-release|apply-release) bash scripts/azure/check-application-run.sh migrated ;;
+#|           esac
 #|       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+#|         if: inputs.operation == 'publish'
 #|         with:
 #|           name: azure-images-${{ github.run_attempt }}
 #|           path: ${{ runner.temp }}/azure-images
@@ -131,25 +172,46 @@ jobs:
 #|         with:
 #|           cosign-release: v3.1.6
 #|       - name: Push candidates, sign and verify their immutable digests
-#|         id: images
+#|         if: inputs.operation == 'publish'
 #|         env:
 #|           EXPECTED_ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
 #|         run: bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
-#|       - name: Update the migration job and wait for a successful database migration
+#|       - name: Resolve and verify both previously published digests
+#|         if: inputs.operation != 'publish'
+#|         id: images
+#|         run: bash scripts/azure/publish-images.sh candidate "$CANDIDATE_RUN"
+#|       - name: Review or apply the selected application stack
+#|         if: inputs.operation != 'publish'
 #|         env:
 #|           TF_VAR_api_digest: ${{ steps.images.outputs.api }}
-#|         run: |
-#|           bash scripts/azure/terraform-stack.sh migration apply
-#|           bash scripts/azure/run-migration.sh
-#|       - name: Deploy by verified image digest
-#|         env:
 #|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
-#|         run: bash scripts/azure/terraform-stack.sh release apply
+#|           OPERATION: ${{ inputs.operation }}
+#|           EXPECTED_STATE_LINEAGE: ${{ inputs.state_lineage }}
+#|           EXPECTED_STATE_SERIAL: ${{ inputs.state_serial }}
+#|           REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
+#|           MIGRATION_REVIEWED: ${{ inputs.migration_reviewed }}
+#|         run: |
+#|           case "$OPERATION" in
+#|             plan-migration) bash scripts/azure/terraform-stack.sh migration review ;;
+#|             plan-release) bash scripts/azure/terraform-stack.sh release review ;;
+#|             apply-migration)
+#|               [[ "$MIGRATION_REVIEWED" == true ]] || {
+#|                 echo 'Migration requires explicit compatibility and recovery review.' >&2
+#|                 exit 1
+#|               }
+#|               bash scripts/azure/terraform-stack.sh migration apply-reviewed
+#|               bash scripts/azure/run-migration.sh
+#|               ;;
+#|             apply-release) bash scripts/azure/terraform-stack.sh release apply-reviewed ;;
+#|             *) exit 2 ;;
+#|           esac
 #|       - name: Smoke-test the live application through same-origin routing
+#|         if: inputs.operation == 'apply-release'
 #|         env:
 #|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
 #|         run: bash scripts/azure/smoke-release.sh
 #|       - name: Record the healthy image pair for rollback
+#|         if: inputs.operation == 'apply-release'
 #|         env:
 #|           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
 #|         run: bash scripts/azure/publish-images.sh record

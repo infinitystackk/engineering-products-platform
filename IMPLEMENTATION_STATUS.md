@@ -334,3 +334,11 @@ Live IAM run 46241436547 authenticated successfully and stopped at an ambiguous 
 IAM run 46242006709 confirmed one direct grant with unsupported version 2.0 condition syntax. Local changes add redacted condition evidence to the read-only verifier log. Nine IAM tests, six plan-safety tests, workflow lint and the diff check passed. Live evidence capture awaits approval to publish and dispatch.
 
 The latest live condition is valid. The IAM verifier now distinguishes scoped ARM not-found responses from authorization and API errors and checks inherited and descendant authorization evidence for independently confirmed absent targets. Thirteen IAM tests and six plan-safety tests passed.
+
+### Staged Azure application release
+
+The frozen production workflow now stages image publication, migration plan and Apply, and release plan and Apply in one workflow. Publication records two signed image digests. Migration reuses the API digest. Subsequent stages verify the publication run and signatures, require separately reviewed state and plan fingerprints, and require successful migration for the same candidate before release. The release summary records ready revisions, observed replicas and the same-origin smoke result before recording a rollback tag. The production gate and workflow freeze are intact. No workflow was published or dispatched for this implementation.
+
+All 30 Azure tests passed, including signed-candidate provenance and rejection of changed application state or plans. Workflow lint passed for both the registered definitions and the extracted application workflow. Shell syntax and the diff check passed. The release smoke and replica reporting passed with simulated Azure and HTTP responses. Live image publication, migration, and storefront health remain unverified.
+
+The application workflow checks GitHub branch and environment protections before building images and separately checks the independent deployment approval before Azure login. GitHub returned 403 for private-repository branch protection and 404 for the production environment. The runbook records the required GitHub environment settings. All 30 Azure tests and staged workflow lint passed after this change.
