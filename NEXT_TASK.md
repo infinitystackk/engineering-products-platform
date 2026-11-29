@@ -228,3 +228,5 @@ Blob versioning is now enabled. Correct `AZURE_DATABASE_SKU` to the approved Azu
 The selected foundation region is now Central India. Check the latest preflight for exact provider registration and SKU blockers before planning. Retain the existing backend and approved network ranges.
 
 Review the local read-only OIDC IAM verification diff before publishing or dispatching. A live pass is required before a fresh foundation preflight and plan.
+
+Review the IAM diagnostic refinement before publishing it. Then run a fresh `verify-iam` for `foundation` to identify the exact delegation outcome before any correction is authorized.

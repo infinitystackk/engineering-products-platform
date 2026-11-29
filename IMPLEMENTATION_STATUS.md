@@ -328,3 +328,5 @@ The twelve foundation variables are present, and the database password is stored
 The authenticated regional inventory identified Central India and South India as the common India regions. The foundation and workflow now target Central India. Preflight checks the regional support intersection, registered dependencies, ZRS storage, Container Apps profiles and the configured PostgreSQL SKU.
 
 The local workflow proposal adds a Terraform-free `verify-iam` operation for the foundation. Four focused IAM tests, six plan-safety tests, and workflow lint passed. The operation awaits implementation review before publication or dispatch.
+
+Live IAM run 46241436547 authenticated successfully and stopped at an ambiguous delegation check. The local diagnostic refinement distinguishes direct grant count, principal type, condition version, condition mismatch and unreadable metadata. It awaits review before publication or dispatch.

@@ -42,7 +42,7 @@ def arm_pages(scope, collection, filter_query=None):
             capture_output=True, text=True, check=False,
         )
         if result.returncode:
-            reason = "ARM read failed"
+            reason = "ARM metadata unreadable"
             if re.search(r"AuthorizationFailed|Forbidden|HTTP 403", result.stderr, re.IGNORECASE):
                 reason = f"access denied for {AUTH}/{collection}/read"
             raise SystemExit(f"Inconclusive: {reason} ({collection}, scope {public_scope(scope)}).")
@@ -90,9 +90,14 @@ def condition_tree(expression):
             values = re.fullmatch(r"foranyofanyvalues:guidequals\{([0-9a-f,-]+)\}", predicate)
             if values:
                 return source, field, frozenset(values[1].split(","))
-        elif predicate in ("stringequalsignorecase'serviceprincipal'",
-                           "foranyofanyvalues:stringequalsignorecase{'serviceprincipal'}"):
-            return source, field, "serviceprincipal"
+        else:
+            single = re.fullmatch(r"stringequalsignorecase'([a-z]+)'", predicate)
+            if single:
+                return source, field, single[1]
+            values = re.fullmatch(r"foranyofanyvalues:stringequalsignorecase\{('[a-z]+'(?:,'[a-z]+')*)\}", predicate)
+            if values:
+                principal_types = frozenset(re.findall(r"'([a-z]+)'", values[1]))
+                return source, field, next(iter(principal_types)) if len(principal_types) == 1 else principal_types
     raise ValueError("unsupported condition")
 
 
@@ -113,6 +118,37 @@ def verify_condition(condition):
     except ValueError:
         return False
     return tree in (("and", frozenset({write, delete})), ("and", frozenset({write, deny_delete})))
+
+
+def direct_admin_grants(assignments, group, principal):
+    return [item for item in assignments
+            if item["scope"].lower() == group.lower() and item["principalId"].lower() == principal
+            and item["roleDefinitionId"].lower().endswith(f"/{ADMIN}")]
+
+
+def require_group_delegation(assignments, group, principal):
+    grants = direct_admin_grants(assignments, group, principal)
+    print(f"Direct RBAC Administrator assignment count: {len(grants)} at {public_scope(group)}", flush=True)
+    if not grants:
+        raise SystemExit("Missing: no direct resource-group RBAC Administrator assignment for the authenticated principal.")
+    if len(grants) > 1:
+        raise SystemExit("Duplicate: multiple direct resource-group RBAC Administrator assignments for the authenticated principal.")
+
+    grant = grants[0]
+    print(f"Assignment matches principal {principal}, role {ADMIN}, and exact resource-group scope.", flush=True)
+    if grant["principalType"].lower() != "serviceprincipal":
+        raise SystemExit("Mismatch: Azure did not record the assignment recipient as ServicePrincipal.")
+    if grant.get("conditionVersion") != "2.0":
+        raise SystemExit("Mismatch: assignment condition version is missing or differs from 2.0.")
+    if not grant.get("condition"):
+        raise SystemExit("Mismatch: assignment has no condition.")
+    if not verify_condition(grant["condition"]):
+        try:
+            condition_tree(grant["condition"])
+        except ValueError:
+            raise SystemExit("Inconclusive: a version 2.0 condition exists but uses syntax this verifier cannot evaluate.") from None
+        raise SystemExit("Mismatch: the parsed version 2.0 condition differs from the exact five-role ServicePrincipal policy.")
+    print("Condition version 2.0 matches the five approved role IDs and ServicePrincipal restriction.", flush=True)
 
 
 def covers_write(permission):
@@ -148,16 +184,19 @@ def main():
         raise SystemExit("Unexpected resource group or invalid foundation naming prefix.")
     group = f"/subscriptions/{subscription}/resourceGroups/{group_name}"
 
+    # Count direct grants from the scope inventory, independent of assignedTo group expansion.
+    direct_inventory = [row["properties"] for row in arm_pages(group, "roleAssignments", "atScope()")]
+    require_group_delegation(direct_inventory, group, principal)
+
     requests = targets(group, prefix)
     for scope in dict.fromkeys([group, *(scope for scope, _, _ in requests)]):
         origin = f"atScope() and assignedTo('{principal}')"
         assignments = [row["properties"] for row in arm_pages(scope, "roleAssignments", origin)]
-        admins = [item for item in assignments
-                  if item["scope"].lower() == group.lower() and item["principalId"].lower() == principal
-                  and item["principalType"].lower() == "serviceprincipal"
-                  and item["roleDefinitionId"].lower().endswith(f"/{ADMIN}")]
-        if len(admins) != 1 or admins[0].get("conditionVersion") != "2.0" or not verify_condition(admins[0].get("condition")):
-            raise SystemExit(f"Inconclusive: expected a single exact five-role ServicePrincipal delegation at {public_scope(scope)}.")
+        admins = direct_admin_grants(assignments, group, principal)
+        if (len(admins) != 1 or admins[0]["principalType"].lower() != "serviceprincipal"
+                or admins[0].get("conditionVersion") != "2.0" or not verify_condition(admins[0].get("condition"))):
+            raise SystemExit(f"Inconclusive: ARM's effective assignment list at {public_scope(scope)} "
+                             "does not confirm the validated resource-group delegation.")
         permissions = list(arm_pages(scope, "permissions"))
         if not any(map(covers_write, permissions)):
             raise SystemExit(f"ARM did not report {WRITE} at {public_scope(scope)}.")
