@@ -29,30 +29,20 @@ resource "azurerm_network_security_group" "subnet" {
 }
 
 resource "azurerm_network_security_rule" "postgres" {
-  for_each = var.postgres_access == null ? {} : {
-    AllowPostgresClients = {
-      priority = 100
-      access   = "Allow"
-      source   = null
-      sources  = var.postgres_access.sources
-    }
-    DenyOtherPostgresClients = {
-      priority = 110
-      access   = "Deny"
-      source   = "*"
-      sources  = null
-    }
-  }
+  for_each = var.postgres_access == null ? toset([]) : toset([
+    "AllowPostgresClients",
+    "DenyOtherPostgresClients",
+  ])
 
   name                        = each.key
-  priority                    = each.value.priority
+  priority                    = each.key == "AllowPostgresClients" ? 100 : 110
   direction                   = "Inbound"
-  access                      = each.value.access
+  access                      = each.key == "AllowPostgresClients" ? "Allow" : "Deny"
   protocol                    = "Tcp"
   source_port_range           = "*"
   destination_port_range      = "5432"
-  source_address_prefix       = each.value.source
-  source_address_prefixes     = each.value.sources
+  source_address_prefix       = each.key == "DenyOtherPostgresClients" ? "*" : null
+  source_address_prefixes     = each.key == "AllowPostgresClients" ? var.postgres_access.sources : null
   destination_address_prefix  = var.postgres_access.destination
   resource_group_name         = var.resource_group_name
   network_security_group_name = azurerm_network_security_group.subnet.name
