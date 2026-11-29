@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "${OPERATION:?}" in preflight|plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
+case "${OPERATION:?}" in preflight|plan|diagnose-plan|apply|cleanup-plan|cleanup) ;; *) exit 2 ;; esac
 case "${STACK:?}" in foundation|migration|release) ;; *) exit 2 ;; esac
+if [[ "$OPERATION" == diagnose-plan && "$STACK" != foundation ]]; then
+  echo 'Plan diagnosis is available only for foundation.' >&2
+  exit 2
+fi
 [[ "$AZURE_STATE_ACCOUNT" == tfstaterk && "$AZURE_STATE_CONTAINER" == tfstate ]]
 : "${TF_VAR_location:?Set the reviewed foundation location}"
 storage="$(az storage account show --name "$AZURE_STATE_ACCOUNT" --resource-group "$TF_VAR_resource_group" \
@@ -207,6 +211,18 @@ fingerprint="$(
 } | tee -a "$GITHUB_STEP_SUMMARY"
 
 python3 scripts/azure/infrastructure-safety.py check-plan "$scratch/plan.json" "$approval_context"
+if [[ "$OPERATION" == diagnose-plan ]]; then
+  "${tf[@]}" state pull | check_serial
+  if ! "${tf[@]}" plan -json -input=false -lock-timeout=30s -out="$scratch/second.tfplan" >"$scratch/second.log" 2>&1; then
+    echo 'The second diagnostic plan failed. Raw Terraform output was withheld.' >&2
+    exit 1
+  fi
+  "${tf[@]}" show -json "$scratch/second.tfplan" >"$scratch/second.json"
+  python3 scripts/azure/infrastructure-safety.py check-plan "$scratch/second.json" "$approval_context"
+  "${tf[@]}" state pull | check_serial
+  python3 scripts/azure/compare-plan-structure.py "$scratch/plan.json" "$scratch/second.json" | tee -a "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
 [[ "$OPERATION" == apply || "$OPERATION" == cleanup ]] || exit 0
 [[ "$fingerprint" == "$REVIEWED_PLAN_SHA256" ]] || {
   echo "Replanned changes differ from the approved fingerprint. Apply prohibited." >&2

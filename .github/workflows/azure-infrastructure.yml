@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [verify-iam, preflight, plan, apply, cleanup-plan, cleanup]
+        options: [verify-iam, preflight, plan, diagnose-plan, apply, cleanup-plan, cleanup]
         required: true
       stack:
         type: choice
