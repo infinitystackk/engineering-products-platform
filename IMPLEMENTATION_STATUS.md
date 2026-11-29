@@ -344,3 +344,7 @@ All 30 Azure tests passed, including signed-candidate provenance and rejection o
 The application workflow checks GitHub branch and environment protections before building images and separately checks the independent deployment approval before Azure login. GitHub returned 403 for private-repository branch protection and 404 for the production environment. The runbook records the required GitHub environment settings. All 30 Azure tests and staged workflow lint passed after this change.
 
 The storefront smoke check now exercises the paginated catalogue search used by the live storefront and requires the rendered catalogue to be ready. It rejects an HTTP 200 fallback page while accepting a healthy empty catalogue. Type checking, the Next.js production build, and both smoke fixtures passed locally.
+
+### Organization application deployment
+
+The application workflow and production OIDC checks now target the organization repository and its immutable owner ID. The deployment contract tests passed. The repository branch is protected. GitHub still shows the application workflow disabled and the production environment without an independent reviewer or an explicit main-only policy. Image publication and live workload health remain unverified.
