@@ -1,6 +1,7 @@
 """Tests for the constrained condition and the reviewed assignment inventory."""
 from contextlib import redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 import runpy
 import subprocess
@@ -40,6 +41,51 @@ class FoundationIamTests(unittest.TestCase):
                 self.assertFalse(IAM["verify_condition"](f"{write} AND {delete}"))
         self.assertFalse(IAM["verify_condition"](clause("write", "Request")))
 
+    def test_evidence_preserves_documented_syntax_without_expanding_verification(self):
+        accepted = f"{clause('write', 'Request')}\nAND\n{clause('delete', 'Resource')}"
+        unsupported = accepted.replace("ForAnyOfAnyValues:GuidEquals", "ForAnyOfAllValues:GuidNotEquals", 1)
+        for expression in (accepted, unsupported):
+            with self.subTest(expression=expression):
+                self.assertEqual(IAM["condition_evidence"](expression), {
+                    "expression": expression, "redactions": 0,
+                })
+        self.assertTrue(IAM["verify_condition"](accepted))
+        self.assertFalse(IAM["verify_condition"](unsupported))
+
+    def test_write_and_delete_must_use_their_own_attributes_and_restrictions(self):
+        write = clause("write", "Request")
+        delete = clause("delete", "Resource")
+        for expression in (
+            f"{clause('write', 'Resource')} AND {delete}",
+            f"{write} AND {clause('delete', 'Request')}",
+            f"{write} AND {delete.replace('ServicePrincipal', 'Group')}",
+            f"{write} AND {delete.replace('ServicePrincipal', 'User')}",
+            f"{write} AND {clause('delete', 'Resource', ROLE_IDS + ', 00000000-0000-0000-0000-000000000000')}",
+            f"{write} XOR {delete}",
+            f"({write} AND {delete}",
+            delete,
+            None,
+        ):
+            with self.subTest(expression=expression):
+                self.assertFalse(IAM["verify_condition"](expression))
+
+    def test_evidence_redacts_unknown_literals_and_workflow_commands(self):
+        condition = (
+            f"{clause('write', 'Request')}\n"
+            """OR @Request[Microsoft.Authorization/roleAssignments:PrincipalId] GuidEquals '"""
+            "00000000-0000-0000-0000-000000000000'\n"
+            """OR "unexpected private value" OR 'User''private literal'\n"""
+            "::add-mask::secret-marker-012345\x1b"
+        )
+        evidence = IAM["condition_evidence"](condition)
+        self.assertEqual(evidence["redactions"], 4)
+        self.assertNotIn("00000000-0000-0000-0000-000000000000", evidence["expression"])
+        self.assertNotIn("private", evidence["expression"])
+        self.assertNotIn("secret-marker", evidence["expression"])
+        self.assertNotIn("::add-mask::", evidence["expression"])
+        self.assertNotIn("\x1b", evidence["expression"])
+        self.assertNotIn("\n", json.dumps(evidence))
+
     def test_direct_grant_reports_distinct_outcomes(self):
         group = "/subscriptions/fixture/resourceGroups/foundation"
         principal = IAM["EXPECTED_PRINCIPAL"]
@@ -66,6 +112,12 @@ class FoundationIamTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, message):
                     IAM["require_group_delegation"](grants, group, principal)
                 self.assertIn(f"assignment count: {count}", output.getvalue())
+                if message == "cannot evaluate":
+                    evidence_line = next(line for line in output.getvalue().splitlines()
+                                         if line.startswith("Azure ABAC condition evidence: "))
+                    self.assertEqual(json.loads(evidence_line.partition(": ")[2]), {
+                        "expression": "<redacted> <redacted>", "redactions": 2,
+                    })
 
         with redirect_stdout(StringIO()) as output:
             IAM["require_group_delegation"]([grant], group, principal)

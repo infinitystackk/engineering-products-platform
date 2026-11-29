@@ -22,6 +22,43 @@ ROLES = {
     "blob_writer": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
 }
 
+# This vocabulary is for log evidence only. It does not extend the verifier's grammar.
+CONDITION_EVIDENCE_TERMS = frozenset(term.lower() for term in (
+    "AND", "OR", "NOT", "ActionMatches", "SubOperationMatches",
+    "Request", "Resource", "Principal", "Environment",
+    f"{AUTH}/roleAssignments:RoleDefinitionId",
+    f"{AUTH}/roleAssignments:PrincipalType",
+    f"{AUTH}/roleAssignments:PrincipalId",
+    WRITE, DELETE, "ServicePrincipal", "User", "Group", *ROLES.values(),
+))
+CONDITION_EVIDENCE_OPERATORS = re.compile(
+    r"(?:For(?:Any|All)Of(?:Any|All)Values:)?"
+    r"(?:Guid(?:Not)?Equals|String(?:Not)?(?:Equals|Like)(?:IgnoreCase)?)",
+    re.IGNORECASE,
+)
+CONDITION_EVIDENCE_TOKENS = re.compile(
+    r"""'(?:\\.|''|[^'\\])*(?:'|\\?\Z)|"(?:\\.|""|[^"\\])*(?:"|\\?\Z)"""
+    r"""|[ \t\r\n]+|[^\s()[\]{},!@&|='"]+|.""",
+    re.DOTALL,
+)
+
+
+def condition_evidence(condition):
+    """Preserve ABAC structure while withholding unknown literals and tokens."""
+    fragments = []
+    redactions = 0
+    for token in CONDITION_EVIDENCE_TOKENS.findall(condition):
+        if (token.isspace() or token in "()[]{},!@&|="
+                or token.lower() in CONDITION_EVIDENCE_TERMS
+                or CONDITION_EVIDENCE_OPERATORS.fullmatch(token)):
+            fragments.append(token)
+        elif token[0] in ("'", '"') and token[-1] == token[0] and token[1:-1].lower() in CONDITION_EVIDENCE_TERMS:
+            fragments.append(token)
+        else:
+            fragments.append("<redacted>")
+            redactions += 1
+    return {"expression": "".join(fragments), "redactions": redactions}
+
 
 def public_scope(scope):
     return re.sub(r"^/subscriptions/[^/]+", "/subscriptions/<subscription>", scope, flags=re.IGNORECASE)
@@ -140,11 +177,16 @@ def require_group_delegation(assignments, group, principal):
         raise SystemExit("Mismatch: Azure did not record the assignment recipient as ServicePrincipal.")
     if grant.get("conditionVersion") != "2.0":
         raise SystemExit("Mismatch: assignment condition version is missing or differs from 2.0.")
-    if not grant.get("condition"):
+    condition = grant.get("condition")
+    if not condition:
         raise SystemExit("Mismatch: assignment has no condition.")
-    if not verify_condition(grant["condition"]):
+    if not isinstance(condition, str):
+        raise SystemExit("Inconclusive: Azure returned non-text condition metadata.")
+    # Emit one escaped log line even if the authorization condition cannot be evaluated.
+    print("Azure ABAC condition evidence: " + json.dumps(condition_evidence(condition)), flush=True)
+    if not verify_condition(condition):
         try:
-            condition_tree(grant["condition"])
+            condition_tree(condition)
         except ValueError:
             raise SystemExit("Inconclusive: a version 2.0 condition exists but uses syntax this verifier cannot evaluate.") from None
         raise SystemExit("Mismatch: the parsed version 2.0 condition differs from the exact five-role ServicePrincipal policy.")
