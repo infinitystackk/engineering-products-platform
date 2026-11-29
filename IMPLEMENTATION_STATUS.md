@@ -332,3 +332,5 @@ The local workflow proposal adds a Terraform-free `verify-iam` operation for the
 Live IAM run 46241436547 authenticated successfully and stopped at an ambiguous delegation check. The local diagnostic refinement distinguishes direct grant count, principal type, condition version, condition mismatch and unreadable metadata. It awaits review before publication or dispatch.
 
 IAM run 46242006709 confirmed one direct grant with unsupported version 2.0 condition syntax. Local changes add redacted condition evidence to the read-only verifier log. Nine IAM tests, six plan-safety tests, workflow lint and the diff check passed. Live evidence capture awaits approval to publish and dispatch.
+
+The latest live condition is valid. The IAM verifier now distinguishes scoped ARM not-found responses from authorization and API errors and checks inherited and descendant authorization evidence for independently confirmed absent targets. Thirteen IAM tests and six plan-safety tests passed.
