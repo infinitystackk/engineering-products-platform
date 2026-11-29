@@ -22,7 +22,7 @@ def azure_json(failure, *arguments):
         raise SystemExit(failure) from None
 
 
-def main():
+def authenticated_account():
     subscription = str(uuid.UUID(os.environ["ARM_SUBSCRIPTION_ID"]))
     tenant = str(uuid.UUID(os.environ["ARM_TENANT_ID"]))
     client = str(uuid.UUID(os.environ["ARM_CLIENT_ID"]))
@@ -49,6 +49,11 @@ def main():
     if configured_principal and configured_principal.lower() != principal:
         raise SystemExit("AZURE_DEPLOYMENT_PRINCIPAL_ID does not match the authenticated service principal.")
 
+    return subscription, principal
+
+
+def main():
+    subscription, principal = authenticated_account()
     scope = f"/subscriptions/{subscription}"
     assignments = azure_json(
         "Could not list role assignments for the authenticated principal at subscription scope.",

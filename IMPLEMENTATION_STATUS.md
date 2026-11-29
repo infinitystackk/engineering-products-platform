@@ -326,3 +326,5 @@ The failed retry of run 46166333424 was attempt 2 of the original dispatch. The 
 The twelve foundation variables are present, and the database password is stored as a repository secret. The configured IPv4 subnets pass size, containment and non-overlap checks. The PostgreSQL SKU format and monthly budget amount need correction. A fresh preflight confirmed OIDC access, the backend's private container, Blob versioning and both soft-delete protections.
 
 The authenticated regional inventory identified Central India and South India as the common India regions. The foundation and workflow now target Central India. Preflight checks the regional support intersection, registered dependencies, ZRS storage, Container Apps profiles and the configured PostgreSQL SKU.
+
+The local workflow proposal adds a Terraform-free `verify-iam` operation for the foundation. Four focused IAM tests, six plan-safety tests, and workflow lint passed. The operation awaits implementation review before publication or dispatch.

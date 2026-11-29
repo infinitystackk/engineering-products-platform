@@ -226,3 +226,5 @@ The fresh preflight verified OIDC, the enabled subscription, and the Contributor
 Blob versioning is now enabled. Correct `AZURE_DATABASE_SKU` to the approved AzureRM tier-prefixed SKU and `AZURE_MONTHLY_BUDGET` to a positive number in the subscription billing currency. Review the current West India provider evidence before planning. Keep the approved CIDRs, backend and OIDC configuration in place.
 
 The selected foundation region is now Central India. Check the latest preflight for exact provider registration and SKU blockers before planning. Retain the existing backend and approved network ranges.
+
+Review the local read-only OIDC IAM verification diff before publishing or dispatching. A live pass is required before a fresh foundation preflight and plan.
