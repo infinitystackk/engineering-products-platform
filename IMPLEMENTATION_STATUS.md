@@ -350,3 +350,5 @@ The storefront smoke check now exercises the paginated catalogue search used by 
 The application workflow and production OIDC checks now target the organization repository and its immutable owner ID. The deployment contract tests passed. The repository branch is protected. GitHub still shows the application workflow disabled and the production environment without an independent reviewer or an explicit main-only policy. Image publication and live workload health remain unverified.
 
 The one-time publish attempt 46328321739 built the API image and stopped before publication when the storefront Docker context omitted the AI & Data manifest. The Azure and demo builds now use a restricted repository-root context. The consumed activation variable was removed and the marker was retained.
+
+Publication run 46329794780 passed the standing solo guard and built both images. The unconfigured storefront smoke probe was rejected by a connection reset during startup. The probe now retries transport failures while the container is running and still requires HTTP 503. The corrected container smoke check has not run on GitHub.

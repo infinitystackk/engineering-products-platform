@@ -114,6 +114,51 @@ class DeploymentContracts(unittest.TestCase):
                 self.assertNotRegex(source, r'(?i)(?:PLATFORM_API_URL|Authentication__Jwt__SigningKey|ConnectionStrings__Postgres)=\S')
                 self.assertNotRegex(source, r'(?i)\b(?:Password|AccountKey|SharedAccessKey)=[^\s"`]+')
 
+    def test_image_smoke_tolerates_startup_reset_and_requires_503(self):
+        with TemporaryDirectory() as directory:
+            fixtures = Path(directory)
+            commands = {
+                "docker": r"""#!/bin/bash
+case "$1" in
+  inspect) echo "$CONTAINER_RUNNING" ;;
+  exec) [[ "$*" != *"-tAc"* ]] || echo "fixture-migration" ;;
+esac
+""",
+                "curl": r"""#!/bin/bash
+case "${!#}" in
+  *:3100/api/platform/status)
+    echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":0}' ;;
+  *:3100/catalogue) echo '<main data-catalogue-state="ready">Catalogue</main>' ;;
+  *:3101/api/platform/status)
+    if [[ ! -e "$PROBE_MARKER" ]]; then
+      touch "$PROBE_MARKER"
+      exit 56
+    fi
+    printf '%s' "$FINAL_HTTP_STATUS" ;;
+  *) exit 2 ;;
+esac
+""",
+                "sleep": "#!/bin/bash\nexit 0\n",
+                "openssl": "#!/bin/bash\necho disposable-signing-key\n",
+            }
+            for name, contents in commands.items():
+                path = fixtures / name
+                path.write_text(contents)
+                path.chmod(0o755)
+            for code, running, expected in (("503", "true", 0), ("200", "true", 1), ("503", "false", 1)):
+                with self.subTest(code=code, running=running):
+                    marker = fixtures / "probe"
+                    marker.unlink(missing_ok=True)
+                    env = os.environ | {
+                        "PATH": f"{directory}:{os.environ['PATH']}", "PROBE_MARKER": str(marker),
+                        "FINAL_HTTP_STATUS": code, "CONTAINER_RUNNING": running,
+                    }
+                    result = subprocess.run(
+                        ["bash", "scripts/azure/test-images.sh"], cwd=REPO, env=env,
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, expected, result.stderr)
+
     def test_web_docker_build_includes_catalogue_manifest(self):
         manifest = "products/ai-data/engineering-ai-data/PRODUCT.json"
         dockerfile = (WEB / "Dockerfile").read_text()
