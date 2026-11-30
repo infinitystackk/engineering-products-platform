@@ -1,0 +1,27 @@
+# Build from the repository root. Admit only the storefront and its manifest.
+**
+!apps/
+!apps/web/
+!apps/web/app/
+!apps/web/app/**
+!apps/web/components/
+!apps/web/components/**
+!apps/web/lib/
+!apps/web/lib/**
+!apps/web/public/
+!apps/web/public/**
+!apps/web/package.json
+!apps/web/package-lock.json
+!apps/web/next-env.d.ts
+!apps/web/next.config.ts
+!apps/web/tsconfig.json
+!products/
+!products/ai-data/
+!products/ai-data/engineering-ai-data/
+!products/ai-data/engineering-ai-data/PRODUCT.json
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12

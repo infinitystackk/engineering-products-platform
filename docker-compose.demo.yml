@@ -69,8 +69,8 @@ services:
 
   web:
     build:
-      context: apps/web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/web/Dockerfile
     profiles: ["demo"]
     environment:
       PLATFORM_API_URL: http://api:8080

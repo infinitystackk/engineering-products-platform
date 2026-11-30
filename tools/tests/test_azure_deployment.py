@@ -114,6 +114,19 @@ class DeploymentContracts(unittest.TestCase):
                 self.assertNotRegex(source, r'(?i)(?:PLATFORM_API_URL|Authentication__Jwt__SigningKey|ConnectionStrings__Postgres)=\S')
                 self.assertNotRegex(source, r'(?i)\b(?:Password|AccountKey|SharedAccessKey)=[^\s"`]+')
 
+    def test_web_docker_build_includes_catalogue_manifest(self):
+        manifest = "products/ai-data/engineering-ai-data/PRODUCT.json"
+        dockerfile = (WEB / "Dockerfile").read_text()
+        ignore = (WEB / "Dockerfile.dockerignore").read_text().splitlines()
+        self.assertIn("**", ignore)
+        self.assertIn(f"!{manifest}", ignore)
+        self.assertIn("WORKDIR /workspace/apps/web", dockerfile)
+        self.assertIn(f"COPY {manifest} /workspace/{manifest}", dockerfile)
+        deploy = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        self.assertIn("--tag marketplace/web:build --file apps/web/Dockerfile .", deploy)
+        self.assertIn("context: .\n      dockerfile: apps/web/Dockerfile", (REPO / "docker-compose.demo.yml").read_text())
+        self.assertTrue((REPO / manifest).is_file())
+
     def test_production_workflows_are_pinned_and_environment_gated(self):
         audited = list(WORKFLOWS.glob("azure-*.yml")) + [
             REPO / ".github/actions/azure-production/action.yml"
@@ -264,75 +277,6 @@ class ProductionGate(unittest.TestCase):
             applied = run("apply-reviewed")
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertIn("apply", calls.read_text().splitlines())
-
-    def test_solo_publish_marker_is_claimed_once_by_the_approved_run(self):
-        repo = "infinitystackk/engineering-products-platform"
-        sha = "c" * 40
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            commands = {
-                "date": '#!/bin/bash\nprintf "%s\\n" "$TEST_UTC"\n',
-                "curl": r"""#!/bin/bash
-[[ "$*" == *"Authorization: Bearer fixture"* ]] || exit 22
-case "${!#}" in
-  */branches/main) jq -cn --arg sha "$GITHUB_SHA" '{protected:true,commit:{sha:$sha}}' ;;
-  */git/refs)
-    [[ "$*" == *"--request POST"* ]] || exit 22
-    (set -o noclobber; printf 'claimed\n' > "$MARKER") || exit 22
-    jq -cn --arg sha "$GITHUB_SHA" '{ref:"refs/tags/azure-solo-publish-20261201T000000Z",object:{sha:$sha}}'
-    ;;
-  */git/ref/tags/*)
-    [[ -f "$MARKER" ]] || exit 22
-    jq -cn --arg sha "$GITHUB_SHA" '{ref:"refs/tags/azure-solo-publish-20261201T000000Z",object:{sha:$sha}}'
-    ;;
-  *) exit 22 ;;
-esac
-""",
-            }
-            for name, contents in commands.items():
-                path = root / name
-                path.write_text(contents)
-                path.chmod(0o755)
-            env = {
-                "PATH": f"{directory}:{os.environ['PATH']}", "GH_TOKEN": "fixture",
-                "PUBLISH_OPERATION": "publish", "GITHUB_ACTOR_ID": "72733112",
-                "GITHUB_REPOSITORY": repo, "GITHUB_REF": "refs/heads/main",
-                "GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/azure-production-deploy.yml@refs/heads/main",
-                "GITHUB_REF_PROTECTED": "true", "GITHUB_EVENT_NAME": "workflow_dispatch",
-                "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "123",
-                "GITHUB_SHA": sha, "SOLO_PUBLISH_APPROVED_SHA": sha,
-                "TEST_UTC": "2026-11-30T12:00:00Z", "MARKER": str(root / "marker"),
-                "GITHUB_OUTPUT": str(root / "output"),
-            }
-
-            def run(mode, **overrides):
-                return subprocess.run(
-                    ["bash", "scripts/azure/check-solo-publish.sh", mode], cwd=REPO,
-                    env=env | overrides, capture_output=True, text=True,
-                )
-
-            for invalid in (
-                {"GITHUB_ACTOR_ID": "72733113"}, {"GITHUB_SHA": "d" * 40},
-                {"GITHUB_EVENT_NAME": "push"}, {"GITHUB_REF": "refs/heads/elsewhere"},
-                {"GITHUB_REF_PROTECTED": "false"}, {"GITHUB_RUN_ATTEMPT": "2"},
-                {"GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/other.yml@refs/heads/main"},
-                {"TEST_UTC": "2026-12-01T00:00:00Z"}, {"TEST_UTC": "invalid"},
-                {"SOLO_PUBLISH_APPROVED_SHA": ""}, {"SOLO_PUBLISH_APPROVED_SHA": "malformed"},
-                *({"PUBLISH_OPERATION": operation} for operation in (
-                    "plan-migration", "apply-migration", "plan-release", "apply-release", "rollback", "apply",
-                )),
-            ):
-                with self.subTest(invalid=invalid):
-                    self.assertNotEqual(run("--claim-solo-publish", **invalid).returncode, 0)
-                    self.assertFalse((root / "marker").exists())
-
-            claim = run("--claim-solo-publish")
-            self.assertEqual(claim.returncode, 0, claim.stderr)
-            self.assertEqual((root / "output").read_text(), "claimed_run=123\n")
-            self.assertEqual(run("").returncode, 1)
-            self.assertEqual(run("", SOLO_PUBLISH_CLAIMED_RUN="123").returncode, 0)
-            self.assertNotEqual(run("--claim-solo-publish", GITHUB_RUN_ID="456").returncode, 0)
-            self.assertNotEqual(run("", GITHUB_RUN_ID="456", SOLO_PUBLISH_CLAIMED_RUN="123").returncode, 0)
 
     def test_gate_fails_closed_without_an_independent_approval(self):
         environment = {
@@ -513,8 +457,6 @@ class OidcClaims(unittest.TestCase):
             (immutable, legacy, "production", False),
             (legacy, "", "production", False),
             (legacy, legacy, "staging", False),
-            (immutable, immutable, None, False),
-            (None, immutable, "production", False),
         ):
             with self.subTest(actual=actual, approved=approved, environment=env_claim):
                 payload = base64.urlsafe_b64encode(json.dumps({

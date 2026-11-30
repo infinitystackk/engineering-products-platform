@@ -37,30 +37,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  claim-solo-publish:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish' && vars.SOLO_PUBLISH_APPROVED_SHA != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      claimed_run: ${{ steps.claim.outputs.claimed_run }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Claim the one-time publish marker
-        id: claim
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLISH_OPERATION: ${{ inputs.operation }}
-          SOLO_PUBLISH_APPROVED_SHA: ${{ vars.SOLO_PUBLISH_APPROVED_SHA }}
-        run: bash scripts/azure/check-production.sh --claim-solo-publish
-
   build:
-    needs: claim-solo-publish
-    if: ${{ !cancelled() && (needs.claim-solo-publish.result == 'success' || needs.claim-solo-publish.result == 'skipped') && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish' }}
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -75,9 +53,6 @@ jobs:
       - name: Reuse an existing successful publication for this commit
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH_OPERATION: ${{ inputs.operation }}
-          SOLO_PUBLISH_APPROVED_SHA: ${{ vars.SOLO_PUBLISH_APPROVED_SHA }}
-          SOLO_PUBLISH_CLAIMED_RUN: ${{ needs.claim-solo-publish.outputs.claimed_run }}
         run: |
           bash scripts/azure/check-production.sh --verify-protection
           bash scripts/azure/check-application-run.sh unused-publish
@@ -97,7 +72,7 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag marketplace/api:build services/api/EngineeringProducts.Api
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag marketplace/web:build apps/web
+            --tag marketplace/web:build --file apps/web/Dockerfile .
       - name: Verify migrations, readiness and runtime configuration in built images
         run: bash scripts/azure/test-images.sh
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
@@ -135,16 +110,13 @@ jobs:
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
-    needs: [build, claim-solo-publish]
+    needs: build
     permissions:
       contents: read
       id-token: write
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      PUBLISH_OPERATION: ${{ inputs.operation }}
-      SOLO_PUBLISH_APPROVED_SHA: ${{ inputs.operation == 'publish' && vars.SOLO_PUBLISH_APPROVED_SHA || '' }}
-      SOLO_PUBLISH_CLAIMED_RUN: ${{ needs.claim-solo-publish.outputs.claimed_run }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
@@ -185,11 +157,7 @@ jobs:
         if: inputs.operation == 'publish'
         env:
           EXPECTED_ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
-        run: |
-          if [[ -n "$SOLO_PUBLISH_CLAIMED_RUN" ]]; then
-            bash scripts/azure/check-solo-publish.sh
-          fi
-          bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
+        run: bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
       - name: Resolve and verify both previously published digests
         if: inputs.operation != 'publish'
         id: images
