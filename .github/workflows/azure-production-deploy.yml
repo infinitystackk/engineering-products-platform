@@ -72,7 +72,7 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag marketplace/api:build services/api/EngineeringProducts.Api
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag marketplace/web:build apps/web
+            --tag marketplace/web:build --file apps/web/Dockerfile .
       - name: Verify migrations, readiness and runtime configuration in built images
         run: bash scripts/azure/test-images.sh
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1

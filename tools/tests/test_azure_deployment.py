@@ -114,6 +114,19 @@ class DeploymentContracts(unittest.TestCase):
                 self.assertNotRegex(source, r'(?i)(?:PLATFORM_API_URL|Authentication__Jwt__SigningKey|ConnectionStrings__Postgres)=\S')
                 self.assertNotRegex(source, r'(?i)\b(?:Password|AccountKey|SharedAccessKey)=[^\s"`]+')
 
+    def test_web_docker_build_includes_catalogue_manifest(self):
+        manifest = "products/ai-data/engineering-ai-data/PRODUCT.json"
+        dockerfile = (WEB / "Dockerfile").read_text()
+        ignore = (WEB / "Dockerfile.dockerignore").read_text().splitlines()
+        self.assertIn("**", ignore)
+        self.assertIn(f"!{manifest}", ignore)
+        self.assertIn("WORKDIR /workspace/apps/web", dockerfile)
+        self.assertIn(f"COPY {manifest} /workspace/{manifest}", dockerfile)
+        deploy = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        self.assertIn("--tag marketplace/web:build --file apps/web/Dockerfile .", deploy)
+        self.assertIn("context: .\n      dockerfile: apps/web/Dockerfile", (REPO / "docker-compose.demo.yml").read_text())
+        self.assertTrue((REPO / manifest).is_file())
+
     def test_production_workflows_are_pinned_and_environment_gated(self):
         audited = list(WORKFLOWS.glob("azure-*.yml")) + [
             REPO / ".github/actions/azure-production/action.yml"
