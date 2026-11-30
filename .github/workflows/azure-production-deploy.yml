@@ -121,6 +121,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PUBLISH_OPERATION: ${{ inputs.operation }}
       AZURE_SOLO_PUBLISH_ENABLED: ${{ inputs.operation == 'publish' && vars.AZURE_SOLO_PUBLISH_ENABLED || '' }}
+      AZURE_SOLO_MIGRATION_PLAN: ${{ inputs.operation == 'plan-migration' && vars.AZURE_SOLO_MIGRATION_PLAN || '' }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
@@ -145,7 +146,12 @@ jobs:
         env:
           OPERATION: ${{ inputs.operation }}
         run: |
-          bash scripts/azure/check-application-run.sh published
+          if [[ "$OPERATION" == plan-migration ]] &&
+             jq -e --arg run "$CANDIDATE_RUN" '.run == $run' scripts/azure/migration-plan-candidate.json >/dev/null; then
+            bash scripts/azure/check-application-run.sh published-migration-plan
+          else
+            bash scripts/azure/check-application-run.sh published
+          fi
           case "$OPERATION" in
             plan-release|apply-release) bash scripts/azure/check-application-run.sh migrated ;;
           esac
@@ -165,7 +171,13 @@ jobs:
       - name: Resolve and verify both previously published digests
         if: inputs.operation != 'publish'
         id: images
-        run: bash scripts/azure/publish-images.sh candidate "$CANDIDATE_RUN"
+        run: |
+          if [[ "$PUBLISH_OPERATION" == plan-migration ]] &&
+             jq -e --arg run "$CANDIDATE_RUN" '.run == $run' scripts/azure/migration-plan-candidate.json >/dev/null; then
+            bash scripts/azure/publish-images.sh migration-plan-candidate "$CANDIDATE_RUN"
+          else
+            bash scripts/azure/publish-images.sh candidate "$CANDIDATE_RUN"
+          fi
       - name: Review or apply the selected application stack
         if: inputs.operation != 'publish'
         env:
@@ -178,7 +190,10 @@ jobs:
           MIGRATION_REVIEWED: ${{ inputs.migration_reviewed }}
         run: |
           case "$OPERATION" in
-            plan-migration) bash scripts/azure/terraform-stack.sh migration review ;;
+            plan-migration)
+              bash scripts/azure/check-production.sh
+              bash scripts/azure/terraform-stack.sh migration review
+              ;;
             plan-release) bash scripts/azure/terraform-stack.sh release review ;;
             apply-migration)
               [[ "$MIGRATION_REVIEWED" == true ]] || {

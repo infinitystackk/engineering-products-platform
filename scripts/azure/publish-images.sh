@@ -62,6 +62,20 @@ case "$operation" in
     done
     printf '%s\n' "${verified[@]}" >> "$GITHUB_OUTPUT"
     ;;
+  migration-plan-candidate)
+    [[ "${PUBLISH_OPERATION:-}" == plan-migration ]] || exit 2
+    run="${2:?candidate publication run required}"
+    candidate=scripts/azure/migration-plan-candidate.json
+    source_sha="$(jq -er --arg run "$run" 'select(.run == $run) | .commit | select(test("^[0-9a-f]{40}$"))' "$candidate")"
+    az acr login --name "$registry_name" --only-show-errors
+    verified=()
+    for image in api web; do
+      digest="$(jq -er --arg image "$image" '.[$image] | select(test("^sha256:[0-9a-f]{64}$"))' "$candidate")"
+      verify_signature "$registry/marketplace/$image@$digest" "$source_sha" -a "source_run=$run"
+      verified+=("$image=$digest")
+    done
+    printf '%s\n' "${verified[@]}" >> "$GITHUB_OUTPUT"
+    ;;
   record)
     az acr login --name "$registry_name" --only-show-errors
     tag="released-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

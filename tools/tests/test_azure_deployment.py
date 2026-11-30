@@ -2,6 +2,7 @@
 
 import base64
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 import io
 import json
 import os
@@ -247,7 +248,7 @@ class ProductionGate(unittest.TestCase):
             mock = Path(directory) / "curl"
             mock.write_text(
                 '#!/bin/bash\n[[ "$*" == *"Authorization: Bearer fixture"* ]] || exit 22\n'
-                'case "${!#}" in */runs/123|*/runs/456|*head_sha=*) printf "%s" "$RESPONSE";; *) exit 22;; esac\n'
+                'case "${!#}" in */runs/123|*/runs/456|*/runs/46332699869|*head_sha=*) printf "%s" "$RESPONSE";; *) exit 22;; esac\n'
             )
             mock.chmod(0o755)
             env = os.environ | {
@@ -274,6 +275,16 @@ class ProductionGate(unittest.TestCase):
                         env=env | {"RESPONSE": json.dumps(response)}, capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode == 0, passes, result.stderr)
+
+            pin = json.loads((REPO / "scripts/azure/migration-plan-candidate.json").read_text())
+            pinned_env = env | {"PUBLISH_OPERATION": "plan-migration", "CANDIDATE_RUN": pin["run"]}
+            for source, passes in ((pin["commit"], True), (sha, False)):
+                response = valid | {"head_sha": source}
+                result = subprocess.run(
+                    ["bash", "scripts/azure/check-application-run.sh", "published-migration-plan"], cwd=REPO,
+                    env=pinned_env | {"RESPONSE": json.dumps(response)}, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, passes, result.stderr)
 
     def test_reviewed_application_apply_binds_plan_state_and_candidate(self):
         lineage = "823bcc64-360c-83fd-a5ed-08788892e450"
@@ -333,6 +344,19 @@ class ProductionGate(unittest.TestCase):
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertIn("apply", calls.read_text().splitlines())
 
+    def test_solo_migration_plan_binds_sha_candidate_and_short_expiry(self):
+        validate = runpy.run_path(str(REPO / "scripts/azure/check-solo-migration-plan.py"))["validate"]
+        pin = json.loads((REPO / "scripts/azure/migration-plan-candidate.json").read_text())
+        now = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+        sha = "a" * 40
+        approval = {"sha": sha, "expires_utc": "2026-12-01T12:00:00Z"}
+        self.assertTrue(validate(approval, sha, "46332699869", pin["run"], now))
+        self.assertFalse(validate(approval, "b" * 40, pin["run"], pin["run"], now))
+        self.assertFalse(validate(approval, sha, "123", pin["run"], now))
+        for invalid in ("2026-12-01T12:00:01Z", "2026-11-30T12:00:00Z", "2026-11-30", "2026-11-31T12:00:00Z"):
+            self.assertFalse(validate(approval | {"expires_utc": invalid}, sha, pin["run"], pin["run"], now))
+        self.assertFalse(validate(approval | {"operation": "apply"}, sha, pin["run"], pin["run"], now))
+
     def test_gate_fails_closed_without_an_independent_approval(self):
         environment = {
             "name": "production",
@@ -388,9 +412,21 @@ class ProductionGate(unittest.TestCase):
                 "APPROVALS": "[]",
                 "AZURE_SOLO_PUBLISH_ENABLED": "true",
             }
+            plan = solo | {
+                "PUBLISH_OPERATION": "plan-migration",
+                "CANDIDATE_RUN": "46332699869",
+                "AZURE_SOLO_MIGRATION_PLAN": json.dumps({
+                    "sha": "a" * 40,
+                    "expires_utc": (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }),
+            }
             cases = [
                 ("protected run", {}, True),
                 ("authorized solo publish", solo, True),
+                ("authorized solo migration plan", plan, True),
+                ("migration plan missing dedicated approval", plan | {"AZURE_SOLO_MIGRATION_PLAN": ""}, False),
+                ("migration apply with plan approval", plan | {"PUBLISH_OPERATION": "apply-migration"}, False),
+                ("release plan with migration plan approval", plan | {"PUBLISH_OPERATION": "plan-release"}, False),
                 ("solo disabled", solo | {"AZURE_SOLO_PUBLISH_ENABLED": "false"}, False),
                 ("solo wrong actor", solo | {"GITHUB_ACTOR_ID": "0"}, False),
                 ("solo wrong workflow", solo | {"GITHUB_WORKFLOW_REF": "other-workflow"}, False),
@@ -472,6 +508,43 @@ esac
                         self.assertEqual(output.read_text(), f"api={digest}\nweb={digest}\n")
                     else:
                         self.assertFalse(output.exists())
+
+    def test_pinned_migration_candidate_verifies_digests_without_tag_lookup(self):
+        pin = json.loads((REPO / "scripts/azure/migration-plan-candidate.json").read_text())
+        repo = "infinitystackk/engineering-products-platform"
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            commands = {
+                "az": '#!/bin/bash\ncase "$1:$2" in acr:show) echo example.azurecr.io;; acr:login) exit 0;; *) exit 3;; esac\n',
+                "cosign": f"""#!/bin/bash
+[[ "$1" == verify && "$*" == *"source_sha={pin['commit']}"* && "$*" == *"source_run={pin['run']}"* ]] || exit 3
+case "${{!#}}" in
+  */api@{pin['api']}) exit 0 ;;
+  */web@{pin['web']}) [[ "$VERIFY_WEB" == yes ]] ;;
+  *) exit 3 ;;
+esac
+""",
+            }
+            for name, content in commands.items():
+                executable = root / name
+                executable.write_text(content)
+                executable.chmod(0o755)
+            output = root / "outputs"
+            env = os.environ | {
+                "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_REPOSITORY": repo,
+                "GITHUB_SHA": "9" * 40, "PUBLISH_OPERATION": "plan-migration", "VERIFY_WEB": "yes",
+                "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture", "GITHUB_OUTPUT": str(output),
+            }
+            args = ["bash", "scripts/azure/publish-images.sh", "migration-plan-candidate"]
+            for run, overrides in ((pin["run"], {"VERIFY_WEB": "no"}),
+                                   (pin["run"], {"PUBLISH_OPERATION": "apply-migration"}),
+                                   ("123", {})):
+                result = subprocess.run(args + [run], cwd=REPO, env=env | overrides, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0, (run, overrides, result.stdout, result.stderr))
+                self.assertFalse(output.exists())
+            result = subprocess.run(args + [pin["run"]], cwd=REPO, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(output.read_text(), f"api={pin['api']}\nweb={pin['web']}\n")
 
     def test_rollback_lookup_authenticates_and_requires_a_successful_source_run(self):
         digest = "sha256:" + "a" * 64
