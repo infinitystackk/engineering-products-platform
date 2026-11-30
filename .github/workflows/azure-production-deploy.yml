@@ -235,6 +235,8 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
       AZURE_CORE_OUTPUT: none
+      # The recovery job removes its private CLI profile after the snapshot.
+      AZURE_LOGIN_POST_CLEANUP: "false"
       AZURE_STATE_ACCOUNT: tfstaterk
       AZURE_STATE_CONTAINER: tfstate
       TF_VAR_resource_group: engineerings-product-platform-rg
@@ -254,6 +256,24 @@ jobs:
           umask 077
           config="$(mktemp -d "$RUNNER_TEMP/foundation-recovery-az.XXXXXXXX")"
           printf 'AZURE_CONFIG_DIR=%s\n' "$config" >> "$GITHUB_ENV"
+          # On this Mac, IPv6 to Entra stalls before the token endpoint responds.
+          # Keep the workaround local to this job and retain normal TLS validation.
+          mkdir "$config/bin"
+          cat > "$config/bin/az" <<'AZ_WRAPPER'
+          #!/bin/bash
+          set -eu
+          export PYTHONPATH=/opt/homebrew/Caskroom/azure-cli/2.93.0/libexec/lib/python3.14/site-packages
+          exec /opt/homebrew/bin/python3.14 -s -c '
+          import runpy
+          import socket
+          from urllib3.util import connection
+
+          connection.allowed_gai_family = lambda: socket.AF_INET
+          runpy.run_module("azure.cli", run_name="__main__")
+          ' "$@"
+          AZ_WRAPPER
+          chmod 700 "$config/bin/az"
+          printf '%s\n' "$config/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
