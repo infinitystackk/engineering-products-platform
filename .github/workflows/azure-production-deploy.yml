@@ -53,6 +53,8 @@ jobs:
       - name: Reuse an existing successful publication for this commit
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_OPERATION: ${{ inputs.operation }}
+          AZURE_SOLO_PUBLISH_ENABLED: ${{ vars.AZURE_SOLO_PUBLISH_ENABLED }}
         run: |
           bash scripts/azure/check-production.sh --verify-protection
           bash scripts/azure/check-application-run.sh unused-publish
@@ -117,6 +119,8 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
+      PUBLISH_OPERATION: ${{ inputs.operation }}
+      AZURE_SOLO_PUBLISH_ENABLED: ${{ inputs.operation == 'publish' && vars.AZURE_SOLO_PUBLISH_ENABLED || '' }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.TENANT_ID }}

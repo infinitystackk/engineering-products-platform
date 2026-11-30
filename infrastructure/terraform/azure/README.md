@@ -117,6 +117,12 @@ Set `AZURE_DATABASE_ADMIN_PASSWORD` as a protected environment secret. The found
 | Storage publisher | Blob Data Reader on quarantine and Blob Data Contributor on published. It has no assignment to API or worker workloads. |
 | Secret operators | Secrets Officer on each application vault. Azure Monitor uses its service-native integration and email action group. |
 
+### Standing solo image publication
+
+To authorize standing solo image publication, a repository administrator sets the repository Actions variable `AZURE_SOLO_PUBLISH_ENABLED` to `true`. This permits GitHub account ID `72733112` to start fresh manual `publish` runs from the current protected `main` commit. It has no automatic expiry. Remove the variable or set it to `false` to revoke authorization for future runs. Cancel any in-flight solo run separately if access must end immediately.
+
+Keep the exact `main`-only production deployment branch policy and existing OIDC configuration. If a required-reviewer rule is configured, the guard still requires independent approval. The standing policy never authorizes migration, release, rollback, or Terraform operations. Review the run and both signed digests before any separately approved deployment.
+
 ## Plan, apply and release
 
 1. Run **Azure Terraform validation** and review its result and the application validation jobs. Dispatch **Azure Terraform plan** for `foundation`. Once the plan and cost are approved, dispatch **Azure Terraform foundation apply** from protected `main`. That workflow calculates a fresh plan, rejects deletes and replacements, and applies the local saved plan in the same approved job. Plan files are never published as artifacts.
