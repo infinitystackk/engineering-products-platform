@@ -117,14 +117,6 @@ Set `AZURE_DATABASE_ADMIN_PASSWORD` as a protected environment secret. The found
 | Storage publisher | Blob Data Reader on quarantine and Blob Data Contributor on published. It has no assignment to API or worker workloads. |
 | Secret operators | Secrets Officer on each application vault. Azure Monitor uses its service-native integration and email action group. |
 
-### Temporary one-time image publication
-
-Independent approval remains the default. The temporary exception is available only with no required-reviewer rule configured, a protected `main`, and the exact `main`-only production branch policy. It is restricted to GitHub account ID `72733112`, a fresh manual `publish` run, and an expiry of `2026-12-01T00:00:00Z`.
-
-After the exception code merges, separately approve the final `main` SHA before setting the repository Actions variable `SOLO_PUBLISH_APPROVED_SHA` to that exact SHA. Leave it unset until approval. It is not a workflow input. The claim job must atomically create `refs/tags/azure-solo-publish-20261201T000000Z` before the build can start. A failed build or publish consumes the attempt. The production job verifies the claim for its run and repeats the existing GitHub OIDC check before login. The push step rechecks the expiry and marker before uploading.
-
-After the attempt, remove `SOLO_PUBLISH_APPROVED_SHA` under **Settings → Secrets and variables → Actions → Variables**, then merge a change removing the solo claim job, guard path, helper, and this runbook section. Keep the marker tag and run logs. Do not delete, move, or reuse the marker. A retry requires a new explicitly approved exception. Migration, release, rollback, and Terraform still use their existing approval paths.
-
 ## Plan, apply and release
 
 1. Run **Azure Terraform validation** and review its result and the application validation jobs. Dispatch **Azure Terraform plan** for `foundation`. Once the plan and cost are approved, dispatch **Azure Terraform foundation apply** from protected `main`. That workflow calculates a fresh plan, rejects deletes and replacements, and applies the local saved plan in the same approved job. Plan files are never published as artifacts.
