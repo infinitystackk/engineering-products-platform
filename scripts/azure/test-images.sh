@@ -40,6 +40,22 @@ docker run -d --name azure-test-web --network azure-image-tests -p 127.0.0.1:310
 bash scripts/azure/smoke.sh http://127.0.0.1:3100
 
 docker run -d --name azure-test-unconfigured --network azure-image-tests -p 127.0.0.1:3101:3000 marketplace/web:build
-status="$(curl --silent --show-error --retry-connrefused --retry 10 --max-time 10 \
-  --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3101/api/platform/status)"
-[[ "$status" == 503 ]]
+# A published Docker port can briefly reset connections before Node is ready.
+for attempt in {1..15}; do
+  if status="$(curl --silent --show-error --max-time 3 \
+    --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3101/api/platform/status)"; then
+    if [[ "$status" == 503 ]]; then
+      echo 'Unconfigured storefront returned the expected HTTP 503.'
+      exit 0
+    fi
+    echo "Unconfigured storefront returned HTTP $status; expected HTTP 503." >&2
+    exit 1
+  fi
+  if [[ "$(docker inspect --format '{{.State.Running}}' azure-test-unconfigured)" != true ]]; then
+    echo 'Unconfigured storefront container exited before the status check.' >&2
+    exit 1
+  fi
+  sleep 1
+done
+echo 'Unconfigured storefront did not respond before the startup deadline.' >&2
+exit 1
