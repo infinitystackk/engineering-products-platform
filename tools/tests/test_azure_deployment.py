@@ -24,6 +24,51 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_recovery_login_timeout_and_diagnostics_are_isolated(self):
+        workflow = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        other, recovery = workflow.split("\n  foundation-recovery:\n")
+        self.assertIn("inputs.operation == 'inspect-foundation-recovery'", recovery)
+        self.assertIn("inputs.operation != 'inspect-foundation-recovery'", other)
+        self.assertNotIn("id: recovery-login", other)
+        self.assertRegex(recovery, r"id: recovery-login\n +timeout-minutes: 2\n +uses: azure/login@")
+        self.assertIn("always() && steps.recovery-login-context.outcome == 'success'", recovery)
+        self.assertIn("success() && steps.recovery-login.outcome == 'success'", recovery)
+        self.assertNotIn("continue-on-error", recovery)
+
+        def shell(name):
+            step = recovery.split(f"- name: {name}\n", 1)[1].split("      - ", 1)[0]
+            return "\n".join(line[10:] for line in step.split("        run: |\n")[1].splitlines())
+
+        context = shell("Record recovery login context")
+        outcome = shell("Report recovery login outcome")
+        with TemporaryDirectory() as directory:
+            temp = Path(directory)
+            az = temp / "az"
+            az.write_text("#!/bin/bash\nprintf '2.93.0\\n'\nprintf 'private-diagnostic\\n' >&2\n")
+            az.chmod(0o700)
+            env = dict(os.environ, PATH=f"{temp}:{os.environ['PATH']}",
+                       GITHUB_OUTPUT=str(temp / "outputs"), RUNNER_OS="macOS", RUNNER_ARCH="ARM64",
+                       ACTIONS_ID_TOKEN_REQUEST_URL="private-url")
+            for token in ("", "private-token"):
+                result = subprocess.run(["bash", "-e", "-c", context], text=True,
+                                        capture_output=True,
+                                        env=env | {"ACTIONS_ID_TOKEN_REQUEST_TOKEN": token})
+                self.assertEqual(result.returncode, 0 if token else 1)
+                self.assertIn(f"request available: {str(bool(token)).lower()}", result.stdout)
+                self.assertNotIn("private-", result.stdout + result.stderr)
+            self.assertIn("Azure CLI version: 2.93.0", result.stdout)
+            self.assertIn("Recovery login start:", result.stdout)
+            started = (temp / "outputs").read_text().strip().split("=", 1)[1]
+            for status in ("success", "failure", "cancelled"):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", outcome], check=True, text=True, capture_output=True,
+                    env=env | {"LOGIN_OUTCOME": status, "LOGIN_START_EPOCH": started},
+                )
+                self.assertIn("Recovery login end:", result.stdout)
+                self.assertRegex(result.stdout, r"Recovery login elapsed: \d+ seconds")
+                expected = "failed" if status == "failure" else status
+                self.assertIn(f"Recovery login status: {expected}", result.stdout)
+
     def test_federation_and_state_are_isolated(self):
         bootstrap = (AZURE / "bootstrap/main.tf").read_text()
         resources = re.findall(r'^resource "([^"]+)"', bootstrap, re.MULTILINE)

@@ -259,12 +259,61 @@ jobs:
           persist-credentials: false
       - run: bash scripts/azure/check-production.sh
       - run: python3 scripts/azure/check-oidc.py
-      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+      - name: Record recovery login context
+        id: recovery-login-context
+        shell: bash
+        run: |
+          printf 'Runner OS: %s; architecture: %s\n' "$RUNNER_OS" "$RUNNER_ARCH"
+          if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]]; then
+            echo 'GitHub OIDC request available: true'
+          else
+            echo 'GitHub OIDC request available: false'
+            exit 1
+          fi
+          python3 - <<'PYTHON'
+          import re
+          import subprocess
+
+          version = "unavailable"
+          try:
+              result = subprocess.run(
+                  ["az", "version", "--query", '"azure-cli"', "--output", "tsv"],
+                  capture_output=True, text=True, timeout=15, check=True,
+              )
+              candidate = result.stdout.strip()
+              if re.fullmatch(r"[0-9]{1,4}(?:\.[0-9]{1,4}){2}", candidate):
+                  version = candidate
+          except (OSError, subprocess.SubprocessError):
+              pass
+          print("Azure CLI version:", version)
+          PYTHON
+          printf 'Recovery login start: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          printf 'start_epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Exchange recovery OIDC token
+        id: recovery-login
+        timeout-minutes: 2
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
         with:
           client-id: ${{ env.ARM_CLIENT_ID }}
           tenant-id: ${{ env.ARM_TENANT_ID }}
           subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+      - name: Report recovery login outcome
+        if: ${{ always() && steps.recovery-login-context.outcome == 'success' }}
+        shell: bash
+        env:
+          LOGIN_OUTCOME: ${{ steps.recovery-login.outcome }}
+          LOGIN_START_EPOCH: ${{ steps.recovery-login-context.outputs.start_epoch }}
+        run: |
+          printf 'Recovery login end: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          printf 'Recovery login elapsed: %s seconds\n' "$(( $(date +%s) - LOGIN_START_EPOCH ))"
+          case "$LOGIN_OUTCOME" in
+            success) echo 'Recovery login status: success' ;;
+            failure) echo 'Recovery login status: failed (action error or step timeout)' ;;
+            cancelled) echo 'Recovery login status: cancelled (step timeout or job cancellation)' ;;
+            *) echo 'Recovery login status: did not complete' ;;
+          esac
       - name: Verify state and retain a private backup on the runner
+        if: ${{ success() && steps.recovery-login.outcome == 'success' }}
         run: python3 scripts/azure/verify-foundation-snapshot.py
       - name: Remove isolated Azure CLI session
         if: always()
