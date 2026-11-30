@@ -295,6 +295,7 @@ class ProductionGate(unittest.TestCase):
             mock.write_text(
                 '#!/bin/bash\n[[ "$*" == *"Authorization: Bearer fixture"* ]] || exit 22\ncase "${!#}" in\n'
                 '  */approvals) echo "$APPROVALS";;\n'
+                '  */branches/main) echo "$MAIN_BRANCH";;\n'
                 '  *branch-policies*) echo "$BRANCH_POLICY";;\n'
                 '  */production) echo "$ENVIRONMENT_POLICY";;\n'
                 '  *) exit 22;;\nesac\n'
@@ -309,6 +310,11 @@ class ProductionGate(unittest.TestCase):
                 "GITHUB_RUN_ID": "123",
                 "GITHUB_RUN_ATTEMPT": "1",
                 "GITHUB_ACTOR": "requester",
+                "GITHUB_ACTOR_ID": "72733112",
+                "GITHUB_SHA": "a" * 40,
+                "GITHUB_WORKFLOW_REF": "infinitystackk/engineering-products-platform/.github/workflows/azure-production-deploy.yml@refs/heads/main",
+                "PUBLISH_OPERATION": "publish",
+                "MAIN_BRANCH": json.dumps({"protected": True, "commit": {"sha": "a" * 40}}),
                 "GITHUB_API_URL": "https://api.github.com",
                 "ENVIRONMENT_POLICY": json.dumps(environment),
                 "BRANCH_POLICY": json.dumps(branch),
@@ -322,8 +328,26 @@ class ProductionGate(unittest.TestCase):
             ):
                 env[key] = "fixture"
 
+            solo = {
+                "ENVIRONMENT_POLICY": json.dumps(environment | {"protection_rules": []}),
+                "APPROVALS": "[]",
+                "AZURE_SOLO_PUBLISH_ENABLED": "true",
+            }
             cases = [
                 ("protected run", {}, True),
+                ("authorized solo publish", solo, True),
+                ("solo disabled", solo | {"AZURE_SOLO_PUBLISH_ENABLED": "false"}, False),
+                ("solo wrong actor", solo | {"GITHUB_ACTOR_ID": "0"}, False),
+                ("solo wrong workflow", solo | {"GITHUB_WORKFLOW_REF": "other-workflow"}, False),
+                ("solo wrong commit", solo | {"GITHUB_SHA": "b" * 40}, False),
+                ("solo wrong run attempt", solo | {"GITHUB_RUN_ATTEMPT": "2"}, False),
+                ("solo wrong event", solo | {"GITHUB_EVENT_NAME": "push"}, False),
+                ("solo wrong ref", solo | {"GITHUB_REF": "refs/heads/feature"}, False),
+                ("solo wrong branch policy", solo | {"BRANCH_POLICY": '{"total_count":0}'}, False),
+                ("solo missing oidc", solo | {"ACTIONS_ID_TOKEN_REQUEST_TOKEN": ""}, False),
+                ("existing reviewer gate with solo enabled", {"AZURE_SOLO_PUBLISH_ENABLED": "true", "APPROVALS": "[]"}, False),
+                *((operation, solo | {"PUBLISH_OPERATION": operation}, False) for operation in
+                  ("plan-migration", "apply-migration", "plan-release", "apply-release", "rollback", "apply")),
                 ("no approval", {"APPROVALS": "[]"}, False),
                 ("only self-approval", {"GITHUB_ACTOR": "Reviewer"}, False),
                 ("second attempt", {"GITHUB_RUN_ATTEMPT": "2"}, False),
