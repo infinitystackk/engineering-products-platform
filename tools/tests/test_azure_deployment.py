@@ -159,6 +159,16 @@ esac
                     )
                     self.assertEqual(result.returncode, expected, result.stderr)
 
+    def test_web_runtime_copies_node_without_package_managers(self):
+        dockerfile = (WEB / "Dockerfile").read_text()
+        self.assertIn("ARG ALPINE_VERSION=3.24", dockerfile)
+        self.assertIn("FROM node:22-alpine${ALPINE_VERSION} AS build", dockerfile)
+        runtime = dockerfile.split("FROM alpine:${ALPINE_VERSION} AS runtime\n", 1)[1]
+        self.assertIn("COPY --from=build /usr/local/bin/node /usr/local/bin/node", runtime)
+        self.assertIn("! command -v npm && ! command -v yarn", runtime)
+        self.assertNotIn("/usr/local/lib/node_modules", runtime)
+        self.assertIn('CMD ["node", "server.js"]', runtime)
+
     def test_web_docker_build_includes_catalogue_manifest(self):
         manifest = "products/ai-data/engineering-ai-data/PRODUCT.json"
         dockerfile = (WEB / "Dockerfile").read_text()

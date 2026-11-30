@@ -352,3 +352,5 @@ The application workflow and production OIDC checks now target the organization 
 The one-time publish attempt 46328321739 built the API image and stopped before publication when the storefront Docker context omitted the AI & Data manifest. The Azure and demo builds now use a restricted repository-root context. The consumed activation variable was removed and the marker was retained.
 
 Publication run 46329794780 passed the standing solo guard and built both images. The unconfigured storefront smoke probe was rejected by a connection reset during startup. The probe now retries transport failures while the container is running and still requires HTTP 503. The corrected container smoke check has not run on GitHub.
+
+Publication run 46330364960 built both images and passed the runtime smoke checks. Trivy blocked the web image with ten high-severity Node package findings. The web image now copies the Node executable and standalone application into a matching clean Alpine runtime without package managers. Trivy remains a blocking gate. The final image scan must be verified in a fresh publish run.
