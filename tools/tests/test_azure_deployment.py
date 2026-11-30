@@ -286,6 +286,32 @@ class ProductionGate(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode == 0, passes, result.stderr)
 
+    def test_terraform_plan_errors_preserve_diagnostics_without_provider_values(self):
+        def diagnostic(summary, detail, address=None, filename=None):
+            return {"type": "diagnostic", "diagnostic": {
+                "severity": "error", "summary": summary, "detail": detail,
+                "address": address, "range": {"filename": filename, "start": {"line": 3}},
+            }}
+
+        records = [
+            diagnostic("Resource lookup failed", "ResourceNotFound confidential-value",
+                       "data.azurerm_container_app_environment.marketplace", "foundation.tf"),
+            diagnostic("Read failed", "AuthorizationFailed confidential-value", "confidential-value", "/secret/path.tf"),
+            diagnostic("Error acquiring the state lock", "confidential-lock-id"),
+            diagnostic("confidential-summary", "confidential-value"),
+        ]
+        result = subprocess.run(
+            ["jq", "-Rr", "-f", "scripts/azure/plan-errors.jq"], cwd=REPO,
+            input="invalid JSON\n" + "\n".join(map(json.dumps, records)) + "\n",
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(result.stdout.splitlines(), [
+            "Terraform plan error: not found at data.azurerm_container_app_environment.marketplace (foundation.tf:3)",
+            "Terraform plan error: access denied",
+            "Terraform plan error: state lock",
+            "Terraform plan error: unclassified diagnostic",
+        ])
+
     def test_reviewed_application_apply_binds_plan_state_and_candidate(self):
         lineage = "823bcc64-360c-83fd-a5ed-08788892e450"
         with TemporaryDirectory() as directory:
