@@ -46,6 +46,31 @@ fi
   "-backend-config=container_name=$AZURE_STATE_CONTAINER" \
   "-backend-config=key=$stack.tfstate" >&2
 
+inspect_migration_dependencies() {
+  [[ -n "${ARM_SUBSCRIPTION_ID:-}" && -n "${TF_VAR_resource_group:-}" && -n "${TF_VAR_name_prefix:-}" ]] || return 0
+  local scope="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$TF_VAR_resource_group/providers"
+  local prefix="$TF_VAR_name_prefix" dependency label resource result
+  for dependency in \
+    "Container Apps environment|Microsoft.App/managedEnvironments/$prefix-apps" \
+    "PostgreSQL server|Microsoft.DBforPostgreSQL/flexibleServers/$prefix-pg" \
+    "Container Registry|Microsoft.ContainerRegistry/registries/${prefix}acr" \
+    "Migration Key Vault|Microsoft.KeyVault/vaults/$prefix-migration-kv" \
+    "Migration managed identity|Microsoft.ManagedIdentity/userAssignedIdentities/$prefix-migration"; do
+    label="${dependency%%|*}"
+    resource="${dependency#*|}"
+    if az resource show --ids "$scope/$resource" --query id -o tsv --only-show-errors > /dev/null 2>"$scratch/arm-error"; then
+      result=present
+    elif grep -Eiq 'AuthorizationFailed|Forbidden|AccessDenied' "$scratch/arm-error"; then
+      result='access denied'
+    elif grep -Eiq 'ResourceNotFound|ParentResourceNotFound|ResourceGroupNotFound|status code: 404' "$scratch/arm-error"; then
+      result='not found'
+    else
+      result='could not be verified'
+    fi
+    printf 'Migration dependency: %s · %s\n' "$label" "$result" >&2
+  done
+}
+
 case "$operation" in
   review|apply-reviewed)
     "${tf[@]}" state pull > "$scratch/state.json"
@@ -66,6 +91,10 @@ case "$operation" in
     }
     check_state < "$scratch/state.json"
     if ! "${tf[@]}" plan -json -input=false -lock-timeout=120s -out="$scratch/review.tfplan" > "$scratch/plan.log" 2>&1; then
+      jq -Rr -f scripts/azure/plan-errors.jq "$scratch/plan.log" >&2
+      if [[ "$stack" == migration && "$operation" == review ]]; then
+        inspect_migration_dependencies
+      fi
       echo "Terraform planning failed for $stack. Input values and raw provider diagnostics were withheld." >&2
       exit 1
     fi
