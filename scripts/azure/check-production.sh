@@ -25,24 +25,33 @@ if ! github_get "$endpoint/deployment-branch-policies?per_page=100" |
   echo 'The production environment must allow only the main branch.' >&2
   exit 1
 fi
-solo_publish=false
+solo_authorized=false
 if ! jq -e 'any(.protection_rules[];
     .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'   <<< "$environment" >/dev/null; then
-  if [[ "${AZURE_SOLO_PUBLISH_ENABLED:-}" != true || "${PUBLISH_OPERATION:-}" != publish ||
-        "${GITHUB_ACTOR_ID:-}" != 72733112 ||
+  if [[ "${GITHUB_ACTOR_ID:-}" != 72733112 ||
         "${GITHUB_WORKFLOW_REF:-}" != "$GITHUB_REPOSITORY/.github/workflows/azure-production-deploy.yml@refs/heads/main" ]] ||
     ! jq -e 'all(.protection_rules[]; .type != "required_reviewers")' <<< "$environment" >/dev/null; then
-    echo 'Production requires independent approval unless the authorized solo publisher starts a publish run.' >&2
+    echo 'Production requires a valid independent approval or an authorized solo operation.' >&2
     exit 1
   fi
+  case "${PUBLISH_OPERATION:-}" in
+    publish)
+      [[ "${AZURE_SOLO_PUBLISH_ENABLED:-}" == true ]] || { echo 'Standing solo publication is disabled.' >&2; exit 1; }
+      ;;
+    plan-migration)
+      [[ -z "${1:-}" ]] || { echo 'Solo migration planning requires the production job.' >&2; exit 1; }
+      python3 scripts/azure/check-solo-migration-plan.py
+      ;;
+    *) echo 'No solo authorization for this production operation.' >&2; exit 1 ;;
+  esac
   if [[ ! "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]] ||
     ! github_get "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/branches/main" |
       jq -e --arg sha "$GITHUB_SHA" '.protected == true and .commit.sha == $sha' >/dev/null; then
-    echo 'Solo publication requires the current protected main commit.' >&2
+    echo 'Solo authorization requires the current protected main commit.' >&2
     exit 1
   fi
-  solo_publish=true
-  echo 'Standing solo policy permits image publication by GitHub account 72733112.'
+  solo_authorized=true
+  printf 'Solo authorization permits %s by GitHub account 72733112.\n' "$PUBLISH_OPERATION"
 fi
 [[ "${1:-}" != --verify-protection ]] || exit 0
 
@@ -53,7 +62,7 @@ fi
 : "${AZURE_STATE_ACCOUNT:?missing state account}" "${AZURE_STATE_CONTAINER:?missing state container}"
 : "${TF_VAR_resource_group:?missing deployment resource group}" "${TF_VAR_name_prefix:?missing resource prefix}"
 
-[[ "$solo_publish" == false ]] || exit 0
+[[ "$solo_authorized" == false ]] || exit 0
 
 # Verify a recorded approval, including when an administrator can bypass GitHub's waiting screen.
 github_get "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |

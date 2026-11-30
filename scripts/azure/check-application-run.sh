@@ -24,21 +24,27 @@ case "${1:?operation required}" in
       exit 1
     fi
     ;;
-  published|migrated)
+  published|published-migration-plan|migrated)
     [[ "${CANDIDATE_RUN:-}" =~ ^[0-9]+$ ]] || { echo 'Provide the candidate publication run ID.' >&2; exit 1; }
     run="$CANDIDATE_RUN"
     title="Azure app publish"
+    source_sha="$GITHUB_SHA"
+    if [[ "$1" == published-migration-plan ]]; then
+      [[ "${PUBLISH_OPERATION:-}" == plan-migration ]] || exit 2
+      source_sha="$(jq -er --arg run "$run" 'select(.run == $run) | .commit | select(test("^[0-9a-f]{40}$"))' \
+        scripts/azure/migration-plan-candidate.json)"
+    fi
     if [[ "$1" == migrated ]]; then
       [[ "${MIGRATION_RUN:-}" =~ ^[0-9]+$ ]] || { echo 'Provide the successful migration run ID.' >&2; exit 1; }
       run="$MIGRATION_RUN"
       title="Azure app apply-migration candidate $CANDIDATE_RUN"
     fi
     github_get "runs/$run" |
-      jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg path "$workflow" --arg title "$title" '
+      jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$source_sha" --arg path "$workflow" --arg title "$title" '
         .conclusion == "success" and .run_attempt == 1 and .event == "workflow_dispatch"
         and .head_branch == "main" and .head_sha == $sha and .head_repository.full_name == $repo
         and .path == $path and .display_title == $title' >/dev/null || {
-      echo "Run $run did not prove $title for this exact main commit." >&2
+      echo "Run $run did not prove $title for the expected source commit." >&2
       exit 1
     }
     ;;

@@ -123,6 +123,14 @@ To authorize standing solo image publication, a repository administrator sets th
 
 Keep the exact `main`-only production deployment branch policy and existing OIDC configuration. If a required-reviewer rule is configured, the guard still requires independent approval. The standing policy never authorizes migration, release, rollback, or Terraform operations. Review the run and both signed digests before any separately approved deployment.
 
+### Time-limited solo migration planning
+
+A separate solo authorization can run only `plan-migration` from the current protected `main` commit, through a fresh manual dispatch by GitHub account ID `72733112`. Leave the repository Actions variable `AZURE_SOLO_MIGRATION_PLAN` unset until the final `main` SHA and UTC expiry are explicitly approved. Then set its value to JSON with exactly two fields, `{"sha":"<approved main SHA>","expires_utc":"<YYYY-MM-DDTHH:MM:SSZ>"}`. The deadline must be within 24 hours of execution. An existing required-reviewer rule still controls approval.
+
+Use candidate run `46332699869`. The workflow verifies its original source commit and checks the two pinned ACR digests and their signing attestations. It can use this candidate after the workflow changes without rebuilding or trusting mutable tags. It generates a migration Terraform plan and fingerprint. On the first plan Terraform may initialize an empty `migration.tfstate` key in the existing backend. It does not apply the migration plan, start a job, or touch foundation state.
+
+Remove `AZURE_SOLO_MIGRATION_PLAN` after reviewing the plan or to revoke it for future runs. Cancel an in-flight run separately if necessary. Migration Apply and release retain their existing approval and candidate checks and require separate authorization.
+
 ## Plan, apply and release
 
 1. Run **Azure Terraform validation** and review its result and the application validation jobs. Dispatch **Azure Terraform plan** for `foundation`. Once the plan and cost are approved, dispatch **Azure Terraform foundation apply** from protected `main`. That workflow calculates a fresh plan, rejects deletes and replacements, and applies the local saved plan in the same approved job. Plan files are never published as artifacts.
