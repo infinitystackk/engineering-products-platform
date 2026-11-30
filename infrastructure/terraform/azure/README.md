@@ -31,7 +31,7 @@ GitHub-hosted runners need HTTPS access to GitHub, Terraform providers, Microsof
 
 Protect remote `main` and create the `production` environment with the single selected branch `main`, independent required reviewers, self-review prevention and administrator bypass disabled. Confirm the GitHub plan supports required reviewers for private repositories. The production gate and rollback lookup use the short-lived job token with `actions: read`. The Azure-authenticated jobs also need `contents: read` and `id-token: write`. Dispatch a fresh run for each attempt. [GitHub environment protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
-For application deployment, confirm the existing Entra application identified by `CLIENT_ID` trusts the GitHub issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`, and the exact immutable production subject `repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production`. Set `AZURE_OIDC_SUBJECT` in GitHub production to the verified subject. The production job checks the protected environment and records its approval before exchanging the token for Azure access. Review any federation mismatch with the identity administrator before making changes. [GitHub OIDC subject reference](https://docs.github.com/en/actions/reference/security/oidc)
+For application deployment, confirm the existing Entra application identified by `CLIENT_ID` trusts the GitHub issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`, and the exact immutable production subject `repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production`. The application workflow pins this public subject and compares it with the GitHub token claim. It requires no separate subject secret or variable. The production job checks the protected environment and records its approval before exchanging the token for Azure access. Review any federation mismatch with the identity administrator before making changes. [GitHub OIDC subject reference](https://docs.github.com/en/actions/reference/security/oidc)
 
 ## Bootstrap plan after approval
 
@@ -99,7 +99,6 @@ Keep the existing `CLIENT_ID`, `TENANT_ID`, and `SUBSCRIPTION_ID` GitHub secrets
 | `AZURE_DATABASE_ADMIN_LOGIN` | Approved PostgreSQL administrator login. |
 | `AZURE_DATABASE_PASSWORD_VERSION` | Start at 1 and increment when rotating the administrator password through foundation apply. |
 | `AZURE_ALERT_EMAIL` | Operations and budget alert address. |
-| `AZURE_OIDC_SUBJECT` | Exact reviewed production subject on the existing Entra federated credential. |
 | `AZURE_MONTHLY_BUDGET` | Approved monthly amount in the subscription billing currency. |
 | `AZURE_DATABASE_OPERATOR_CIDRS` | Optional approved private operator routes as a JSON list of CIDRs. The default is empty. |
 | `AZURE_BUDGET_START_DATE` | Approved start date at the first day of a month, midnight UTC. |

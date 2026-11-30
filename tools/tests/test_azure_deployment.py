@@ -142,6 +142,11 @@ class DeploymentContracts(unittest.TestCase):
         triggers = deploy.split("\non:\n", 1)[1].split("\n\n", 1)[0]
         self.assertEqual(re.findall(r"(?m)^  (\w+):", triggers), ["workflow_dispatch"])
         self.assertIn("check-production.sh --verify-protection", deploy)
+        self.assertIn(
+            "EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/"
+            "engineering-products-platform@1448161197:environment:production", deploy,
+        )
+        self.assertNotIn("vars.AZURE_OIDC_SUBJECT", deploy)
         self.assertIn("check-application-run.sh unused-publish", deploy)
         self.assertIn("check-application-run.sh migrated", deploy)
         self.assertIn("publish-images.sh candidate", deploy)
