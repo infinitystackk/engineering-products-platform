@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Publish images or review/apply one application stack
+        description: Publish images, inspect foundation recovery, or review/apply one application stack
         type: choice
-        options: [publish, plan-migration, apply-migration, plan-release, apply-release]
+        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery]
         required: true
       candidate_run:
         description: Successful image publication run ID for this exact main commit
@@ -108,7 +108,7 @@ jobs:
           retention-days: 2
 
   production:
-    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
@@ -216,3 +216,59 @@ jobs:
         env:
           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
         run: bash scripts/azure/publish-images.sh record
+
+  foundation-recovery:
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'inspect-foundation-recovery'
+    runs-on: [self-hosted, macOS, azure-terraform]
+    environment: production
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH_OPERATION: inspect-foundation-recovery
+      AZURE_FOUNDATION_RECOVERY_SHA: ${{ vars.AZURE_FOUNDATION_RECOVERY_SHA }}
+      EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
+      ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+      AZURE_CORE_OUTPUT: none
+      AZURE_STATE_ACCOUNT: tfstaterk
+      AZURE_STATE_CONTAINER: tfstate
+      TF_VAR_resource_group: engineerings-product-platform-rg
+      TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+    steps:
+      - name: Require the approved recovery SHA on the Mac runner
+        run: |
+          [[ "$RUNNER_NAME" == engineering-products-mac && "$AZURE_FOUNDATION_RECOVERY_SHA" == "$GITHUB_SHA" ]]
+          for process in terraform tofu; do
+            if pgrep -x "$process" >/dev/null; then
+              echo "Local $process process detected; stop recovery inspection."
+              exit 1
+            else
+              [[ "$?" == 1 ]] || exit 1
+            fi
+          done
+          umask 077
+          config="$(mktemp -d "$RUNNER_TEMP/foundation-recovery-az.XXXXXXXX")"
+          printf 'AZURE_CONFIG_DIR=%s\n' "$config" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash scripts/azure/check-production.sh
+      - run: python3 scripts/azure/check-oidc.py
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+      - name: Verify state and retain a private backup on the runner
+        run: python3 scripts/azure/verify-foundation-snapshot.py
+      - name: Remove isolated Azure CLI session
+        if: always()
+        run: |
+          case "${AZURE_CONFIG_DIR:-}" in
+            "$RUNNER_TEMP"/foundation-recovery-az.*) rm -rf -- "$AZURE_CONFIG_DIR" ;;
+          esac
