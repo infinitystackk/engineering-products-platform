@@ -7,7 +7,7 @@ on:
       operation:
         description: Publish images, inspect foundation recovery, or review/apply one application stack
         type: choice
-        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery]
+        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery, plan-foundation-imports]
         required: true
       candidate_run:
         description: Successful image publication run ID for this exact main commit
@@ -108,7 +108,7 @@ jobs:
           retention-days: 2
 
   production:
-    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-imports' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
@@ -218,7 +218,7 @@ jobs:
         run: bash scripts/azure/publish-images.sh record
 
   foundation-recovery:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'inspect-foundation-recovery'
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-imports')
     runs-on: [self-hosted, macOS, azure-terraform]
     environment: production
     timeout-minutes: 10
@@ -228,7 +228,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      PUBLISH_OPERATION: inspect-foundation-recovery
+      PUBLISH_OPERATION: ${{ inputs.operation }}
       AZURE_FOUNDATION_RECOVERY_SHA: ${{ vars.AZURE_FOUNDATION_RECOVERY_SHA }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
@@ -333,8 +333,33 @@ jobs:
             *) echo 'Recovery login status: did not complete' ;;
           esac
       - name: Verify state and retain a private backup on the runner
-        if: ${{ success() && steps.recovery-login.outcome == 'success' }}
+        if: ${{ success() && steps.recovery-login.outcome == 'success' && inputs.operation == 'inspect-foundation-recovery' }}
         run: python3 scripts/azure/verify-foundation-snapshot.py
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        if: inputs.operation == 'plan-foundation-imports'
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - name: Review the eleven imports in an isolated copy
+        if: inputs.operation == 'plan-foundation-imports'
+        env:
+          ARM_USE_OIDC: "true"
+          ARM_USE_AZUREAD: "true"
+          TF_IN_AUTOMATION: "true"
+          TF_VAR_database_admin_password: ${{ secrets.AZURE_DATABASE_ADMIN_PASSWORD }}
+          TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
+          TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
+          TF_VAR_private_endpoint_cidr: ${{ vars.AZURE_PRIVATE_ENDPOINT_CIDR }}
+          TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
+          TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
+          TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
+          TF_VAR_database_sku: ${{ vars.AZURE_DATABASE_SKU }}
+          TF_VAR_database_admin_login: ${{ vars.AZURE_DATABASE_ADMIN_LOGIN }}
+          TF_VAR_database_password_version: ${{ vars.AZURE_DATABASE_PASSWORD_VERSION }}
+          TF_VAR_alert_email: ${{ vars.AZURE_ALERT_EMAIL }}
+          TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
+          TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
+        run: bash scripts/azure/plan-foundation-imports.sh
       - name: Remove isolated Azure CLI session
         if: always()
         run: |

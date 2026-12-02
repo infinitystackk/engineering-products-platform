@@ -42,7 +42,7 @@ if ! jq -e 'any(.protection_rules[];
       [[ -z "${1:-}" ]] || { echo 'Solo migration planning requires the production job.' >&2; exit 1; }
       python3 scripts/azure/check-solo-migration-plan.py
       ;;
-    inspect-foundation-recovery)
+    inspect-foundation-recovery|plan-foundation-imports)
       [[ -z "${1:-}" && "${AZURE_FOUNDATION_RECOVERY_SHA:-}" == "$GITHUB_SHA" ]] || {
         echo 'Read-only foundation recovery requires the approved main SHA.' >&2
         exit 1

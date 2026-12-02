@@ -24,6 +24,27 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_foundation_import_plan_rejects_mutations_and_wrong_ids(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        expected = guard["mappings"](AZURE / "foundation-import-review.tf.txt", "/scope")
+        changes = [
+            {"address": address, "mode": "managed",
+             "change": {"actions": ["no-op"], "importing": {"id": resource_id}}}
+            for address, resource_id in expected.items()
+        ]
+        with redirect_stdout(io.StringIO()):
+            guard["check"]({"resource_changes": changes, "complete": False}, expected)
+            for actions in (["create"], ["update"], ["delete"], ["delete", "create"]):
+                with self.assertRaises(ValueError):
+                    guard["check"]({"resource_changes": changes + [{
+                        "address": "unexpected", "mode": "managed", "change": {"actions": actions},
+                    }]}, expected)
+            bad = changes[0] | {"change": {"actions": ["no-op"], "importing": {"id": "/wrong"}}}
+            with self.assertRaises(ValueError):
+                guard["check"]({"resource_changes": [bad, *changes[1:]]}, expected)
+            with self.assertRaises(ValueError):
+                guard["check"]({"resource_changes": changes[:-1]}, expected)
+
     def test_snapshot_version_is_optional_but_must_agree_when_reported(self):
         verifier = runpy.run_path(str(REPO / "scripts/azure/verify-foundation-snapshot.py"))
         version = verifier["observed_version"]
