@@ -24,6 +24,22 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_import_diagnostics_report_attributes_without_values(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        resource = {"address": "example", "mode": "managed", "change": {
+            "actions": ["update"], "importing": {"id": "internal-id"},
+            "before": {"tags": {"name": "secret-before"}},
+            "after": {"tags": {"name": "secret-after"}},
+        }}
+        output = io.StringIO()
+        with redirect_stdout(output), self.assertRaises(ValueError):
+            guard["check"]({"resource_changes": [resource], "resource_drift": [resource]}, {})
+        entries = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([entry["source"] for entry in entries], ["proposed_change", "refresh_drift"])
+        self.assertTrue(all(entry["changed_attributes"] == ["tags"] for entry in entries))
+        self.assertNotIn("secret-", output.getvalue())
+        self.assertNotIn("internal-id", output.getvalue())
+
     def test_foundation_import_plan_rejects_mutations_and_wrong_ids(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
         expected = guard["mappings"](AZURE / "foundation-import-review.tf.txt", "/scope")
