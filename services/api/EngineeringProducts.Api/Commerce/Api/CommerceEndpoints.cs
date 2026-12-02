@@ -225,7 +225,14 @@ public static class CommerceEndpoints
         }
 
         var artifact = ProductArtifactStorage.Resolve(configuration, environment, eligible.Release.ArtifactRelativePath);
-        if (artifact is null || !await ProductArtifactStorage.VerifySha256Async(artifact, eligible.Release.ArtifactSha256, cancellationToken))
+        var isAzureBlob = artifact is not null && AzureBlobArtifactStorage.IsLocation(artifact);
+        var verifiedBlob = isAzureBlob
+            ? await AzureBlobArtifactStorage.OpenVerifiedReadAsync(artifact!, eligible.Release.ArtifactSha256, cancellationToken)
+            : null;
+        var verified = isAzureBlob ? verifiedBlob is not null
+            : artifact is not null && await ProductArtifactStorage.VerifySha256Async(
+                artifact, eligible.Release.ArtifactSha256, cancellationToken);
+        if (!verified)
         {
             db.AuditEvents.Add(new PlatformAuditEvent
             {
@@ -243,14 +250,25 @@ public static class CommerceEndpoints
             Action = "commerce.product-download", Target = eligible.Product.Slug,
             Outcome = "succeeded", CreatedAtUtc = DateTimeOffset.UtcNow
         });
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            if (verifiedBlob is not null) await verifiedBlob.DisposeAsync();
+            throw;
+        }
 
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.Pragma = "no-cache";
+        if (verifiedBlob is not null)
+            return Results.Stream(verifiedBlob, "application/zip", Path.GetFileName(artifact!),
+                enableRangeProcessing: false);
         var signedUrl = ProductArtifactStorage.CreateAuthorizedDownloadUrl(configuration, environment,
             eligible.Release.ArtifactRelativePath, TimeSpan.FromMinutes(2));
         if (signedUrl is not null) return Results.Redirect(signedUrl, permanent: false, preserveMethod: false);
-        var fileName = Path.GetFileName(artifact);
+        var fileName = Path.GetFileName(artifact!);
         var stream = await ProductArtifactStorage.OpenReadAsync(configuration, environment,
             eligible.Release.ArtifactRelativePath, cancellationToken);
         return stream is null

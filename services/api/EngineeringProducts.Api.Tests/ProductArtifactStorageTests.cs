@@ -11,6 +11,33 @@ namespace EngineeringProducts.Api.Tests;
 public sealed class ProductArtifactStorageTests
 {
     [Fact]
+    public async Task Azure_blob_uses_private_containers_and_fails_closed_without_an_account()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ProductRegistry:StorageProvider"] = "AzureBlob",
+            ["ProductRegistry:AzureBlobAccount"] = "engprodartifacts",
+        }).Build();
+        var environment = new TestEnvironment("/tmp/artifact-storage-test");
+        Assert.Equal("azureblob://engprodartifacts/quarantine/owner-artifacts/tenant/product/package.zip",
+            ProductArtifactStorage.Resolve(configuration, environment, "owner-artifacts/tenant/product/package.zip"));
+        Assert.Equal("azureblob://engprodartifacts/quarantine/validated-artifacts/product.zip",
+            ProductArtifactStorage.Resolve(configuration, environment, "validated-artifacts/product.zip"));
+        Assert.Equal("azureblob://engprodartifacts/published/delivery-products/product.zip",
+            ProductArtifactStorage.Resolve(configuration, environment, "delivery-products/product.zip"));
+        Assert.Null(ProductArtifactStorage.Resolve(configuration, environment, "owner-artifacts/tenant/../package.zip"));
+        Assert.Null(ProductArtifactStorage.Resolve(configuration, environment, "delivery-products/%2e%2e/package.zip"));
+        Assert.Null(ProductArtifactStorage.CreateAuthorizedDownloadUrl(configuration, environment,
+            "delivery-products/product.zip", TimeSpan.FromMinutes(1)));
+
+        configuration["ProductRegistry:AzureBlobAccount"] = null;
+        Assert.Null(ProductArtifactStorage.Resolve(configuration, environment, "delivery-products/product.zip"));
+        await using var source = new MemoryStream([1, 2, 3]);
+        await Assert.ThrowsAsync<IOException>(() => ProductArtifactStorage.StoreOwnerUploadAsync(
+            configuration, environment, Guid.NewGuid(), Guid.NewGuid(), source, CancellationToken.None));
+    }
+
+    [Fact]
     public void S3_resolution_maps_artifact_classes_to_private_prefixes_and_rejects_traversal()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
