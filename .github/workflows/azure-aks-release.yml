@@ -5,7 +5,7 @@ on:
       operation:
         description: Run one independently controlled AKS release stage
         type: choice
-        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, verify-aks-dns-tls, verify-aks-external]
+        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external]
         required: true
       migration_reviewed:
         description: Confirm private database readiness, migration compatibility, and recovery evidence
@@ -31,6 +31,7 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
+      AKS_RELEASE_APPROVED_SHA: ${{ vars.AKS_RELEASE_APPROVED_SHA }}
       PUBLISH_OPERATION: ${{ inputs.operation }}
       MIGRATION_REVIEWED: ${{ inputs.migration_reviewed }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
@@ -46,6 +47,7 @@ jobs:
       AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
       AKS_API_HOST: ${{ vars.AKS_API_HOST }}
       AKS_INGRESS_CLASS: ${{ vars.AKS_INGRESS_CLASS }}
+      AKS_TLS_CLUSTER_ISSUER: ${{ vars.AKS_TLS_CLUSTER_ISSUER }}
       AKS_TLS_SECRET: ${{ vars.AKS_TLS_SECRET }}
       TF_VAR_aks_node_cidr: ${{ vars.AKS_NODE_CIDR }}
       TF_VAR_aks_service_cidr: ${{ vars.AKS_SERVICE_CIDR }}
@@ -58,6 +60,11 @@ jobs:
       - name: Verify production protection and prepare a private CLI profile
         shell: bash
         run: |
+          [[ "${AKS_RELEASE_APPROVED_SHA:-}" =~ ^[a-f0-9]{40}$ &&
+             "$AKS_RELEASE_APPROVED_SHA" == "$GITHUB_SHA" ]] || {
+            echo 'AKS private operation requires its approved main commit.'
+            exit 1
+          }
           bash scripts/azure/check-production.sh
           python3 scripts/azure/check-oidc.py
           umask 077

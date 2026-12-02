@@ -217,12 +217,11 @@ resource "azurerm_role_assignment" "registry_push" {
 }
 
 resource "azurerm_role_assignment" "runtime_secrets" {
-  for_each                         = azurerm_key_vault.marketplace
-  scope                            = each.value.id
-  role_definition_name             = "Key Vault Secrets User"
-  principal_id                     = local.identity[each.key]
-  principal_type                   = "ServicePrincipal"
-  skip_service_principal_aad_check = true
+  for_each             = azurerm_key_vault.marketplace
+  scope                = each.value.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = local.identity[each.key]
+  principal_type       = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "publisher_quarantine" {

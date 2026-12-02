@@ -25,7 +25,7 @@ import {
 }
 
 import {
-  to = module.subnet_security["apps"].azurerm_network_security_group.subnet
+  to = azurerm_network_security_group.legacy_apps
   id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/networkSecurityGroups/engprod-apps-nsg"
 }
 

@@ -18,18 +18,81 @@ kube=(kubectl --request-timeout=12s --namespace "$namespace")
 
 case "$PUBLISH_OPERATION" in
   verify-aks-runner)
-    echo 'Private cluster API, Entra authentication and namespace read access verified.'
+    dns_private() {
+      python3 - "$1" <<'PYTHON'
+import ipaddress
+import socket
+import sys
+ranges = [ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+addresses = {ipaddress.ip_address(result[4][0]) for result in socket.getaddrinfo(sys.argv[1], None)}
+if not addresses or any(not any(ip in network for network in ranges) for ip in addresses):
+    sys.exit("Expected DNS to resolve only to private addresses")
+PYTHON
+    }
+    dns_private "$private_fqdn"
+    registry="$(az acr show --name "${TF_VAR_name_prefix}acr" -g "$TF_VAR_resource_group" \
+      --query loginServer --only-show-errors -o tsv)"
+    [[ "$registry" =~ ^[a-z0-9]+\.azurecr\.io$ ]]
+    [[ "$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+      "https://$registry/v2/")" == 401 ]]
+    for workload in api migration; do
+      host="$TF_VAR_name_prefix-$workload-kv.vault.azure.net"
+      dns_private "$host"
+      [[ "$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+        "https://$host/secrets?api-version=7.4")" == 401 ]]
+    done
+    postgres="$(az postgres flexible-server show -g "$TF_VAR_resource_group" \
+      -n "$TF_VAR_name_prefix-pg" --query fullyQualifiedDomainName -o tsv --only-show-errors)"
+    [[ "$postgres" =~ ^[a-z0-9.-]+\.postgres\.database\.azure\.com$ ]]
+    dns_private "$postgres"
+    timeout 12 openssl s_client -starttls postgres -connect "$postgres:5432" \
+      -servername "$postgres" -verify_hostname "$postgres" -verify_return_error -brief \
+      </dev/null >/dev/null 2>&1
+    echo 'Private AKS API, Entra namespace access, ACR HTTPS, private Key Vault DNS/HTTPS and PostgreSQL TLS verified from the runner.'
+    exit 0 ;;
+  configure-aks-tls)
+    [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
+    for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_TLS_SECRET" "$AKS_TLS_CLUSTER_ISSUER"; do
+      [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
+    done
+    "${kube[@]}" get clusterissuer "$AKS_TLS_CLUSTER_ISSUER" -o json | jq -e '
+      any(.status.conditions[]?; .type == "Ready" and .status == "True")
+      and (.spec.acme.solvers | length > 0)
+      and all(.spec.acme.solvers[]; .dns01 != null)
+    ' >/dev/null
+    jq -n --arg secret "$AKS_TLS_SECRET" --arg issuer "$AKS_TLS_CLUSTER_ISSUER" \
+      --arg web "$AKS_WEB_HOST" --arg api "$AKS_API_HOST" '
+      {apiVersion:"cert-manager.io/v1", kind:"Certificate", metadata:{name:"marketplace-ingress"},
+       spec:{secretName:$secret, issuerRef:{name:$issuer,kind:"ClusterIssuer",group:"cert-manager.io"},
+             dnsNames:[$web,$api]}}' |
+      "${kube[@]}" apply --server-side --field-manager=epp-ingress-tls -f -
+    "${kube[@]}" wait --for=condition=Ready certificate/marketplace-ingress --timeout=10m
+    echo 'The approved DNS-01 issuer has provisioned the marketplace TLS certificate.'
     exit 0 ;;
   verify-aks-dns-tls)
     [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
     "${kube[@]}" get ingressclass "$AKS_INGRESS_CLASS" -o name >/dev/null
+    expected="$( "${kube[@]}" get ingress marketplace -o json |
+      jq -ce '[.status.loadBalancer.ingress[]? | (.ip // .hostname)] | select(length > 0)')"
     for host in "$AKS_WEB_HOST" "$AKS_API_HOST"; do
       [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
       "${kube[@]}" get secret "$AKS_TLS_SECRET" -o jsonpath='{.data.tls\.crt}' |
         openssl base64 -d -A |
         openssl x509 -noout -checkend 86400 -checkhost "$host" |
         grep -F 'does match certificate' >/dev/null
-      getent ahosts "$host" >/dev/null
+      python3 - "$host" "$expected" <<'PYTHON'
+import json
+import socket
+import sys
+
+def resolve(host):
+    return {result[4][0] for result in socket.getaddrinfo(host, None)}
+
+actual = resolve(sys.argv[1])
+approved = set().union(*(resolve(target) for target in json.loads(sys.argv[2])))
+if not actual or not actual <= approved:
+    sys.exit("Public DNS does not resolve to the marketplace ingress")
+PYTHON
     done
     echo 'DNS resolution, ingress class, and certificate names and expiry verified.'
     exit 0 ;;

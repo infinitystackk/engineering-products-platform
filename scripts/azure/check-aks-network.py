@@ -45,7 +45,8 @@ def verify_capacity(region, size):
     sku = matches[0]
     capabilities = {item["name"]: item["value"] for item in sku["capabilities"]}
     cpu = int(capabilities["vCPUs"])
-    if cpu < 4 or float(capabilities["MemoryGB"]) < 4 or size.startswith("Standard_B"):
+    if (cpu < 4 or float(capabilities["MemoryGB"]) < 4
+            or size.casefold().startswith("standard_b")):
         raise ValueError("Azure VM SKU does not meet AKS system pool requirements")
     if any(item["type"].casefold() == "location" for item in sku.get("restrictions", [])):
         raise ValueError("Azure restricts the AKS node SKU for this subscription and region")
@@ -53,8 +54,11 @@ def verify_capacity(region, size):
     quota = {item["name"]["value"].casefold(): item for item in usage}
     for name in ("cores", sku["family"].casefold()):
         item = quota.get(name)
-        if not item or item["limit"] - item["currentValue"] < 4 * cpu:
-            raise ValueError("Regional or VM-family quota does not cover three AKS nodes plus upgrade surge")
+        if not item or not isinstance(item.get("limit"), int) or not isinstance(item.get("currentValue"), int):
+            raise ValueError(f"Azure returned no usable Central India CPU quota for {name}")
+        remaining = item["limit"] - item["currentValue"]
+        if remaining < 4 * cpu:
+            raise ValueError(f"Central India quota for {name} has {remaining} free vCPUs; AKS needs {4 * cpu}")
     print("AKS system node SKU and regional and family CPU quotas verified. Capacity is confirmed at allocation.")
 
 

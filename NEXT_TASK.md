@@ -258,7 +258,7 @@ Plan, review and apply foundation separately. Verify PostgreSQL and its private 
 ### AKS workflow inputs and private runner
 
 - **Azure production application deployment**, protected `main`, `operation=plan-foundation-imports`, every other field blank and migration review unchecked. Keep the commit-specific recovery pin. Expect exactly 11 imports and zero mutations. Any changed attributes stop the process. The AKS root variables remain optional for this isolated targeted plan.
-- **Azure AKS production release**, protected `main`. Its private stages require a dedicated self-hosted Linux x64 runner labeled `azure-aks-private` inside the VNet or on a routed private network with private DNS resolution. Install Azure CLI, kubectl, kubelogin, Helm, Docker and OpenSSL. The runner must obtain only Entra user kubeconfig and use the cluster private FQDN. Provision the `marketplace` namespace and narrowly scoped deploy permissions through an approved administrative path; do not use admin kubeconfig. The private workflow requires the standard production guard.
+- **Azure AKS production release**, protected `main`. Its private stages require a dedicated self-hosted Linux x64 runner labeled `azure-aks-private` inside the VNet or on a routed private network with private DNS resolution. Install Azure CLI, kubectl, kubelogin, Helm, Docker and OpenSSL. The runner must obtain only Entra user kubeconfig and use the cluster private FQDN. Provision the `marketplace` namespace and narrowly scoped deploy permissions through an approved administrative path; do not use admin kubeconfig. The private workflow requires the standard production guard and an exact protected-main pin in `AKS_RELEASE_APPROVED_SHA`.
 - `verify-aks-network` reads the VNet, subnet ranges and peerings. Set `AKS_NODE_CIDR`, `AKS_SERVICE_CIDR`, `AKS_POD_CIDR`, and reviewed `AKS_CONNECTED_CIDRS` (JSON array of connected networks outside the reported peerings). The node SKU is `Standard_D4s_v5`, the minimum four vCPUs per system node. Do not schedule zonal nodes in Central India zones 1 or 3 under the current subscription restriction. Confirm CPU quota and actual capacity before Apply. Azure listed USD 0.202 per Linux node-hour, about USD 295/month for two nodes at 730 hours, before cluster management, storage, logging, networking and PostgreSQL.
 - After separately approved infrastructure provisioning, run `verify-aks-runner` and `verify-aks-images`, leaving migration review unchecked. They check the private endpoint and the publication run's signed Linux amd64 images. The release pins run `46467002574` and verifies its source commit and both exact digests.
 - Run `migrate-aks` with migration review checked only after private PostgreSQL, recovery evidence, scoped credentials and database compatibility have been verified. The Helm Job waits for completion, fails with zero automatic retries, and retains failure evidence. Investigate a failed Job before approving another migration.
@@ -279,3 +279,29 @@ Use **Azure production application deployment** on protected `main` for each sta
 The ordinary create-only guard still rejects binding an NSG to an existing subnet. If the plan requests the old apps subnet association, resolve it in the reviewed configuration before approving Apply. Never reuse an earlier foundation fingerprint. After each approved write, remove its activation variable through an authorized administrative operation. The original and post-import backups stay private on the runner. If a write fails, inspect a fresh snapshot before retrying.
 
 For Helm rollback, review the prior Helm revision and the current database schema before using a separately approved rollback. Helm deploy uses `--atomic` for release failures. Do not reverse a database migration automatically. The existing guarded migration and release operations for Container Apps are outside the AKS launch sequence.
+
+### Reconciliation findings and required operator actions
+
+Azure reports that the existing `apps` subnet is delegated to Container Apps and has no NSG attachment. AKS uses its own subnet. The legacy apps NSG is preserved with a new standalone Terraform address, `azurerm_network_security_group.legacy_apps`, pointing to exactly the same Azure ID. The other ten import addresses are unchanged. The guard still rejects changes to any existing association.
+
+Azure reported that `engprodartifacts` has blob soft delete disabled, with no container retention or enabled versioning reported. Terraform requires versioning and 30 days of blob and container retention. This is a real configuration mismatch. Obtain separate approval for an in-place hardening operation targeting only the artifact storage account before attempting the import again. Do not lower Terraform protections, change the state storage account, or combine hardening with imports. The diagnostic plan must still identify any other remaining drift. The Key Vault role assignments retain the explicit ServicePrincipal type. A redundant create-time provider option that is not returned on import has been removed.
+
+The AKS control-plane identity `engprod-aks-control` needs Network Contributor only on `/subscriptions/<subscription-id>/resourceGroups/engineerings-product-platform-rg/providers/Microsoft.Network/virtualNetworks/engprod-vnet/subnets/aks`. The deployment identity's existing conditional delegation excludes Network Contributor. An authorized administrator must establish a narrowly conditioned delegation for that role and target scope before Terraform can create the assignment, or approve an independently reviewed bootstrap that creates the subnet and identity and grants the assignment at that exact subnet scope. Keep the cluster API private.
+
+The private runner stage now checks private AKS DNS and authenticated namespace access, ACR HTTPS, private Key Vault DNS and HTTPS, and verified PostgreSQL TLS. The migration and app probes remain necessary to establish pod identity and database authentication.
+
+For TLS, install the reviewed ingress controller and cert-manager, then establish a Ready ACME DNS-01 ClusterIssuer using scoped DNS credentials or workload identity. Set `AKS_TLS_CLUSTER_ISSUER` to its name. Manually run `configure-aks-tls` under the production gate before `deploy-aks`, migration review unchecked. It creates a certificate request for exactly the approved API and storefront names and waits for readiness. Configure public DNS records to the actual ingress address through the authorized DNS owner. Verify DNS/TLS and then external HTTPS after the release. No unauthenticated DNS or certificate mutation is performed by this repository.
+
+After separate approval, an Azure operator can apply the reviewed artifact-only protection change:
+
+```bash
+az storage account blob-service-properties update \
+  --resource-group engineerings-product-platform-rg \
+  --account-name engprodartifacts \
+  --enable-versioning true \
+  --enable-delete-retention true --delete-retention-days 30 \
+  --enable-container-delete-retention true --container-delete-retention-days 30 \
+  --only-show-errors --output none
+```
+
+Read the same account's blob service properties afterwards and verify all three controls. Then run the import-only diagnostic plan using the approved protected SHA. The earlier logs identify eight additional refreshed resources (two vaults, three private DNS zones, two subnets, and the VNet), but those logs predate attribute-level diagnostics. Do not classify those differences as provider normalization or suppress them without a new plan.

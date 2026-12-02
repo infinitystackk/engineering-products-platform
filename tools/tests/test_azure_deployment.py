@@ -50,6 +50,30 @@ class DeploymentContracts(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard["verify_state"](state, {address: "/imposter"})
 
+    def test_aks_preserves_legacy_apps_nsg_without_associating_the_subnet(self):
+        network = (AZURE / "foundation/network-security.tf").read_text()
+        review = (AZURE / "foundation-import-review.tf.txt").read_text()
+        self.assertIn('resource "azurerm_network_security_group" "legacy_apps"', network)
+        self.assertIn('for_each            = { database = azurerm_subnet.workload["database"] }', network)
+        self.assertIn('to = azurerm_network_security_group.legacy_apps', review)
+        self.assertIn('to = module.subnet_security["database"].azurerm_subnet_network_security_group_association.subnet', review)
+
+    def test_aks_capacity_rejects_missing_and_insufficient_quota(self):
+        check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["verify_capacity"]
+        sku = [{"name": "Standard_D4s_v5", "resourceType": "virtualMachines",
+                "family": "standardDSv5Family", "capabilities": [
+                    {"name": "vCPUs", "value": "4"}, {"name": "MemoryGB", "value": "16"}]}]
+        regional = {"name": {"value": "cores"}, "limit": 30, "currentValue": 10}
+        family = {"name": {"value": "standardDSv5Family"}, "limit": 30, "currentValue": 10}
+        for quotas, message in (([regional], "no usable"),
+                                ([regional, family | {"limit": 15}], "needs 16")):
+            with patch.dict(check.__globals__, azure=lambda *args: sku if args[1] == "list-skus" else quotas):
+                with self.assertRaisesRegex(ValueError, message):
+                    check("centralindia", "Standard_D4s_v5")
+        with patch.dict(check.__globals__, azure=lambda *args: sku if args[1] == "list-skus" else [regional, family]):
+            with redirect_stdout(io.StringIO()):
+                check("centralindia", "Standard_D4s_v5")
+
     def test_aks_network_guards_connected_and_local_ranges(self):
         check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["check"]
         inputs = dict(node="10.1.4.0/27", service="10.2.0.0/16", pod="10.3.0.0/22",
