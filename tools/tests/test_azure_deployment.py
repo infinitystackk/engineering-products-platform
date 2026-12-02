@@ -24,6 +24,130 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_foundation_writing_operations_fail_before_terraform_without_fingerprints(self):
+        scripts = REPO / "scripts/azure"
+        for operation, script, message in (
+            ("persist-foundation-imports", "plan-foundation-imports.sh", "reviewed import fingerprint"),
+            ("apply-aks-foundation", "aks-foundation.sh", "approved foundation fingerprint"),
+        ):
+            with self.subTest(operation=operation), TemporaryDirectory() as directory:
+                result = subprocess.run(
+                    ["bash", str(scripts / script)], capture_output=True, text=True,
+                    env={"PATH": os.environ["PATH"], "RUNNER_TEMP": directory,
+                         "PUBLISH_OPERATION": operation, "REVIEWED_PLAN_SHA256": "a" * 64},
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stdout)
+
+    def test_import_verification_rejects_wrong_post_apply_ids(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        state = {"lineage": "823bcc64-360c-83fd-a5ed-08788892e450", "serial": 5,
+                 "resources": [{"mode": "managed", "type": "azurerm_role_assignment",
+                                "name": "test", "instances": [
+                                    {"index_key": "api", "attributes": {"id": "/expected"}}]}]}
+        address = 'azurerm_role_assignment.test["api"]'
+        guard["verify_state"](state, {address: "/expected"})
+        with self.assertRaises(ValueError):
+            guard["verify_state"](state, {address: "/imposter"})
+
+    def test_aks_preserves_legacy_apps_nsg_without_associating_the_subnet(self):
+        network = (AZURE / "foundation/network-security.tf").read_text()
+        review = (AZURE / "foundation-import-review.tf.txt").read_text()
+        self.assertIn('resource "azurerm_network_security_group" "legacy_apps"', network)
+        self.assertIn('for_each            = { database = azurerm_subnet.workload["database"] }', network)
+        self.assertIn('to = azurerm_network_security_group.legacy_apps', review)
+        self.assertIn('to = module.subnet_security["database"].azurerm_subnet_network_security_group_association.subnet', review)
+
+    def test_aks_launch_smoke_rejects_empty_catalogue_and_disabled_commerce(self):
+        with TemporaryDirectory() as directory:
+            curl = Path(directory) / "curl"
+            curl.write_text("""#!/usr/bin/env bash
+case "${@: -1}" in
+  */health/live|*/health/ready) printf 200 ;;
+  */api/platform/status)
+    echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":1}' ;;
+  */catalogue) echo '<main data-catalogue-state="ready">' ;;
+  */) echo '<span class="demo-pill">DEMO</span>' ;;
+  */api/catalogue/products/example)
+    if [[ "$MOCK_PRODUCT" == missing ]]; then exit 22; fi
+    echo '{"slug":"example","name":"Example","description":"Example package","summary":"Package","category":"tools","version":"1.0.0","priceMinorUnits":200,"currency":"USD","artifactSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' ;;
+  */products/example) echo '<article class="product-detail">' ;;
+  */api/identity/me) printf 401 ;;
+  */api/commerce/purchases|*/api/commerce/downloads/example) printf '%s' "$MOCK_COMMERCE" ;;
+  *) exit 1 ;;
+esac
+""")
+            curl.chmod(0o700)
+            for product, commerce, expected in (("missing", "401", 22), ("present", "503", 1),
+                                                ("present", "401", 0)):
+                with self.subTest(product=product, commerce=commerce):
+                    result = subprocess.run(
+                        ["bash", str(REPO / "scripts/azure/smoke-aks.sh"),
+                         "https://web.example.test", "https://api.example.test", "example"],
+                        capture_output=True, text=True,
+                        env=os.environ | {"PATH": f"{directory}:{os.environ['PATH']}",
+                                          "MOCK_PRODUCT": product, "MOCK_COMMERCE": commerce},
+                    )
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    if commerce == "503":
+                        self.assertIn("Production capability unavailable", result.stderr)
+
+            for commerce_status, expected in (("503", 0), ("200", 1)):
+                result = subprocess.run(
+                    ["bash", str(REPO / "scripts/azure/smoke-aks.sh"), "https://web.example.test",
+                     "https://api.example.test", "example", "catalogue-preview"],
+                    capture_output=True, text=True,
+                    env=os.environ | {"PATH": f"{directory}:{os.environ['PATH']}",
+                                      "MOCK_PRODUCT": "present", "MOCK_COMMERCE": commerce_status},
+                )
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_aks_capacity_rejects_missing_and_insufficient_quota(self):
+        check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["verify_capacity"]
+        sku = [{"name": "Standard_D4s_v5", "resourceType": "virtualMachines",
+                "family": "standardDSv5Family", "capabilities": [
+                    {"name": "vCPUs", "value": "4"}, {"name": "MemoryGB", "value": "16"}]}]
+        regional = {"name": {"value": "cores"}, "limit": 30, "currentValue": 10}
+        family = {"name": {"value": "standardDSv5Family"}, "limit": 30, "currentValue": 10}
+        for quotas, message in (([regional], "no usable"),
+                                ([regional, family | {"limit": 15}], "needs 16")):
+            with patch.dict(check.__globals__, azure=lambda *args: sku if args[1] == "list-skus" else quotas):
+                with self.assertRaisesRegex(ValueError, message):
+                    check("centralindia", "Standard_D4s_v5")
+        with patch.dict(check.__globals__, azure=lambda *args: sku if args[1] == "list-skus" else [regional, family]):
+            with redirect_stdout(io.StringIO()):
+                check("centralindia", "Standard_D4s_v5")
+
+    def test_aks_network_guards_connected_and_local_ranges(self):
+        check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["check"]
+        inputs = dict(node="10.1.4.0/27", service="10.2.0.0/16", pod="10.3.0.0/22",
+                      vnet=["10.1.0.0/16"], subnets=["10.1.0.0/24"], connected=["10.4.0.0/16"])
+        check(**inputs)
+        for change in (
+            {"node": "10.1.0.0/27"}, {"node": "10.5.0.0/27"}, {"node": "10.1.4.0/28"},
+            {"pod": "10.3.0.0/23"}, {"pod": "10.2.0.0/22"},
+            {"service": "10.4.0.0/16"}, {"service": "10.1.0.0/16"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(**(inputs | change))
+
+    def test_aks_configuration_preserves_identity_and_migration_separation(self):
+        foundation = AZURE / "foundation"
+        aks = (foundation / "aks.tf").read_text()
+        self.assertEqual(aks.count('resource "azurerm_kubernetes_cluster"'), 1)
+        self.assertRegex(aks, r"private_cluster_enabled\s+= true")
+        self.assertRegex(aks, r"workload_identity_enabled\s+= true")
+        self.assertRegex(aks, r"local_account_disabled\s+= true")
+        self.assertNotIn('resource "azurerm_container_app_environment"', (foundation / "main.tf").read_text())
+        charts = REPO / "infrastructure/helm"
+        workloads = (charts / "marketplace/templates/workloads.yaml").read_text()
+        migration = (charts / "marketplace-migration/templates/migration.yaml").read_text()
+        self.assertIn("secretKeyRef:", workloads)
+        self.assertIn("kind: Job", migration)
+        self.assertIn("--migrate-database", migration)
+        self.assertNotIn("--migrate-database", workloads)
+        self.assertNotIn("kind: Deployment", migration)
+
     def test_import_diagnostics_report_attributes_without_values(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
         resource = {"address": "example", "mode": "managed", "change": {

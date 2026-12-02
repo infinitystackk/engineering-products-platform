@@ -42,6 +42,22 @@ if (args is ["--migrate-database"])
 }
 
 var builder = WebApplication.CreateBuilder(args);
+var sandboxCommerce = SandboxCommerceEndpoints.Enabled(builder.Environment, builder.Configuration);
+if (sandboxCommerce)
+{
+    if (builder.Environment.IsEnvironment("MarketplaceSandbox") &&
+        (!string.Equals(builder.Configuration["ProductRegistry:StorageProvider"], "AzureBlob", StringComparison.OrdinalIgnoreCase)
+         || string.IsNullOrWhiteSpace(builder.Configuration["ProductRegistry:AzureBlobAccount"])))
+        throw new InvalidOperationException("MarketplaceSandbox requires explicit private Azure Blob storage.");
+    if (builder.Environment.IsEnvironment("MarketplaceSandbox"))
+        EngineeringProducts.Api.Commerce.Application.StripeSandboxPayments.ValidateConfiguration(builder.Configuration);
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddScoped<EngineeringProducts.Api.Commerce.Application.SandboxOrderProcessor>();
+    builder.Services.AddHttpClient<EngineeringProducts.Api.Commerce.Application.StripeSandboxPayments>(client =>
+        client.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() =>
+            new SocketsHttpHandler { AllowAutoRedirect = false });
+}
+
 builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
 
 var signingKeySecretArn = builder.Configuration["Authentication:Jwt:SigningKeySecretArn"];
@@ -211,12 +227,13 @@ app.MapHealthChecks("/health/ready", new()
 app.MapCatalogueEndpoints();
 app.MapMarketplaceReviewEndpoints();
 app.MapMarketplaceOwnerEndpoints();
-app.MapCommerceEndpoints(builder.Environment);
+app.MapCommerceEndpoints(builder.Environment, sandboxCommerce);
+if (sandboxCommerce) app.MapSandboxCommerce();
 app.MapProductFactoryEndpoints();
 app.MapProductFactoryWorkflowEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
-app.MapIdentityEndpoints(builder.Environment);
+app.MapIdentityEndpoints(builder.Environment, sandboxCommerce);
 app.MapWorkspaceEndpoints();
 
 app.Run();

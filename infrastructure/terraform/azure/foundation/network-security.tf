@@ -11,16 +11,29 @@ variable "database_operator_cidrs" {
   }
 }
 
+# Retain the legacy NSG for reconciliation. AKS uses a separate node subnet,
+# so the existing Container Apps subnet must not gain a new association.
+resource "azurerm_network_security_group" "legacy_apps" {
+  name                = "${local.prefix}-apps-nsg"
+  resource_group_name = local.group.name
+  location            = var.location
+  tags                = var.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 module "subnet_security" {
-  for_each            = azurerm_subnet.workload
+  for_each            = { database = azurerm_subnet.workload["database"] }
   source              = "../modules/subnet-security"
   name                = "${local.prefix}-${each.key}-nsg"
   location            = var.location
   resource_group_name = local.group.name
   tags                = var.tags
   subnet_id           = each.value.id
-  postgres_access = each.key == "database" ? {
+  postgres_access = {
     destination = var.database_cidr
-    sources     = distinct(concat([var.apps_cidr, var.database_cidr], var.database_operator_cidrs))
-  } : null
+    sources     = distinct(concat([var.apps_cidr, var.database_cidr], var.aks_node_cidr == null ? [] : [var.aks_node_cidr], var.database_operator_cidrs))
+  }
 }

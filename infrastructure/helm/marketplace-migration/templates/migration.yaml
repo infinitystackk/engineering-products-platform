@@ -1,0 +1,82 @@
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.apiDigest) }}
+{{- fail "apiDigest must be an immutable SHA-256 digest" }}
+{{- end }}
+{{- $client := required "identity.clientId is required" .Values.identity.clientId }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: marketplace-migration
+  annotations:
+    azure.workload.identity/client-id: {{ $client | quote }}
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: marketplace-migration
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: {{ $client | quote }}
+    keyvaultName: {{ required "identity.vaultName is required" .Values.identity.vaultName | quote }}
+    tenantId: {{ required "identity.tenantId is required" .Values.identity.tenantId | quote }}
+    objects: |
+      array:
+        - |
+          objectName: migration-postgres
+          objectType: secret
+  secretObjects:
+    - secretName: marketplace-migration
+      type: Opaque
+      data:
+        - objectName: migration-postgres
+          key: postgres
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        azure.workload.identity/use: "true"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: marketplace-migration
+      containers:
+        - name: migration
+          image: {{ printf "%s/marketplace/api@%s" .Values.registry .Values.apiDigest | quote }}
+          args: ["--migrate-database"]
+          env:
+            - name: ConnectionStrings__Postgres
+              valueFrom:
+                secretKeyRef:
+                  name: marketplace-migration
+                  key: postgres
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: key-vault
+              mountPath: /mnt/key-vault
+              readOnly: true
+      volumes:
+        - name: key-vault
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: marketplace-migration

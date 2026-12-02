@@ -25,6 +25,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<ProductFactorySolution> ProductFactorySolutions => Set<ProductFactorySolution>();
     public DbSet<ProductFactoryProductDraft> ProductFactoryProductDrafts => Set<ProductFactoryProductDraft>();
     public DbSet<CommercePurchase> CommercePurchases => Set<CommercePurchase>();
+    public DbSet<SandboxWebhookReceipt> SandboxWebhookReceipts => Set<SandboxWebhookReceipt>();
+    public DbSet<SandboxFeeEntry> SandboxFeeEntries => Set<SandboxFeeEntry>();
     public DbSet<CommerceEntitlement> CommerceEntitlements => Set<CommerceEntitlement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -272,6 +274,14 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
             entity.Property(x => x.PaymentStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.SandboxCheckoutId).HasMaxLength(128);
+            entity.Property(x => x.SandboxPaymentIntentId).HasMaxLength(128);
+            entity.Property(x => x.SandboxRefundId).HasMaxLength(128);
+            entity.HasIndex(x => x.SandboxCheckoutId).IsUnique();
+            entity.HasIndex(x => x.SandboxPaymentIntentId).IsUnique();
+            entity.HasIndex(x => x.SandboxRefundId).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.ProductReleaseId }).IsUnique()
+                .HasFilter("\"PaymentStatus\" IN ('sandbox-pending', 'sandbox-completed', 'sandbox-refund-pending')");
             entity.HasIndex(x => new { x.TenantId, x.UserId, x.CreatedAtUtc });
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -288,6 +298,23 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.HasOne<PlatformTenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ProductRelease>().WithMany().HasForeignKey(x => x.ProductReleaseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CommercePurchase>().WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SandboxWebhookReceipt>(entity =>
+        {
+            entity.ToTable("sandbox_webhook_receipts", "commerce");
+            entity.HasKey(x => x.EventId);
+            entity.Property(x => x.EventId).HasMaxLength(128);
+            entity.HasOne<CommercePurchase>().WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SandboxFeeEntry>(entity =>
+        {
+            entity.ToTable("sandbox_fee_entries", "commerce");
+            entity.HasKey(x => new { x.PurchaseId, x.Kind });
+            entity.Property(x => x.Kind).HasMaxLength(32);
+            entity.Property(x => x.Currency).HasMaxLength(3);
             entity.HasOne<CommercePurchase>().WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
 

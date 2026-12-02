@@ -1,0 +1,13 @@
+registry: engprodacr.azurecr.io
+digests:
+  api: ""
+  web: ""
+api:
+  clientId: ""
+  vaultName: ""
+  tenantId: ""
+ingress:
+  className: ""
+  webHost: ""
+  apiHost: ""
+  tlsSecret: ""

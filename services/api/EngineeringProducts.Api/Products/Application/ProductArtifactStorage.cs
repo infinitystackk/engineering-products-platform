@@ -24,6 +24,9 @@ public static class ProductArtifactStorage
         if ((!isDeliveryPackage && !isOwnerArtifact && relativeParts.Length < 2) ||
             relativeParts.Any(part => part is "." or "..")) return null;
 
+        if (AzureBlobArtifactStorage.IsConfigured(configuration))
+            return AzureBlobArtifactStorage.Resolve(configuration, relativeParts);
+
         if (string.Equals(configuration["ProductRegistry:StorageProvider"], "S3", StringComparison.OrdinalIgnoreCase))
         {
             var bucket = configuration["ProductRegistry:S3Bucket"];
@@ -73,6 +76,15 @@ public static class ProductArtifactStorage
     public static async Task<string> StoreOwnerUploadAsync(IConfiguration configuration, IWebHostEnvironment environment,
         Guid tenantId, Guid productId, Stream package, CancellationToken cancellationToken)
     {
+        if (AzureBlobArtifactStorage.IsConfigured(configuration))
+        {
+            var relativePath = $"owner-artifacts/{tenantId:D}/{productId:D}/{Guid.NewGuid():N}.zip";
+            var location = Resolve(configuration, environment, relativePath)
+                ?? throw new IOException("Private Azure artifact storage is not configured.");
+            await AzureBlobArtifactStorage.UploadAsync(location, package, "candidate", cancellationToken);
+            return relativePath;
+        }
+
         if (string.Equals(configuration["ProductRegistry:StorageProvider"], "S3", StringComparison.OrdinalIgnoreCase))
         {
             var bucket = configuration["ProductRegistry:S3Bucket"];
@@ -133,6 +145,14 @@ public static class ProductArtifactStorage
         var source = Resolve(configuration, environment, sourceRelativePath)
             ?? throw new IOException("Source artifact is unavailable.");
         var destination = Resolve(configuration, environment, destinationRelativePath);
+        if (AzureBlobArtifactStorage.IsConfigured(configuration))
+        {
+            if (destination is null) throw new IOException("Destination artifact path is invalid.");
+            await using var stream = await AzureBlobArtifactStorage.OpenReadAsync(source, cancellationToken)
+                ?? throw new IOException("Source artifact is unavailable.");
+            await AzureBlobArtifactStorage.UploadAsync(destination, stream, stage, cancellationToken);
+            return;
+        }
         if (destination is null && !string.Equals(configuration["ProductRegistry:StorageProvider"], "S3", StringComparison.OrdinalIgnoreCase))
         {
             CreateLocalDestinationDirectories(configuration, environment, destinationRelativePath);
@@ -175,6 +195,11 @@ public static class ProductArtifactStorage
         string? relativePath, string stage, CancellationToken cancellationToken)
     {
         var location = Resolve(configuration, environment, relativePath);
+        if (location is not null && AzureBlobArtifactStorage.IsLocation(location))
+        {
+            await AzureBlobArtifactStorage.SetStageAsync(location, stage, cancellationToken);
+            return;
+        }
         if (location is null || !location.StartsWith(S3LocationPrefix, StringComparison.Ordinal)) return;
         if (!TryGetS3Object(location, out var bucket, out var key)) throw new IOException("S3 artifact location is invalid.");
         await CreateS3Client(configuration).PutObjectTaggingAsync(new PutObjectTaggingRequest
@@ -189,6 +214,7 @@ public static class ProductArtifactStorage
     {
         // Candidate objects are append-only for the API role. Lifecycle expiration removes
         // orphaned drafts; publication and review identities never receive delete access.
+        if (AzureBlobArtifactStorage.IsConfigured(configuration)) return;
         if (string.Equals(configuration["ProductRegistry:StorageProvider"], "S3", StringComparison.OrdinalIgnoreCase)) return;
         var resolved = Resolve(configuration, environment, relativePath);
         if (resolved is not null) File.Delete(resolved);
@@ -199,6 +225,8 @@ public static class ProductArtifactStorage
     {
         var location = Resolve(configuration, environment, relativePath);
         if (location is null) return null;
+        if (AzureBlobArtifactStorage.IsLocation(location))
+            return await AzureBlobArtifactStorage.OpenReadAsync(location, cancellationToken);
         if (!location.StartsWith(S3LocationPrefix, StringComparison.Ordinal))
             return File.Exists(location) ? File.OpenRead(location) : null;
 
@@ -226,6 +254,8 @@ public static class ProductArtifactStorage
     {
         var location = Resolve(configuration, environment, relativePath);
         if (location is null) return false;
+        if (AzureBlobArtifactStorage.IsLocation(location))
+            return await AzureBlobArtifactStorage.MetadataAsync(location, cancellationToken) is not null;
         if (!location.StartsWith(S3LocationPrefix, StringComparison.Ordinal)) return File.Exists(location);
         if (!TryGetS3Object(location, out var bucket, out var key)) return false;
         try
@@ -244,6 +274,8 @@ public static class ProductArtifactStorage
     {
         var location = Resolve(configuration, environment, relativePath);
         if (location is null) return null;
+        if (AzureBlobArtifactStorage.IsLocation(location))
+            return await AzureBlobArtifactStorage.MetadataAsync(location, cancellationToken);
         if (!location.StartsWith(S3LocationPrefix, StringComparison.Ordinal))
         {
             var file = new FileInfo(location);
@@ -299,6 +331,14 @@ public static class ProductArtifactStorage
     {
         try
         {
+            if (AzureBlobArtifactStorage.IsLocation(path))
+            {
+                await using var blob = await AzureBlobArtifactStorage.OpenReadAsync(path, cancellationToken);
+                if (blob is null) return false;
+                var digest = await SHA256.HashDataAsync(blob, cancellationToken);
+                return CryptographicOperations.FixedTimeEquals(digest, Convert.FromHexString(expectedSha256));
+            }
+
             if (path.StartsWith(S3LocationPrefix, StringComparison.Ordinal))
             {
                 var remainder = path[S3LocationPrefix.Length..];
@@ -316,7 +356,7 @@ public static class ProductArtifactStorage
             var expected = Convert.FromHexString(expectedSha256);
             return CryptographicOperations.FixedTimeEquals(actual, expected);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or Azure.RequestFailedException)
         {
             return false;
         }

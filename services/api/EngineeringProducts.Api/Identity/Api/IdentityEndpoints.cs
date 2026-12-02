@@ -21,11 +21,11 @@ public sealed record SessionResponse(AccountResponse User, DateTimeOffset Expire
 
 public static partial class IdentityEndpoints
 {
-    public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment)
+    public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false)
     {
         var group = endpoints.MapGroup("/api/identity");
 
-        if (environment.IsDevelopment())
+        if (environment.IsDevelopment() || sandboxEnabled)
         {
             group.MapPost("/register", RegisterAsync)
                 .AllowAnonymous()

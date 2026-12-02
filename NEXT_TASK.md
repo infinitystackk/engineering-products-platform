@@ -246,3 +246,106 @@ The approved foundation plan is still the latest successful plan, and the follow
 The read-only `plan-foundation-imports` operation in **Azure production application deployment** checks the serial-4 blob against the approved ETag and backup SHA-256, uses an isolated local state copy and existing OIDC identity, and guards all eleven exact candidate IDs. Manually run on protected main only after pinning `AZURE_FOUNDATION_RECOVERY_SHA` to the merged commit. Leave all other inputs blank and the migration checkbox unchecked. An accepted targeted plan is evidence for separate import approval. It neither writes remote state nor certifies the full foundation plan.
 
 After approved reconciliation, generate a fresh full foundation plan. Review the new Container Apps environment, private PostgreSQL and database, DNS and private endpoints, storage access, and the apps subnet NSG association. The ordinary create-only guard currently rejects that association on an existing subnet. Review a narrowly scoped recovery path once the fresh plan establishes the exact diff. The infrastructure workflow also requires an organization-compatible OIDC path before execution. Keep foundation Apply separate from migration and release. Retain publication run 46467002574. Verify candidate provenance rules for the final reviewed commit before planning migration or release. Verify the storefront and same-origin API health externally after release.
+
+## AKS launch gates
+
+The verified serial-4 backup tracks no AKS or Container Apps environment. A current Azure inventory found the marketplace VNet and no AKS cluster or PostgreSQL server. Reconcile the existing state before reviewing the AKS foundation plan. Keep the old Container Apps migration and release operations idle.
+
+Before planning, verify node SKU availability and quota, and review the node subnet, service CIDR and overlay pod CIDR against the live VNet, its peerings and connected networks. The deployment principal needs approval for the exact AKS control-plane network delegation. Its existing conditional five-role grant does not include Network Contributor. Confirm private cluster API reachability from the release runner and review its narrowly scoped Kubernetes permissions. Confirm the ingress controller, both public DNS names and a valid TLS certificate before rendering production values.
+
+Plan, review and apply foundation separately. Verify PostgreSQL and its private DNS from the cluster, seed the scoped Key Vault references through the existing approved process, and verify the two pinned image signatures, provenance and executable platform before migration. Deploy the migration chart and record Job completion before deploying the application chart. Then verify rolled-out replicas and external TLS, frontend content, and API readiness. The charts and foundation configuration are prepared; approved AKS workflow operations and live tests still need implementation.
+
+### AKS workflow inputs and private runner
+
+- **Azure production application deployment**, protected `main`, `operation=plan-foundation-imports`, every other field blank and migration review unchecked. Keep the commit-specific recovery pin. Expect exactly 11 imports and zero mutations. Any changed attributes stop the process. The AKS root variables remain optional for this isolated targeted plan.
+- **Azure AKS production release**, protected `main`. Its private stages require a dedicated self-hosted Linux x64 runner labeled `azure-aks-private` inside the VNet or on a routed private network with private DNS resolution. Install Azure CLI, kubectl, kubelogin, Helm, Docker and OpenSSL. The runner must obtain only Entra user kubeconfig and use the cluster private FQDN. Provision the `marketplace` namespace and narrowly scoped deploy permissions through an approved administrative path; do not use admin kubeconfig. The private workflow requires the standard production guard and an exact protected-main pin in `AKS_RELEASE_APPROVED_SHA`.
+- `verify-aks-network` reads the VNet, subnet ranges and peerings. Set `AKS_NODE_CIDR`, `AKS_SERVICE_CIDR`, `AKS_POD_CIDR`, and reviewed `AKS_CONNECTED_CIDRS` (JSON array of connected networks outside the reported peerings). The node SKU is `Standard_D4s_v5`, the minimum four vCPUs per system node. Do not schedule zonal nodes in Central India zones 1 or 3 under the current subscription restriction. Confirm CPU quota and actual capacity before Apply. Azure listed USD 0.202 per Linux node-hour, about USD 295/month for two nodes at 730 hours, before cluster management, storage, logging, networking and PostgreSQL.
+- After separately approved infrastructure provisioning, run `verify-aks-runner` and `verify-aks-images`, leaving migration review unchecked. They check the private endpoint and the publication run's signed Linux amd64 images. The release pins run `46467002574` and verifies its source commit and both exact digests.
+- Run `migrate-aks` with migration review checked only after private PostgreSQL, recovery evidence, scoped credentials and database compatibility have been verified. The Helm Job waits for completion, fails with zero automatic retries, and retains failure evidence. Investigate a failed Job before approving another migration.
+- With migration complete, deploy using `deploy-aks`. The workflow verifies Job completion and the exact API image, then waits for the Helm release. Set reviewed `AKS_WEB_HOST`, `AKS_API_HOST`, `AKS_INGRESS_CLASS`, and `AKS_TLS_SECRET`. The approved cluster operator must install the ingress controller, provision the public DNS records after its IP is allocated, and issue the matching certificate using the accepted certificate integration.
+- Run `verify-aks-dns-tls` and `verify-aks-external` with migration review unchecked. The former checks DNS resolution and the configured certificate. The latter verifies TLS using standard trust, the public API readiness response, and real storefront catalogue data through the frontend proxy.
+
+### Foundation state write and provisioning sequence
+
+Use **Azure production application deployment** on protected `main` for each stage, with migration review unchecked, `candidate_run` and `migration_run` blank, and the recovery SHA pinned to that commit. Use a fresh manual dispatch each time.
+
+| Operation | Other inputs | Required result |
+| --- | --- | --- |
+| `plan-foundation-imports` | All blank | Exactly 11 imports, no writes, and an import fingerprint. |
+| `persist-foundation-imports` | `reviewed_plan_sha256` from the accepted import plan | A separately approved `AZURE_APPROVED_IMPORT_PLAN_SHA256` variable matches the input and the recomputed fingerprint. Production review is required. The saved plan applies only the imports and verifies all 11 remote state IDs. |
+| `plan-aks-foundation` | `state_lineage` and `state_serial` from the post-import snapshot | AKS network and CPU-quota checks, private PostgreSQL SKU validation, and a fresh foundation plan with approved creates only. |
+| `apply-aks-foundation` | Same `state_lineage` and `state_serial`, plus `reviewed_plan_sha256` from the accepted AKS plan | A separately approved `AZURE_APPROVED_AKS_PLAN_SHA256` variable matches the reviewed plan. Production review is required. The guarded Apply verifies state and Azure resources afterwards. |
+
+The ordinary create-only guard still rejects binding an NSG to an existing subnet. If the plan requests the old apps subnet association, resolve it in the reviewed configuration before approving Apply. Never reuse an earlier foundation fingerprint. After each approved write, remove its activation variable through an authorized administrative operation. The original and post-import backups stay private on the runner. If a write fails, inspect a fresh snapshot before retrying.
+
+For Helm rollback, review the prior Helm revision and the current database schema before using a separately approved rollback. Helm deploy uses `--atomic` for release failures. Do not reverse a database migration automatically. The existing guarded migration and release operations for Container Apps are outside the AKS launch sequence.
+
+### Reconciliation findings and required operator actions
+
+Azure reports that the existing `apps` subnet is delegated to Container Apps and has no NSG attachment. AKS uses its own subnet. The legacy apps NSG is preserved with a new standalone Terraform address, `azurerm_network_security_group.legacy_apps`, pointing to exactly the same Azure ID. The other ten import addresses are unchanged. The guard still rejects changes to any existing association.
+
+Azure reported that `engprodartifacts` has blob soft delete disabled, with no container retention or enabled versioning reported. Terraform requires versioning and 30 days of blob and container retention. This is a real configuration mismatch. Obtain separate approval for an in-place hardening operation targeting only the artifact storage account before attempting the import again. Do not lower Terraform protections, change the state storage account, or combine hardening with imports. The diagnostic plan must still identify any other remaining drift. The Key Vault role assignments retain the explicit ServicePrincipal type. A redundant create-time provider option that is not returned on import has been removed.
+
+The AKS control-plane identity `engprod-aks-control` needs Network Contributor only on `/subscriptions/<subscription-id>/resourceGroups/engineerings-product-platform-rg/providers/Microsoft.Network/virtualNetworks/engprod-vnet/subnets/aks`. The deployment identity's existing conditional delegation excludes Network Contributor. An authorized administrator must establish a narrowly conditioned delegation for that role and target scope before Terraform can create the assignment, or approve an independently reviewed bootstrap that creates the subnet and identity and grants the assignment at that exact subnet scope. Keep the cluster API private.
+
+The private runner stage now checks private AKS DNS and authenticated namespace access, ACR HTTPS, private Key Vault DNS and HTTPS, and verified PostgreSQL TLS. The migration and app probes remain necessary to establish pod identity and database authentication.
+
+For TLS, install the reviewed ingress controller and cert-manager, then establish a Ready ACME DNS-01 ClusterIssuer using scoped DNS credentials or workload identity. Set `AKS_TLS_CLUSTER_ISSUER` to its name. Manually run `configure-aks-tls` under the production gate before `deploy-aks`, migration review unchecked. It creates a certificate request for exactly the approved API and storefront names and waits for readiness. Configure public DNS records to the actual ingress address through the authorized DNS owner. Verify DNS/TLS and then external HTTPS after the release. No unauthenticated DNS or certificate mutation is performed by this repository.
+
+After separate approval, an Azure operator can apply the reviewed artifact-only protection change:
+
+```bash
+az storage account blob-service-properties update \
+  --resource-group engineerings-product-platform-rg \
+  --account-name engprodartifacts \
+  --enable-versioning true \
+  --enable-delete-retention true --delete-retention-days 30 \
+  --enable-container-delete-retention true --container-delete-retention-days 30 \
+  --only-show-errors --output none
+```
+
+Read the same account's blob service properties afterwards and verify all three controls. Then run the import-only diagnostic plan using the approved protected SHA. The earlier logs identify eight additional refreshed resources (two vaults, three private DNS zones, two subnets, and the VNet), but those logs predate attribute-level diagnostics. Do not classify those differences as provider normalization or suppress them without a new plan.
+
+### Customer acceptance on the signed release
+
+Use the signed API and web images for AKS infrastructure and catalogue verification. Set `AKS_VERIFICATION_PRODUCT_SLUG` to the slug of a real, approved, published listing. The external verification checks the product's name, description, category, release, price, currency and artifact digest through the API and verifies storefront rendering. It also fails if the same-origin purchase history or secure download routes are unavailable. Successful anonymous challenges establish access enforcement only. Buyer and seller acceptance must use explicitly authorized test accounts and a verified sandbox payment.
+
+Publication run 46467002574 does not contain production customer identity or payment integration. The current API gates registration and login to Development and returns HTTP 503 for production checkout, order history and downloads. There is no payment adapter, verified provider callback or seller/platform fee ledger in that release. Adding credentials to AKS alone cannot activate commerce. Select an approved identity provider and a sandbox-capable marketplace payment provider with seller settlement and verified callback support before a separately reviewed application change. Provider-specific client or merchant IDs, API credentials and callback verification material belong in Key Vault; the exact variable names depend on the implemented adapters.
+
+Seller product management is tenant-admin scoped and validates ZIP packages. The signed API currently stores artifacts in local files or S3; it has no Azure Blob adapter for shared, durable package storage across AKS replicas. Do not enable seller uploads with pod-local storage or enable Development authentication or simulations to make production acceptance pass. Use a reviewed Azure Blob workload-identity implementation or a confirmed approved shared provider. Admin review can be exercised after identity is wired; admin transaction management and fee settlement need real production commerce first. Rebuild only images changed by those verified application gaps, after tests and separate publication approval.
+
+### Shared package storage on the replacement API
+
+The Azure Blob adapter is integrated into existing package upload, inspection, promotion, metadata and read paths. Configure `ProductRegistry__StorageProvider=AzureBlob` and `ProductRegistry__AzureBlobAccount=engprodartifacts` only for a replacement image built from this code. The AKS API service account supplies Azure Workload Identity. Do not configure an account key, a connection string or a public container. Archive candidates and validated packages use the existing private `quarantine` container. Published release bytes use the private `published` container. Uploads and promotion refuse overwrites. The entitlement handler verifies SHA-256 and streams the same ETag-pinned blob without issuing a public URL.
+
+The current AKS API identity's published-container read grant is insufficient for the existing server-side owner upload and review/promotion handlers. Review narrowly scoped data operations on quarantine and published, or move promotion to a separately authorized identity before sandbox acceptance. The workload deliberately does not delete remote objects after an ambiguous database failure. Configure an approved orphan-cleanup process with independent scope, retention and audit before enabling it.
+
+No identity adapter, payment callback, fee ledger or transaction administration is enabled by this change. Production commerce remains disabled. Do not enable the storage setting against the old signed images, treat local tests as Azure I/O evidence, or build and publish replacement images until the sandbox buyer and seller flows have been implemented and verified.
+
+### Stripe sandbox commerce
+
+Run the API with `ASPNETCORE_ENVIRONMENT=MarketplaceSandbox`, a separate sandbox PostgreSQL database and a sandbox-only JWT signing key. Enable `Commerce__StripeSandbox__Enabled=true` and configure:
+
+| Setting | Contract |
+| --- | --- |
+| `Commerce__StripeSandbox__SecretKey` | Stripe sandbox secret or restricted API key allowed to create Checkout Sessions and refunds. The adapter rejects live keys. |
+| `Commerce__StripeSandbox__WebhookSecret` | Signing secret for the sandbox webhook destination at the public API path `/api/commerce/sandbox/stripe-events`. Use a secret store. |
+| `Commerce__StripeSandbox__StorefrontOrigin` | Bare HTTPS sandbox storefront origin. Stripe redirects back to this site, but redirects never settle an order. |
+| `Commerce__StripeSandbox__AdministratorUserIds__0` | Approved sandbox user GUID. The account must also hold the tenant-admin role. Additional approvals use subsequent array indices. |
+| `Authentication__Jwt__SigningKey` and `ConnectionStrings__Postgres` | Sandbox-only values from the existing secret mechanism. |
+| `ProductRegistry__StorageProvider=AzureBlob` and `ProductRegistry__AzureBlobAccount` | Private Azure artifact account using workload identity. The shared sandbox rejects local fallback. |
+| `MARKETPLACE_SANDBOX_ENABLED=true` | Server-side frontend setting. Keep the API and frontend on the same sandbox origin through the existing proxy. |
+
+Subscribe the sandbox webhook to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, and `refund.failed`. The tests cover signing with raw request bytes, concurrent duplicate delivery, a late expiry, failure without entitlement, administrator allowlisting, cross-account download denial, and full confirmed refund. Stripe HTTP is substituted by a test fixture. The PostgreSQL harness creates a fresh local cluster with a generated password, applies migrations only to that database, and deletes it afterwards. Run `bash scripts/test/postgres-api.sh` with PostgreSQL and the matching .NET SDK installed.
+
+The listing fee is assessed at sale confirmation, at 100 basis points by default. The platform fee is 500 basis points. `Commerce__Fees__ListingBasisPoints` and `Commerce__Fees__PlatformBasisPoints` override those rates. Both use integer minor units with half-up rounding per fee in the order currency. The amounts are fixed on the order before redirecting to Checkout. Pending and failed payments record no fees. A confirmed full refund revokes access and appends the negative of each original fee. This sandbox does not issue seller payouts, process partial refunds, or activate live charges. A verified terminal refund failure preserves the paid order and requires operator review before another refund attempt.
+
+For the current API upload and promotion handlers, the API workload identity needs blob data actions `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read` and `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write` scoped individually to the `quarantine` and `published` containers on the configured artifact account. A read-only delivery identity would need only `blobs/read` on `published`. Do not grant blob delete, account keys, or container administration. An authorized administrator must review the narrowly scoped custom role or equivalent permissions. No live grants were applied. Azure I/O, the complete browser seller-to-buyer journey, live Stripe webhook delivery and the production identity provider are separate acceptance items. Do not publish replacement images until they are reviewed.
+
+### Public catalogue preview on AKS
+
+The signed publication from run 46467002574 includes an on-page DEMO label and can be used for a catalogue-only preview. The same signed API leaves real checkout, production account creation, and downloads disabled. Do not enable Development mode or Stripe live credentials. Reuse the pinned digests and keep artifact storage private. Do not build new images for the catalogue-only milestone.
+
+After the separate recovery and foundation approvals, use the existing private AKS runner, ingress controller, and approved DNS-01 certificate issuer. On **Azure AKS production release** at protected `main`, run `verify-aks-runner`, `verify-aks-images`, `configure-aks-tls`, and then the separately approved `migrate-aks` with the migration review checkbox checked. Deploy with `deploy-aks`, then run `verify-aks-dns-tls` and `verify-aks-preview` with the checkbox unchecked. Set `AKS_WEB_HOST` and `AKS_API_HOST` to actual approved hostnames, and `AKS_VERIFICATION_PRODUCT_SLUG` to a real approved published listing. Creating the schema does not create an approved product listing. Loading a listing into the preview database requires its own review and authorization.
+
+The preview smoke checks external TLS, live API/database readiness, a real product through both API and storefront, the demo label, and anonymous download denial. It is separate from `verify-aks-external`, which still requires the commerce account endpoints to be available. On desktop and mobile, open the home page, follow catalogue and product navigation, inspect category, description and price, and verify the preview label. Check sign-up and seller flows only on the independently approved sandbox images with isolated identity and private Azure Blob dependencies. Stripe sandbox callbacks, authenticated downloads and refunds, production migration and final release remain separate acceptance stages.

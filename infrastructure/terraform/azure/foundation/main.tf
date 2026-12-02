@@ -89,22 +89,6 @@ resource "azurerm_log_analytics_workspace" "marketplace" {
   retention_in_days   = 30
 }
 
-resource "azurerm_container_app_environment" "marketplace" {
-  tags                       = var.tags
-  name                       = "${local.prefix}-apps"
-  resource_group_name        = local.group.name
-  location                   = var.location
-  infrastructure_subnet_id   = azurerm_subnet.workload["apps"].id
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.marketplace.id
-
-  depends_on = [module.subnet_security]
-
-  workload_profile {
-    name                  = "Consumption"
-    workload_profile_type = "Consumption"
-  }
-}
-
 resource "azurerm_container_registry" "marketplace" {
   tags                   = var.tags
   name                   = "${local.prefix}acr"
@@ -233,12 +217,11 @@ resource "azurerm_role_assignment" "registry_push" {
 }
 
 resource "azurerm_role_assignment" "runtime_secrets" {
-  for_each                         = azurerm_key_vault.marketplace
-  scope                            = each.value.id
-  role_definition_name             = "Key Vault Secrets User"
-  principal_id                     = local.identity[each.key]
-  principal_type                   = "ServicePrincipal"
-  skip_service_principal_aad_check = true
+  for_each             = azurerm_key_vault.marketplace
+  scope                = each.value.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = local.identity[each.key]
+  principal_type       = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "publisher_quarantine" {

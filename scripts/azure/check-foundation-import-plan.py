@@ -50,6 +50,8 @@ def check(plan, expected):
             seen[address] = importing.get("id", "").casefold()
         if invalid:
             rejected.append(diagnostic(resource, "proposed_change"))
+    if any(output.get("actions") != ["no-op"] for output in plan.get("output_changes", {}).values()):
+        raise ValueError("The import plan proposes an unrelated output change")
     if plan.get("errored") or plan.get("deferred_changes"):
         raise ValueError("Terraform did not produce a complete import plan")
     for resource in plan.get("resource_drift", []):
@@ -62,9 +64,30 @@ def check(plan, expected):
         print(f"Verified import: {address}")
 
 
+def verify_state(state, expected):
+    if state["lineage"] != "823bcc64-360c-83fd-a5ed-08788892e450" or state["serial"] <= 4:
+        raise ValueError("Post-import state has unexpected lineage or serial")
+    found = {}
+    for resource in state["resources"]:
+        if resource["mode"] != "managed":
+            continue
+        base = ".".join(filter(None, (resource.get("module"), resource["type"], resource["name"])))
+        for instance in resource["instances"]:
+            address = base
+            if "index_key" in instance:
+                address += "[" + json.dumps(instance["index_key"]) + "]"
+            if address in expected and not instance.get("deposed"):
+                found[address] = instance["attributes"]["id"].casefold()
+    if found != expected:
+        raise ValueError("Post-import state does not contain every mapped ID")
+
+
 if __name__ == "__main__":
     try:
-        check(json.loads(Path(sys.argv[1]).read_text()), mappings(Path(sys.argv[2]), sys.argv[3]))
+        if sys.argv[1] == "verify-state":
+            verify_state(json.loads(Path(sys.argv[2]).read_text()), mappings(Path(sys.argv[3]), sys.argv[4]))
+        else:
+            check(json.loads(Path(sys.argv[1]).read_text()), mappings(Path(sys.argv[2]), sys.argv[3]))
     except ValueError as error:
         print(str(error) if type(error) is ValueError else "Invalid plan JSON")
         sys.exit(1)

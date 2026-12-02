@@ -62,10 +62,14 @@ case "$operation" in
     done
     printf '%s\n' "${verified[@]}" >> "$GITHUB_OUTPUT"
     ;;
-  migration-plan-candidate)
-    [[ "${PUBLISH_OPERATION:-}" == plan-migration ]] || exit 2
+  migration-plan-candidate|aks-launch-candidate)
     run="${2:?candidate publication run required}"
-    candidate=scripts/azure/migration-plan-candidate.json
+    case "$operation:${PUBLISH_OPERATION:-}" in
+      migration-plan-candidate:plan-migration) candidate=scripts/azure/migration-plan-candidate.json ;;
+      aks-launch-candidate:verify-aks-images|aks-launch-candidate:migrate-aks|aks-launch-candidate:deploy-aks)
+        candidate=scripts/azure/aks-launch-candidate.json ;;
+      *) exit 2 ;;
+    esac
     source_sha="$(jq -er --arg run "$run" 'select(.run == $run) | .commit | select(test("^[0-9a-f]{40}$"))' "$candidate")"
     az acr login --name "$registry_name" --only-show-errors
     verified=()

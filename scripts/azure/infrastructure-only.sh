@@ -65,7 +65,11 @@ fi
 
 if [[ "$OPERATION" == preflight || "$STACK" == foundation ]]; then
   python3 scripts/azure/check-foundation-network.py
-  python3 scripts/azure/check-foundation-region.py --verify
+  if [[ "${AKS_FOUNDATION:-}" == true ]]; then
+    python3 scripts/azure/check-foundation-region.py --verify --aks
+  else
+    python3 scripts/azure/check-foundation-region.py --verify
+  fi
 fi
 if [[ "$OPERATION" == preflight ]]; then
   printf '%s\n' "$container" "$storage" "$recovery"
@@ -98,7 +102,7 @@ exists="$(az storage blob exists "${account[@]}" --name "$key" --query exists -o
 case "$exists" in
   true)
     metadata="$(az storage blob show "${account[@]}" --name "$key" -o json)"
-    jq -e '.properties.lease.status == "unlocked" and .properties.lease.state == "available"' <<< "$metadata" >/dev/null || {
+    jq -e '.properties.lease.status == "unlocked" and (.properties.lease.state == "available" or .properties.lease.state == "broken")' <<< "$metadata" >/dev/null || {
       echo "Existing $key is leased or its lease status could not be verified." >&2
       exit 1
     }

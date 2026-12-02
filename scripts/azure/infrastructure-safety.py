@@ -43,6 +43,14 @@ FOUNDATION_CREATES = {
     "module.subnet_security.azurerm_network_security_rule.postgres",
     "module.subnet_security.azurerm_subnet_network_security_group_association.subnet",
 }
+AKS_FOUNDATION_CREATES = {
+    "azurerm_subnet.aks",
+    "azurerm_user_assigned_identity.aks_control_plane",
+    "azurerm_role_assignment.aks_network",
+    "azurerm_kubernetes_cluster.marketplace",
+    "azurerm_role_assignment.aks_registry_pull",
+    "azurerm_federated_identity_credential.aks_workload",
+}
 SUBNET_ASSOCIATION = "azurerm_subnet_network_security_group_association"
 ARM_STATUS_TYPES = {
     "azurerm_virtual_network", "azurerm_postgresql_flexible_server", "azurerm_container_app_environment",
@@ -162,6 +170,8 @@ def check_plan(plan, context, operation, stack):
         "migration": {TEMPORARY_ADDRESS},
         "release": set(),
     }[stack]
+    if stack == "foundation" and os.environ.get("AKS_FOUNDATION") == "true":
+        allowed = (allowed - {"azurerm_container_app_environment.marketplace"}) | AKS_FOUNDATION_CREATES
     different = changes(plan)
     cleanup = operation in CLEANUP_OPERATIONS
     target = {r["address"]: r for r in context} if cleanup else {}

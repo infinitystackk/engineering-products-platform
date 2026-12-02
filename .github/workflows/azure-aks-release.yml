@@ -1,0 +1,111 @@
+name: Azure AKS production release
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Run one independently controlled AKS release stage
+        type: choice
+        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external, verify-aks-preview]
+        required: true
+      migration_reviewed:
+        description: Confirm private database readiness, migration compatibility, and recovery evidence
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+
+jobs:
+  private-release:
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'verify-aks-external' && inputs.operation != 'verify-aks-preview'
+    runs-on: [self-hosted, Linux, X64, azure-aks-private]
+    environment: production
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AKS_RELEASE_APPROVED_SHA: ${{ vars.AKS_RELEASE_APPROVED_SHA }}
+      PUBLISH_OPERATION: ${{ inputs.operation }}
+      MIGRATION_REVIEWED: ${{ inputs.migration_reviewed }}
+      EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
+      ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.SUBSCRIPTION_ID }}
+      AZURE_STATE_ACCOUNT: tfstaterk
+      AZURE_STATE_CONTAINER: tfstate
+      AZURE_CORE_OUTPUT: none
+      AZURE_LOGIN_POST_CLEANUP: "false"
+      TF_VAR_resource_group: engineerings-product-platform-rg
+      TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
+      AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
+      AKS_API_HOST: ${{ vars.AKS_API_HOST }}
+      AKS_INGRESS_CLASS: ${{ vars.AKS_INGRESS_CLASS }}
+      AKS_TLS_CLUSTER_ISSUER: ${{ vars.AKS_TLS_CLUSTER_ISSUER }}
+      AKS_TLS_SECRET: ${{ vars.AKS_TLS_SECRET }}
+      TF_VAR_aks_node_cidr: ${{ vars.AKS_NODE_CIDR }}
+      TF_VAR_aks_service_cidr: ${{ vars.AKS_SERVICE_CIDR }}
+      TF_VAR_aks_pod_cidr: ${{ vars.AKS_POD_CIDR }}
+      AKS_CONNECTED_CIDRS: ${{ vars.AKS_CONNECTED_CIDRS }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify production protection and prepare a private CLI profile
+        shell: bash
+        run: |
+          [[ "${AKS_RELEASE_APPROVED_SHA:-}" =~ ^[a-f0-9]{40}$ &&
+             "$AKS_RELEASE_APPROVED_SHA" == "$GITHUB_SHA" ]] || {
+            echo 'AKS private operation requires its approved main commit.'
+            exit 1
+          }
+          bash scripts/azure/check-production.sh
+          python3 scripts/azure/check-oidc.py
+          umask 077
+          config="$(mktemp -d "$RUNNER_TEMP/aks-release-az.XXXXXXXX")"
+          printf 'AZURE_CONFIG_DIR=%s\n' "$config" >> "$GITHUB_ENV"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        timeout-minutes: 2
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22
+        if: inputs.operation == 'verify-aks-images' || inputs.operation == 'migrate-aks' || inputs.operation == 'deploy-aks'
+        with:
+          cosign-release: v3.1.6
+      - name: Verify AKS network ranges before provisioning
+        if: inputs.operation == 'verify-aks-network'
+        run: python3 scripts/azure/check-aks-network.py
+      - name: Execute selected private-cluster operation
+        if: inputs.operation != 'verify-aks-network'
+        run: bash scripts/azure/aks-release.sh
+      - name: Remove isolated session files
+        if: always()
+        shell: bash
+        run: |
+          case "${AZURE_CONFIG_DIR:-}" in
+            "$RUNNER_TEMP"/aks-release-az.*) rm -rf -- "$AZURE_CONFIG_DIR" ;;
+          esac
+
+  external-verification:
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected && (inputs.operation == 'verify-aks-external' || inputs.operation == 'verify-aks-preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify public HTTPS endpoints
+        env:
+          AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
+          AKS_API_HOST: ${{ vars.AKS_API_HOST }}
+          AKS_VERIFICATION_PRODUCT_SLUG: ${{ vars.AKS_VERIFICATION_PRODUCT_SLUG }}
+          VERIFICATION_MODE: ${{ inputs.operation == 'verify-aks-preview' && 'catalogue-preview' || 'marketplace' }}
+        run: bash scripts/azure/smoke-aks.sh "https://$AKS_WEB_HOST" "https://$AKS_API_HOST" "$AKS_VERIFICATION_PRODUCT_SLUG" "$VERIFICATION_MODE"
