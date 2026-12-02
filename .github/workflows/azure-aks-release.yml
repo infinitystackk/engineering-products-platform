@@ -5,7 +5,7 @@ on:
       operation:
         description: Run one independently controlled AKS release stage
         type: choice
-        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external]
+        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external, verify-aks-preview]
         required: true
       migration_reviewed:
         description: Confirm private database readiness, migration compatibility, and recovery evidence
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   private-release:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'verify-aks-external'
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'verify-aks-external' && inputs.operation != 'verify-aks-preview'
     runs-on: [self-hosted, Linux, X64, azure-aks-private]
     environment: production
     timeout-minutes: 25
@@ -95,7 +95,7 @@ jobs:
           esac
 
   external-verification:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.operation == 'verify-aks-external'
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected && (inputs.operation == 'verify-aks-external' || inputs.operation == 'verify-aks-preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -107,4 +107,5 @@ jobs:
           AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
           AKS_API_HOST: ${{ vars.AKS_API_HOST }}
           AKS_VERIFICATION_PRODUCT_SLUG: ${{ vars.AKS_VERIFICATION_PRODUCT_SLUG }}
-        run: bash scripts/azure/smoke-aks.sh "https://$AKS_WEB_HOST" "https://$AKS_API_HOST" "$AKS_VERIFICATION_PRODUCT_SLUG"
+          VERIFICATION_MODE: ${{ inputs.operation == 'verify-aks-preview' && 'catalogue-preview' || 'marketplace' }}
+        run: bash scripts/azure/smoke-aks.sh "https://$AKS_WEB_HOST" "https://$AKS_API_HOST" "$AKS_VERIFICATION_PRODUCT_SLUG" "$VERIFICATION_MODE"

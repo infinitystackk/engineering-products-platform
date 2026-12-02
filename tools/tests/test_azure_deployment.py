@@ -67,6 +67,7 @@ case "${@: -1}" in
   */api/platform/status)
     echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":1}' ;;
   */catalogue) echo '<main data-catalogue-state="ready">' ;;
+  */) echo '<span class="demo-pill">DEMO</span>' ;;
   */api/catalogue/products/example)
     if [[ "$MOCK_PRODUCT" == missing ]]; then exit 22; fi
     echo '{"slug":"example","name":"Example","description":"Example package","summary":"Package","category":"tools","version":"1.0.0","priceMinorUnits":200,"currency":"USD","artifactSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' ;;
@@ -90,6 +91,16 @@ esac
                     self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                     if commerce == "503":
                         self.assertIn("Production capability unavailable", result.stderr)
+
+            for commerce_status, expected in (("503", 0), ("200", 1)):
+                result = subprocess.run(
+                    ["bash", str(REPO / "scripts/azure/smoke-aks.sh"), "https://web.example.test",
+                     "https://api.example.test", "example", "catalogue-preview"],
+                    capture_output=True, text=True,
+                    env=os.environ | {"PATH": f"{directory}:{os.environ['PATH']}",
+                                      "MOCK_PRODUCT": "present", "MOCK_COMMERCE": commerce_status},
+                )
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
 
     def test_aks_capacity_rejects_missing_and_insufficient_quota(self):
         check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["verify_capacity"]

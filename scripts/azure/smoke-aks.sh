@@ -4,6 +4,8 @@ set -euo pipefail
 web_origin="${1:?public web HTTPS origin required}"
 api_origin="${2:?public API HTTPS origin required}"
 slug="${3:?approved published product slug required}"
+mode="${4:-marketplace}"
+case "$mode" in marketplace|catalogue-preview) ;; *) exit 2 ;; esac
 [[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || {
   echo 'Expected an approved URL-safe product slug.' >&2
   exit 1
@@ -42,6 +44,22 @@ detail="$(curl --silent --show-error --fail --max-time 12 "$web_origin/products/
 }
 printf 'Verified published product %s at %s and API readiness at %s/health/ready\n' \
   "$slug" "$web_origin" "$api_origin"
+
+if [[ "$mode" == catalogue-preview ]]; then
+  home="$(curl --silent --show-error --fail --max-time 12 "$web_origin/")"
+  [[ "$home" == *'class="demo-pill">DEMO<'* ]] || {
+    echo 'The public storefront is missing the visible demo label.' >&2
+    exit 1
+  }
+  download_status="$(curl --silent --show-error --max-time 12 --output /dev/null \
+    --write-out '%{http_code}' "$web_origin/api/commerce/downloads/$slug")"
+  case "$download_status" in
+    401|403|404|503) ;;
+    *) echo 'The preview download endpoint did not deny anonymous access.' >&2; exit 1 ;;
+  esac
+  echo 'Catalogue preview verified. Buyer and seller acceptance remains separate.'
+  exit 0
+fi
 
 # Read-only checks. Never send a registration, purchase, or download request
 # with credentials, and do not treat authentication enforcement as proof of a sale.
