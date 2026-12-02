@@ -106,4 +106,5 @@ jobs:
         env:
           AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
           AKS_API_HOST: ${{ vars.AKS_API_HOST }}
-        run: bash scripts/azure/smoke-aks.sh "https://$AKS_WEB_HOST" "https://$AKS_API_HOST"
+          AKS_VERIFICATION_PRODUCT_SLUG: ${{ vars.AKS_VERIFICATION_PRODUCT_SLUG }}
+        run: bash scripts/azure/smoke-aks.sh "https://$AKS_WEB_HOST" "https://$AKS_API_HOST" "$AKS_VERIFICATION_PRODUCT_SLUG"

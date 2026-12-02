@@ -58,6 +58,39 @@ class DeploymentContracts(unittest.TestCase):
         self.assertIn('to = azurerm_network_security_group.legacy_apps', review)
         self.assertIn('to = module.subnet_security["database"].azurerm_subnet_network_security_group_association.subnet', review)
 
+    def test_aks_launch_smoke_rejects_empty_catalogue_and_disabled_commerce(self):
+        with TemporaryDirectory() as directory:
+            curl = Path(directory) / "curl"
+            curl.write_text("""#!/usr/bin/env bash
+case "${@: -1}" in
+  */health/live|*/health/ready) printf 200 ;;
+  */api/platform/status)
+    echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":1}' ;;
+  */catalogue) echo '<main data-catalogue-state="ready">' ;;
+  */api/catalogue/products/example)
+    if [[ "$MOCK_PRODUCT" == missing ]]; then exit 22; fi
+    echo '{"slug":"example","name":"Example","description":"Example package","summary":"Package","category":"tools","version":"1.0.0","priceMinorUnits":200,"currency":"USD","artifactSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' ;;
+  */products/example) echo '<article class="product-detail">' ;;
+  */api/identity/me) printf 401 ;;
+  */api/commerce/purchases|*/api/commerce/downloads/example) printf '%s' "$MOCK_COMMERCE" ;;
+  *) exit 1 ;;
+esac
+""")
+            curl.chmod(0o700)
+            for product, commerce, expected in (("missing", "401", 22), ("present", "503", 1),
+                                                ("present", "401", 0)):
+                with self.subTest(product=product, commerce=commerce):
+                    result = subprocess.run(
+                        ["bash", str(REPO / "scripts/azure/smoke-aks.sh"),
+                         "https://web.example.test", "https://api.example.test", "example"],
+                        capture_output=True, text=True,
+                        env=os.environ | {"PATH": f"{directory}:{os.environ['PATH']}",
+                                          "MOCK_PRODUCT": product, "MOCK_COMMERCE": commerce},
+                    )
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    if commerce == "503":
+                        self.assertIn("Production capability unavailable", result.stderr)
+
     def test_aks_capacity_rejects_missing_and_insufficient_quota(self):
         check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["verify_capacity"]
         sku = [{"name": "Standard_D4s_v5", "resourceType": "virtualMachines",
