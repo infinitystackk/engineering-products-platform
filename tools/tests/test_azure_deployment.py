@@ -24,6 +24,20 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_snapshot_lease_accepts_only_completed_unlocked_states(self):
+        verifier = runpy.run_path(str(REPO / "scripts/azure/verify-foundation-snapshot.py"))
+        check = verifier["snapshot_lease"]
+        for state in ("Available", "Broken"):
+            self.assertEqual(check({"state": state, "status": "unlocked"}), state)
+        for state, status in (
+            ("available", "locked"), ("broken", "locked"), ("breaking", "unlocked"),
+            ("leased", "locked"), ("expired", "unlocked"), ("unexpected-payload", "unlocked"),
+        ):
+            with self.subTest(state=state, status=status):
+                with self.assertRaises(verifier["VerificationError"]) as error:
+                    check({"state": state, "status": status})
+                self.assertNotIn("unexpected-payload", str(error.exception))
+
     def test_recovery_login_timeout_and_diagnostics_are_isolated(self):
         workflow = (WORKFLOWS / "azure-production-deploy.yml").read_text()
         other, recovery = workflow.split("\n  foundation-recovery:\n")
