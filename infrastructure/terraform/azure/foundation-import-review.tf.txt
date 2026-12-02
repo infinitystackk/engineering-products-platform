@@ -1,0 +1,60 @@
+# Review only. This file is outside the Terraform root and is not loaded by Terraform.
+# Source snapshot: lineage 823bcc64-360c-83fd-a5ed-08788892e450, serial 4.
+# Activate only in a separately approved import-only plan. Recheck the source
+# ETag, writer status, Azure IDs, and grants before that operation.
+# Resolve local.recovery_resource_group_id from the existing resource group.
+
+import {
+  to = azurerm_storage_account.artifacts
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Storage/storageAccounts/engprodartifacts"
+}
+
+import {
+  to = azurerm_private_dns_zone_virtual_network_link.postgres
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/privateDnsZones/engprod.postgres.database.azure.com/virtualNetworkLinks/marketplace"
+}
+
+import {
+  to = azurerm_private_dns_zone_virtual_network_link.workload["blob"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net/virtualNetworkLinks/marketplace"
+}
+
+import {
+  to = azurerm_private_dns_zone_virtual_network_link.workload["vault"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net/virtualNetworkLinks/marketplace"
+}
+
+import {
+  to = module.subnet_security["apps"].azurerm_network_security_group.subnet
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/networkSecurityGroups/engprod-apps-nsg"
+}
+
+import {
+  to = module.subnet_security["database"].azurerm_network_security_group.subnet
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/networkSecurityGroups/engprod-database-nsg"
+}
+
+import {
+  to = module.subnet_security["database"].azurerm_subnet_network_security_group_association.subnet
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.Network/virtualNetworks/engprod-vnet/subnets/database"
+}
+
+import {
+  to = azurerm_monitor_diagnostic_setting.vault_audit["api"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.KeyVault/vaults/engprod-api-kv|vault-audit"
+}
+
+import {
+  to = azurerm_monitor_diagnostic_setting.vault_audit["migration"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.KeyVault/vaults/engprod-migration-kv|vault-audit"
+}
+
+import {
+  to = azurerm_role_assignment.runtime_secrets["api"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.KeyVault/vaults/engprod-api-kv/providers/Microsoft.Authorization/roleAssignments/8bd8654e-5779-50a8-fff3-10584980736e"
+}
+
+import {
+  to = azurerm_role_assignment.runtime_secrets["migration"]
+  id = "${local.recovery_resource_group_id}/providers/Microsoft.KeyVault/vaults/engprod-migration-kv/providers/Microsoft.Authorization/roleAssignments/1b814f82-fb80-fca9-bd75-b762bb359db5"
+}
