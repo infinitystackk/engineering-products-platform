@@ -1,0 +1,6 @@
+registry: engprodacr.azurecr.io
+apiDigest: ""
+identity:
+  clientId: ""
+  vaultName: ""
+  tenantId: ""

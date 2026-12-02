@@ -89,22 +89,6 @@ resource "azurerm_log_analytics_workspace" "marketplace" {
   retention_in_days   = 30
 }
 
-resource "azurerm_container_app_environment" "marketplace" {
-  tags                       = var.tags
-  name                       = "${local.prefix}-apps"
-  resource_group_name        = local.group.name
-  location                   = var.location
-  infrastructure_subnet_id   = azurerm_subnet.workload["apps"].id
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.marketplace.id
-
-  depends_on = [module.subnet_security]
-
-  workload_profile {
-    name                  = "Consumption"
-    workload_profile_type = "Consumption"
-  }
-}
-
 resource "azurerm_container_registry" "marketplace" {
   tags                   = var.tags
   name                   = "${local.prefix}acr"

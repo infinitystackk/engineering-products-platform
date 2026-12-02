@@ -96,3 +96,7 @@ Route the sole active workflow to the dedicated Apple Silicon runner. Validate i
 ### Central India foundation target
 
 Select Central India for the fresh foundation. The authenticated Azure provider catalogs advertise both required services in Central India and South India. Public retail rates and the existing Standard_ZRS storage requirement favor Central India among those candidates. Verify subscription SKU availability and provider registration before initializing the remote backend.
+
+### Single AKS cluster for initial production
+
+Use one Central India AKS cluster in the existing resource group and VNet. Keep the marketplace API, including its authentication routes, in the existing modular monolith. Deploy the storefront and API through Helm, and run migration as a separately approved job using the signed API digest. Existing API and migration identities bind to separate Kubernetes service accounts. No separate worker or publisher entrypoint was found in the signed application sources, so those services require a confirmed image and runtime contract before they can be deployed.

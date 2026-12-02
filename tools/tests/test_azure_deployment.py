@@ -24,6 +24,23 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_aks_configuration_preserves_identity_and_migration_separation(self):
+        foundation = AZURE / "foundation"
+        aks = (foundation / "aks.tf").read_text()
+        self.assertEqual(aks.count('resource "azurerm_kubernetes_cluster"'), 1)
+        self.assertRegex(aks, r"private_cluster_enabled\s+= true")
+        self.assertRegex(aks, r"workload_identity_enabled\s+= true")
+        self.assertRegex(aks, r"local_account_disabled\s+= true")
+        self.assertNotIn('resource "azurerm_container_app_environment"', (foundation / "main.tf").read_text())
+        charts = REPO / "infrastructure/helm"
+        workloads = (charts / "marketplace/templates/workloads.yaml").read_text()
+        migration = (charts / "marketplace-migration/templates/migration.yaml").read_text()
+        self.assertIn("secretKeyRef:", workloads)
+        self.assertIn("kind: Job", migration)
+        self.assertIn("--migrate-database", migration)
+        self.assertNotIn("--migrate-database", workloads)
+        self.assertNotIn("kind: Deployment", migration)
+
     def test_import_diagnostics_report_attributes_without_values(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
         resource = {"address": "example", "mode": "managed", "change": {

@@ -21,6 +21,6 @@ module "subnet_security" {
   subnet_id           = each.value.id
   postgres_access = each.key == "database" ? {
     destination = var.database_cidr
-    sources     = distinct(concat([var.apps_cidr, var.database_cidr], var.database_operator_cidrs))
+    sources     = distinct(concat([var.apps_cidr, var.database_cidr], var.aks_node_cidr == null ? [] : [var.aks_node_cidr], var.database_operator_cidrs))
   } : null
 }
