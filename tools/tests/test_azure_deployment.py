@@ -24,6 +24,19 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_aks_network_guards_connected_and_local_ranges(self):
+        check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["check"]
+        inputs = dict(node="10.1.4.0/27", service="10.2.0.0/16", pod="10.3.0.0/22",
+                      vnet=["10.1.0.0/16"], subnets=["10.1.0.0/24"], connected=["10.4.0.0/16"])
+        check(**inputs)
+        for change in (
+            {"node": "10.1.0.0/27"}, {"node": "10.5.0.0/27"}, {"node": "10.1.4.0/28"},
+            {"pod": "10.3.0.0/23"}, {"pod": "10.2.0.0/22"},
+            {"service": "10.4.0.0/16"}, {"service": "10.1.0.0/16"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(**(inputs | change))
+
     def test_aks_configuration_preserves_identity_and_migration_separation(self):
         foundation = AZURE / "foundation"
         aks = (foundation / "aks.tf").read_text()

@@ -31,7 +31,7 @@ variable "aks_pod_cidr" {
 variable "aks_node_vm_size" {
   type        = string
   description = "Reviewed Central India AKS-supported VM size."
-  default     = "Standard_D2s_v5"
+  default     = "Standard_D4s_v5"
 }
 
 resource "azurerm_subnet" "aks" {
@@ -84,6 +84,7 @@ resource "azurerm_kubernetes_cluster" "marketplace" {
     vnet_subnet_id              = azurerm_subnet.aks.id
     auto_scaling_enabled        = true
     min_count                   = 2
+    max_pods                    = 30
     max_count                   = 3
     temporary_name_for_rotation = "systemtmp"
   }
