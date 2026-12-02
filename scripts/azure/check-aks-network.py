@@ -36,6 +36,28 @@ def azure(*args):
     return json.loads(result.stdout)
 
 
+def verify_capacity(region, size):
+    catalog = azure("vm", "list-skus", "--location", region, "--size", size, "--all")
+    matches = [sku for sku in catalog if sku["name"] == size
+               and sku["resourceType"].casefold() == "virtualmachines"]
+    if len(matches) != 1:
+        raise ValueError("The reviewed AKS node SKU is not uniquely advertised in the region")
+    sku = matches[0]
+    capabilities = {item["name"]: item["value"] for item in sku["capabilities"]}
+    cpu = int(capabilities["vCPUs"])
+    if cpu < 4 or float(capabilities["MemoryGB"]) < 4 or size.startswith("Standard_B"):
+        raise ValueError("Azure VM SKU does not meet AKS system pool requirements")
+    if any(item["type"].casefold() == "location" for item in sku.get("restrictions", [])):
+        raise ValueError("Azure restricts the AKS node SKU for this subscription and region")
+    usage = azure("vm", "list-usage", "--location", region)
+    quota = {item["name"]["value"].casefold(): item for item in usage}
+    for name in ("cores", sku["family"].casefold()):
+        item = quota.get(name)
+        if not item or item["limit"] - item["currentValue"] < 4 * cpu:
+            raise ValueError("Regional or VM-family quota does not cover three AKS nodes plus upgrade surge")
+    print("AKS system node SKU and regional and family CPU quotas verified. Capacity is confirmed at allocation.")
+
+
 def main():
     env = os.environ
     group, name = env["TF_VAR_resource_group"], f"{env['TF_VAR_name_prefix']}-vnet"
@@ -59,6 +81,7 @@ def main():
     check(node, env["TF_VAR_aks_service_cidr"], env["TF_VAR_aks_pod_cidr"],
           net["addressSpace"]["addressPrefixes"], subnets, connected)
     print("AKS ranges verified against live subnets, peerings, and supplied connected networks.")
+    verify_capacity("centralindia", env.get("TF_VAR_aks_node_vm_size") or "Standard_D4s_v5")
 
 
 if __name__ == "__main__":

@@ -37,7 +37,11 @@ def main():
     common = set(regions.values())
     core = set(common)
     unregistered = []
-    for namespace, types in (*REGIONAL_TYPES.items(), ("Microsoft.Insights", ()), ("Microsoft.Consumption", ())):
+    catalog = dict(REGIONAL_TYPES)
+    if "--aks" in sys.argv:
+        del catalog["Microsoft.App"]
+        catalog["Microsoft.ContainerService"] = ("managedClusters",)
+    for namespace, types in (*catalog.items(), ("Microsoft.Insights", ()), ("Microsoft.Consumption", ())):
         provider = azure_json("provider", "show", "--namespace", namespace)
         if provider["registrationState"] != "Registered":
             unregistered.append(namespace)
@@ -47,7 +51,7 @@ def main():
             names = resource_types.get(resource_type.lower(), {}).get("locations") or []
             available = {regions[normalize(name)] for name in names if normalize(name) in regions}
             common &= available
-            if namespace in ("Microsoft.App", "Microsoft.DBforPostgreSQL"):
+            if namespace in ("Microsoft.App", "Microsoft.ContainerService", "Microsoft.DBforPostgreSQL"):
                 core &= available
     print("Core common regions: " + ", ".join(sorted(core)), flush=True)
     print("Foundation regional service intersection: " + ", ".join(sorted(common)), flush=True)
@@ -71,11 +75,13 @@ def main():
                               for restriction in sku.get("restrictions", []))
                   for sku in storage["value"])
         print(f"Standard_ZRS StorageV2 supported: {zrs}", flush=True)
-        profiles = azure_json("containerapp", "env", "workload-profile", "list-supported", "-l", location)
-        consumption = any(item.get("name", "").lower() == "consumption"
-                          or item.get("properties", {}).get("category", "").lower() == "consumption"
-                          for item in profiles)
-        print(f"Container Apps Consumption profile supported: {consumption}", flush=True)
+        consumption = True
+        if "--aks" not in sys.argv:
+            profiles = azure_json("containerapp", "env", "workload-profile", "list-supported", "-l", location)
+            consumption = any(item.get("name", "").lower() == "consumption"
+                              or item.get("properties", {}).get("category", "").lower() == "consumption"
+                              for item in profiles)
+            print(f"Container Apps Consumption profile supported: {consumption}", flush=True)
         capabilities = azure_json("postgres", "flexible-server", "list-skus", "-l", location)
         tiers = {"Burstable": "B", "GeneralPurpose": "GP", "MemoryOptimized": "MO"}
         skus = {f"{tiers[edition['name']]}_{sku['name']}"

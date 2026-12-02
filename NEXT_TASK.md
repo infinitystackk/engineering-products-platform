@@ -265,4 +265,17 @@ Plan, review and apply foundation separately. Verify PostgreSQL and its private 
 - With migration complete, deploy using `deploy-aks`. The workflow verifies Job completion and the exact API image, then waits for the Helm release. Set reviewed `AKS_WEB_HOST`, `AKS_API_HOST`, `AKS_INGRESS_CLASS`, and `AKS_TLS_SECRET`. The approved cluster operator must install the ingress controller, provision the public DNS records after its IP is allocated, and issue the matching certificate using the accepted certificate integration.
 - Run `verify-aks-dns-tls` and `verify-aks-external` with migration review unchecked. The former checks DNS resolution and the configured certificate. The latter verifies TLS using standard trust, the public API readiness response, and real storefront catalogue data through the frontend proxy.
 
-The import persistence and AKS foundation Apply paths are still gated. Do not use the old Container Apps release or migration workflow operations. The scoped control-plane network delegation and the exact provision-only Terraform plan need review before implementing or executing any write path.
+### Foundation state write and provisioning sequence
+
+Use **Azure production application deployment** on protected `main` for each stage, with migration review unchecked, `candidate_run` and `migration_run` blank, and the recovery SHA pinned to that commit. Use a fresh manual dispatch each time.
+
+| Operation | Other inputs | Required result |
+| --- | --- | --- |
+| `plan-foundation-imports` | All blank | Exactly 11 imports, no writes, and an import fingerprint. |
+| `persist-foundation-imports` | `reviewed_plan_sha256` from the accepted import plan | A separately approved `AZURE_APPROVED_IMPORT_PLAN_SHA256` variable matches the input and the recomputed fingerprint. Production review is required. The saved plan applies only the imports and verifies all 11 remote state IDs. |
+| `plan-aks-foundation` | `state_lineage` and `state_serial` from the post-import snapshot | AKS network and CPU-quota checks, private PostgreSQL SKU validation, and a fresh foundation plan with approved creates only. |
+| `apply-aks-foundation` | Same `state_lineage` and `state_serial`, plus `reviewed_plan_sha256` from the accepted AKS plan | A separately approved `AZURE_APPROVED_AKS_PLAN_SHA256` variable matches the reviewed plan. Production review is required. The guarded Apply verifies state and Azure resources afterwards. |
+
+The ordinary create-only guard still rejects binding an NSG to an existing subnet. If the plan requests the old apps subnet association, resolve it in the reviewed configuration before approving Apply. Never reuse an earlier foundation fingerprint. After each approved write, remove its activation variable through an authorized administrative operation. The original and post-import backups stay private on the runner. If a write fails, inspect a fresh snapshot before retrying.
+
+For Helm rollback, review the prior Helm revision and the current database schema before using a separately approved rollback. Helm deploy uses `--atomic` for release failures. Do not reverse a database migration automatically. The existing guarded migration and release operations for Container Apps are outside the AKS launch sequence.

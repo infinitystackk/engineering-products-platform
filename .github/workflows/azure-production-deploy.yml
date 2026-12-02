@@ -7,7 +7,7 @@ on:
       operation:
         description: Publish images, inspect foundation recovery, or review/apply one application stack
         type: choice
-        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery, plan-foundation-imports]
+        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery, plan-foundation-imports, persist-foundation-imports, plan-aks-foundation, apply-aks-foundation]
         required: true
       candidate_run:
         description: Successful image publication run ID for this exact main commit
@@ -108,7 +108,7 @@ jobs:
           retention-days: 2
 
   production:
-    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-imports' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-imports' && inputs.operation != 'persist-foundation-imports' && inputs.operation != 'plan-aks-foundation' && inputs.operation != 'apply-aks-foundation' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
@@ -218,7 +218,7 @@ jobs:
         run: bash scripts/azure/publish-images.sh record
 
   foundation-recovery:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-imports')
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports' || inputs.operation == 'plan-aks-foundation' || inputs.operation == 'apply-aks-foundation')
     runs-on: [self-hosted, macOS, azure-terraform]
     environment: production
     timeout-minutes: 10
@@ -336,13 +336,15 @@ jobs:
         if: ${{ success() && steps.recovery-login.outcome == 'success' && inputs.operation == 'inspect-foundation-recovery' }}
         run: python3 scripts/azure/verify-foundation-snapshot.py
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
-        if: inputs.operation == 'plan-foundation-imports'
+        if: inputs.operation != 'inspect-foundation-recovery'
         with:
           terraform_version: 1.11.4
           terraform_wrapper: false
-      - name: Review the eleven imports in an isolated copy
-        if: inputs.operation == 'plan-foundation-imports'
+      - name: Review or persist the eleven exact imports
+        if: inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports'
         env:
+          APPROVED_IMPORT_PLAN_SHA256: ${{ vars.AZURE_APPROVED_IMPORT_PLAN_SHA256 }}
+          REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
           ARM_USE_OIDC: "true"
           ARM_USE_AZUREAD: "true"
           TF_IN_AUTOMATION: "true"
@@ -360,6 +362,35 @@ jobs:
           TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
           TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
         run: bash scripts/azure/plan-foundation-imports.sh
+      - name: Review or apply the AKS foundation
+        if: inputs.operation == 'plan-aks-foundation' || inputs.operation == 'apply-aks-foundation'
+        env:
+          APPROVED_AKS_PLAN_SHA256: ${{ vars.AZURE_APPROVED_AKS_PLAN_SHA256 }}
+          EXPECTED_STATE_LINEAGE: ${{ inputs.state_lineage }}
+          EXPECTED_STATE_SERIAL: ${{ inputs.state_serial }}
+          TF_VAR_location: centralindia
+          TF_VAR_aks_node_cidr: ${{ vars.AKS_NODE_CIDR }}
+          TF_VAR_aks_service_cidr: ${{ vars.AKS_SERVICE_CIDR }}
+          TF_VAR_aks_pod_cidr: ${{ vars.AKS_POD_CIDR }}
+          AKS_CONNECTED_CIDRS: ${{ vars.AKS_CONNECTED_CIDRS }}
+          REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
+          ARM_USE_OIDC: "true"
+          ARM_USE_AZUREAD: "true"
+          TF_IN_AUTOMATION: "true"
+          TF_VAR_database_admin_password: ${{ secrets.AZURE_DATABASE_ADMIN_PASSWORD }}
+          TF_VAR_deployment_principal_id: ${{ vars.AZURE_DEPLOYMENT_PRINCIPAL_ID }}
+          TF_VAR_network_cidr: ${{ vars.AZURE_NETWORK_CIDR }}
+          TF_VAR_private_endpoint_cidr: ${{ vars.AZURE_PRIVATE_ENDPOINT_CIDR }}
+          TF_VAR_apps_cidr: ${{ vars.AZURE_APPS_CIDR }}
+          TF_VAR_database_cidr: ${{ vars.AZURE_DATABASE_CIDR }}
+          TF_VAR_database_operator_cidrs: ${{ vars.AZURE_DATABASE_OPERATOR_CIDRS || '[]' }}
+          TF_VAR_database_sku: ${{ vars.AZURE_DATABASE_SKU }}
+          TF_VAR_database_admin_login: ${{ vars.AZURE_DATABASE_ADMIN_LOGIN }}
+          TF_VAR_database_password_version: ${{ vars.AZURE_DATABASE_PASSWORD_VERSION }}
+          TF_VAR_alert_email: ${{ vars.AZURE_ALERT_EMAIL }}
+          TF_VAR_monthly_budget: ${{ vars.AZURE_MONTHLY_BUDGET }}
+          TF_VAR_budget_start_date: ${{ vars.AZURE_BUDGET_START_DATE }}
+        run: bash scripts/azure/aks-foundation.sh
       - name: Remove isolated Azure CLI session
         if: always()
         run: |

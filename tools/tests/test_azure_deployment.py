@@ -24,6 +24,32 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_foundation_writing_operations_fail_before_terraform_without_fingerprints(self):
+        scripts = REPO / "scripts/azure"
+        for operation, script, message in (
+            ("persist-foundation-imports", "plan-foundation-imports.sh", "reviewed import fingerprint"),
+            ("apply-aks-foundation", "aks-foundation.sh", "approved foundation fingerprint"),
+        ):
+            with self.subTest(operation=operation), TemporaryDirectory() as directory:
+                result = subprocess.run(
+                    ["bash", str(scripts / script)], capture_output=True, text=True,
+                    env={"PATH": os.environ["PATH"], "RUNNER_TEMP": directory,
+                         "PUBLISH_OPERATION": operation, "REVIEWED_PLAN_SHA256": "a" * 64},
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stdout)
+
+    def test_import_verification_rejects_wrong_post_apply_ids(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        state = {"lineage": "823bcc64-360c-83fd-a5ed-08788892e450", "serial": 5,
+                 "resources": [{"mode": "managed", "type": "azurerm_role_assignment",
+                                "name": "test", "instances": [
+                                    {"index_key": "api", "attributes": {"id": "/expected"}}]}]}
+        address = 'azurerm_role_assignment.test["api"]'
+        guard["verify_state"](state, {address: "/expected"})
+        with self.assertRaises(ValueError):
+            guard["verify_state"](state, {address: "/imposter"})
+
     def test_aks_network_guards_connected_and_local_ranges(self):
         check = runpy.run_path(str(REPO / "scripts/azure/check-aks-network.py"))["check"]
         inputs = dict(node="10.1.4.0/27", service="10.2.0.0/16", pod="10.3.0.0/22",
