@@ -31,6 +31,13 @@ def snapshot_lease(lease):
     raise VerificationError(f"State blob lease rejected (state={safe_state}, status={safe_status})")
 
 
+def observed_version(*versions):
+    reported = {version for version in versions if version}
+    if len(reported) > 1:
+        raise VerificationError("Conflicting blob version IDs during snapshot verification")
+    return next(iter(reported), None)
+
+
 def verify():
     common = ("--account-name", "tfstaterk", "--container-name", "tfstate", "--auth-mode", "login")
     key = "foundation.tfstate"
@@ -42,21 +49,15 @@ def verify():
         raise VerificationError("Azure CLI is not authenticated as the expected deployment principal")
 
     def inspect():
-        props = az("storage", "blob", "show", *blob)["properties"]
-        return props["etag"], snapshot_lease(props["lease"])
+        result = az("storage", "blob", "show", *blob)
+        props = result["properties"]
+        return props["etag"], snapshot_lease(props["lease"]), result.get("versionId")
 
     def download(path, etag):
-        az("storage", "blob", "download", *blob, "--if-match", etag, "--file", str(path))
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        result = az("storage", "blob", "download", *blob, "--if-match", etag, "--file", str(path))
+        return hashlib.sha256(path.read_bytes()).hexdigest(), (result or {}).get("versionId")
 
-    etag, lease = inspect()
-    versions = az("storage", "blob", "list", *common, "--prefix", key, "--include", "v")
-    current = [
-        v["versionId"] for v in versions
-        if v["name"] == key and v.get("isCurrentVersion") and v["properties"]["etag"] == etag
-    ]
-    if len(current) != 1 or not current[0]:
-        raise VerificationError("Could not confirm a unique current version for this ETag")
+    etag, lease, initial_version = inspect()
     os.umask(0o077)
     root = Path.home() / ".epp-foundation-recovery"
     root.mkdir(mode=0o700, exist_ok=True)
@@ -66,9 +67,12 @@ def verify():
     backup = folder / key
     reference = folder / "comparison"
     try:
-        checksum = download(backup, etag)
-        if checksum != download(reference, etag) or inspect() != (etag, lease):
+        checksum, backup_version = download(backup, etag)
+        comparison, comparison_version = download(reference, etag)
+        final_etag, final_lease, final_version = inspect()
+        if checksum != comparison or (final_etag, final_lease) != (etag, lease):
             raise VerificationError("State changed or verification downloads did not match")
+        version = observed_version(initial_version, backup_version, comparison_version, final_version)
         state = json.loads(backup.read_bytes())
         lineage = state["lineage"]
         serial = state["serial"]
@@ -79,7 +83,7 @@ def verify():
     except Exception:
         shutil.rmtree(folder)
         raise
-    print(json.dumps(dict(lease=lease, etag=etag, version=current[0], lineage=lineage,
+    print(json.dumps(dict(lease=lease, etag=etag, version=version, lineage=lineage,
                           serial=serial, sha256=checksum, backup=str(backup),
                           managed_instances=sum(len(r["instances"]) for r in state["resources"]
                                                 if r["mode"] == "managed"))))

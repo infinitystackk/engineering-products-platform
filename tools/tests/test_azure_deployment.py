@@ -24,6 +24,14 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_snapshot_version_is_optional_but_must_agree_when_reported(self):
+        verifier = runpy.run_path(str(REPO / "scripts/azure/verify-foundation-snapshot.py"))
+        version = verifier["observed_version"]
+        self.assertIsNone(version(None, None, None, None))
+        self.assertEqual(version(None, "version-a", "version-a", None), "version-a")
+        with self.assertRaises(verifier["VerificationError"]):
+            version("version-a", "version-b", None, None)
+
     def test_snapshot_lease_accepts_only_completed_unlocked_states(self):
         verifier = runpy.run_path(str(REPO / "scripts/azure/verify-foundation-snapshot.py"))
         check = verifier["snapshot_lease"]
