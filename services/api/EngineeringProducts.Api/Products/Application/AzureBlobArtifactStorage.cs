@@ -36,7 +36,10 @@ internal static class AzureBlobArtifactStorage
         return container is null ? null : $"{Prefix}{account}/{container}/{string.Join('/', parts)}";
     }
 
-    internal static async Task UploadAsync(string location, Stream stream, string stage, CancellationToken token)
+    internal static Task UploadAsync(string location, Stream stream, string stage, CancellationToken token) =>
+        UploadAsync(Client(location), stream, stage, token);
+
+    internal static async Task UploadAsync(BlobClient client, Stream stream, string stage, CancellationToken token)
     {
         if (!stream.CanSeek) throw new IOException("Artifact input must be seekable for integrity verification.");
         var start = stream.Position;
@@ -44,7 +47,7 @@ internal static class AzureBlobArtifactStorage
         stream.Position = start;
         try
         {
-            await Client(location).UploadAsync(stream, new BlobUploadOptions
+            await client.UploadAsync(stream, new BlobUploadOptions
             {
                 Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
                 HttpHeaders = new BlobHttpHeaders { ContentType = "application/zip" },
@@ -57,11 +60,14 @@ internal static class AzureBlobArtifactStorage
         }
     }
 
-    internal static async Task<Stream?> OpenReadAsync(string location, CancellationToken token)
+    internal static Task<Stream?> OpenReadAsync(string location, CancellationToken token) =>
+        OpenReadAsync(Client(location), token);
+
+    internal static async Task<Stream?> OpenReadAsync(BlobClient client, CancellationToken token)
     {
         try
         {
-            return await Client(location).OpenReadAsync(new BlobOpenReadOptions(allowModifications: false),
+            return await client.OpenReadAsync(new BlobOpenReadOptions(allowModifications: false),
                 cancellationToken: token);
         }
         catch (RequestFailedException exception) when (exception.Status == 404)

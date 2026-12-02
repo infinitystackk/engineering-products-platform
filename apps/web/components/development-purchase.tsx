@@ -26,7 +26,7 @@ async function responseError(response: Response) {
   return body.error || body.title || `Request failed with HTTP ${response.status}.`;
 }
 
-export function DevelopmentPurchase({ slug, formattedPrice }: { slug: string; formattedPrice: string }) {
+export function DevelopmentPurchase({ slug, formattedPrice, sandbox = false }: { slug: string; formattedPrice: string; sandbox?: boolean }) {
   const [hasEntitlement, setHasEntitlement] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
@@ -52,11 +52,20 @@ export function DevelopmentPurchase({ slug, formattedPrice }: { slug: string; fo
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/commerce/purchases/${encodeURIComponent(slug)}`, {
+      const path = sandbox ? "sandbox/checkout" : "purchases";
+      const response = await fetch(`/api/commerce/${path}/${encodeURIComponent(slug)}`, {
         method: "POST",
+        headers: sandbox ? { "x-marketplace-action": "sandbox" } : undefined,
         cache: "no-store",
       });
       if (!response.ok) throw new Error(await responseError(response));
+      if (sandbox) {
+        const { checkoutUrl } = await response.json() as { checkoutUrl: string };
+        const url = new URL(checkoutUrl);
+        if (url.origin !== "https://checkout.stripe.com") throw new Error("Unexpected checkout URL.");
+        window.location.assign(url.href);
+        return;
+      }
       const result = await response.json() as PurchaseResult;
       if (!result.isSimulation || result.paymentStatus !== "simulation-only")
         throw new Error("The server did not return the required simulation-only payment status.");
@@ -70,14 +79,14 @@ export function DevelopmentPurchase({ slug, formattedPrice }: { slug: string; fo
   };
 
   return <section className="development-purchase" aria-label="Development checkout">
-    <strong>Development checkout · simulation</strong>
-    <p>{hasEntitlement ? "This account has an active release entitlement." : `Listed price ${formattedPrice}. This local simulation collects no money.`}</p>
+    <strong>{sandbox ? "Stripe sandbox checkout" : "Development checkout · simulation"}</strong>
+    <p>{hasEntitlement ? "This account has an active release entitlement." : sandbox ? `Listed price ${formattedPrice}. Use a Stripe test card.` : `Listed price ${formattedPrice}. This local simulation collects no money.`}</p>
     {signedIn === false ? <a className="primary-link" href="/account">Sign in to continue <span aria-hidden="true">↗</span></a> : hasEntitlement
       ? <a className="primary-link" href={`/api/commerce/downloads/${encodeURIComponent(slug)}`}>Download entitled release <span aria-hidden="true">↓</span></a>
-      : <button className="primary-link" type="button" onClick={() => void purchase()} disabled={busy || signedIn === null}>{busy ? "Preparing simulation…" : signedIn === null ? "Checking account…" : "Create simulated purchase"}</button>}
+      : <button className="primary-link" type="button" onClick={() => void purchase()} disabled={busy || signedIn === null}>{busy ? "Preparing checkout…" : signedIn === null ? "Checking account…" : sandbox ? "Open sandbox checkout" : "Create simulated purchase"}</button>}
     <a className="development-purchase-history" href="/account#purchase-history">Purchase history ↗</a>
     {message && <p role="status">{message}</p>}
-    <p className="development-purchase-note">No card details are requested. The API is Development-only and marks the record as simulation-only.</p>
+    <p className="development-purchase-note">{sandbox ? "Payment status is updated only after Stripe confirms the payment." : "No card details are requested. The API records a Development simulation."}</p>
   </section>;
 }
 
@@ -98,7 +107,7 @@ export function PurchaseHistory() {
     return () => { active = false; };
   }, []);
 
-  if (items === null && !error) return <section id="purchase-history" className="purchase-history"><h2>Purchase history</h2><p>Loading local purchase history…</p></section>;
+  if (items === null && !error) return <section id="purchase-history" className="purchase-history"><h2>Purchase history</h2><p>Loading purchase history…</p></section>;
   return <section id="purchase-history" className="purchase-history">
     <h2>Purchase history</h2>
     {error ? <p role="alert">{error}</p> : items?.length ? <ul>{items.map(item => <li key={item.purchaseId}>
@@ -106,6 +115,6 @@ export function PurchaseHistory() {
       <a href={item.hasActiveEntitlement ? `/api/commerce/downloads/${encodeURIComponent(item.productSlug)}` : undefined} aria-disabled={!item.hasActiveEntitlement}>
         {item.hasActiveEntitlement ? "Download release ↓" : "Entitlement inactive"}
       </a>
-    </li>)}</ul> : <p>No development purchases yet.</p>}
+    </li>)}</ul> : <p>No purchases yet.</p>}
   </section>;
 }

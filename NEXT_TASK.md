@@ -321,3 +321,23 @@ The Azure Blob adapter is integrated into existing package upload, inspection, p
 The current AKS API identity's published-container read grant is insufficient for the existing server-side owner upload and review/promotion handlers. Review narrowly scoped data operations on quarantine and published, or move promotion to a separately authorized identity before sandbox acceptance. The workload deliberately does not delete remote objects after an ambiguous database failure. Configure an approved orphan-cleanup process with independent scope, retention and audit before enabling it.
 
 No identity adapter, payment callback, fee ledger or transaction administration is enabled by this change. Production commerce remains disabled. Do not enable the storage setting against the old signed images, treat local tests as Azure I/O evidence, or build and publish replacement images until the sandbox buyer and seller flows have been implemented and verified.
+
+### Stripe sandbox commerce
+
+Run the API with `ASPNETCORE_ENVIRONMENT=MarketplaceSandbox`, a separate sandbox PostgreSQL database and a sandbox-only JWT signing key. Enable `Commerce__StripeSandbox__Enabled=true` and configure:
+
+| Setting | Contract |
+| --- | --- |
+| `Commerce__StripeSandbox__SecretKey` | Stripe sandbox secret or restricted API key allowed to create Checkout Sessions and refunds. The adapter rejects live keys. |
+| `Commerce__StripeSandbox__WebhookSecret` | Signing secret for the sandbox webhook destination at the public API path `/api/commerce/sandbox/stripe-events`. Use a secret store. |
+| `Commerce__StripeSandbox__StorefrontOrigin` | Bare HTTPS sandbox storefront origin. Stripe redirects back to this site, but redirects never settle an order. |
+| `Commerce__StripeSandbox__AdministratorUserIds__0` | Approved sandbox user GUID. The account must also hold the tenant-admin role. Additional approvals use subsequent array indices. |
+| `Authentication__Jwt__SigningKey` and `ConnectionStrings__Postgres` | Sandbox-only values from the existing secret mechanism. |
+| `ProductRegistry__StorageProvider=AzureBlob` and `ProductRegistry__AzureBlobAccount` | Private Azure artifact account using workload identity. The shared sandbox rejects local fallback. |
+| `MARKETPLACE_SANDBOX_ENABLED=true` | Server-side frontend setting. Keep the API and frontend on the same sandbox origin through the existing proxy. |
+
+Subscribe the sandbox webhook to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, and `refund.failed`. The tests cover signing with raw request bytes, concurrent duplicate delivery, a late expiry, failure without entitlement, administrator allowlisting, cross-account download denial, and full confirmed refund. Stripe HTTP is substituted by a test fixture. The PostgreSQL harness creates a fresh local cluster with a generated password, applies migrations only to that database, and deletes it afterwards. Run `bash scripts/test/postgres-api.sh` with PostgreSQL and the matching .NET SDK installed.
+
+The listing fee is assessed at sale confirmation, at 100 basis points by default. The platform fee is 500 basis points. `Commerce__Fees__ListingBasisPoints` and `Commerce__Fees__PlatformBasisPoints` override those rates. Both use integer minor units with half-up rounding per fee in the order currency. The amounts are fixed on the order before redirecting to Checkout. Pending and failed payments record no fees. A confirmed full refund revokes access and appends the negative of each original fee. This sandbox does not issue seller payouts, process partial refunds, or activate live charges. A verified terminal refund failure preserves the paid order and requires operator review before another refund attempt.
+
+For the current API upload and promotion handlers, the API workload identity needs blob data actions `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read` and `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write` scoped individually to the `quarantine` and `published` containers on the configured artifact account. A read-only delivery identity would need only `blobs/read` on `published`. Do not grant blob delete, account keys, or container administration. An authorized administrator must review the narrowly scoped custom role or equivalent permissions. No live grants were applied. Azure I/O, the complete browser seller-to-buyer journey, live Stripe webhook delivery and the production identity provider are separate acceptance items. Do not publish replacement images until they are reviewed.

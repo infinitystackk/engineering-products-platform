@@ -38,11 +38,11 @@ public sealed record PurchaseHistoryItem(
 
 public static class CommerceEndpoints
 {
-    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment)
+    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false)
     {
         var group = endpoints.MapGroup("/api/commerce");
 
-        if (!environment.IsDevelopment())
+        if (!environment.IsDevelopment() && !sandboxEnabled)
         {
             group.MapPost("/purchases/{slug}", () => Results.Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
@@ -59,7 +59,7 @@ public static class CommerceEndpoints
             return endpoints;
         }
 
-        group.MapPost("/purchases/{slug}", PurchaseAsync)
+        if (!sandboxEnabled) group.MapPost("/purchases/{slug}", PurchaseAsync)
             .RequireAuthorization()
             .WithName("CreateDevelopmentSimulatedPurchase");
         group.MapGet("/purchases", GetPurchasesAsync)
@@ -142,10 +142,12 @@ public static class CommerceEndpoints
     private static async Task<IResult> GetPurchasesAsync(
         ClaimsPrincipal principal,
         PlatformDbContext db,
+        IConfiguration configuration, IWebHostEnvironment environment,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(principal, out var userId, out var tenantId)) return Results.Unauthorized();
 
+        var sandbox = SandboxCommerceEndpoints.Enabled(environment, configuration);
         var now = DateTimeOffset.UtcNow;
         var items = await (
             from purchase in db.CommercePurchases.AsNoTracking()
@@ -154,11 +156,13 @@ public static class CommerceEndpoints
             join entitlement in db.CommerceEntitlements.AsNoTracking() on purchase.Id equals entitlement.PurchaseId into entitlements
             from entitlement in entitlements.DefaultIfEmpty()
             where purchase.TenantId == tenantId && purchase.UserId == userId
+                && (!sandbox || purchase.PaymentStatus.StartsWith("sandbox-"))
             orderby purchase.CreatedAtUtc descending
             select new PurchaseHistoryItem(
                 purchase.Id, product.Slug, product.Name, release.Version, purchase.PriceMinorUnits,
                 purchase.Currency, purchase.PaymentStatus, purchase.CreatedAtUtc,
-                entitlement != null && entitlement.RevokedAtUtc == null &&
+                (!sandbox || purchase.PaymentStatus == "sandbox-completed") &&
+                    entitlement != null && entitlement.RevokedAtUtc == null &&
                     (entitlement.ExpiresAtUtc == null || entitlement.ExpiresAtUtc > now),
                 entitlement == null ? null : entitlement.ExpiresAtUtc)
         ).Take(50).ToListAsync(cancellationToken);
@@ -170,9 +174,11 @@ public static class CommerceEndpoints
         Guid id,
         ClaimsPrincipal principal,
         PlatformDbContext db,
+        IConfiguration configuration, IWebHostEnvironment environment,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(principal, out var userId, out var tenantId)) return Results.Unauthorized();
+        var sandbox = SandboxCommerceEndpoints.Enabled(environment, configuration);
         var now = DateTimeOffset.UtcNow;
         var item = await (
             from purchase in db.CommercePurchases.AsNoTracking()
@@ -181,10 +187,12 @@ public static class CommerceEndpoints
             join entitlement in db.CommerceEntitlements.AsNoTracking() on purchase.Id equals entitlement.PurchaseId into entitlements
             from entitlement in entitlements.DefaultIfEmpty()
             where purchase.Id == id && purchase.TenantId == tenantId && purchase.UserId == userId
+                && (!sandbox || purchase.PaymentStatus.StartsWith("sandbox-"))
             select new PurchaseHistoryItem(
                 purchase.Id, product.Slug, product.Name, release.Version, purchase.PriceMinorUnits,
                 purchase.Currency, purchase.PaymentStatus, purchase.CreatedAtUtc,
-                entitlement != null && entitlement.RevokedAtUtc == null &&
+                (!sandbox || purchase.PaymentStatus == "sandbox-completed") &&
+                    entitlement != null && entitlement.RevokedAtUtc == null &&
                     (entitlement.ExpiresAtUtc == null || entitlement.ExpiresAtUtc > now),
                 entitlement == null ? null : entitlement.ExpiresAtUtc)
         ).SingleOrDefaultAsync(cancellationToken);
@@ -202,11 +210,14 @@ public static class CommerceEndpoints
     {
         if (!TryGetIdentity(principal, out var userId, out var tenantId)) return Results.Unauthorized();
 
+        var sandbox = SandboxCommerceEndpoints.Enabled(environment, configuration);
         var eligible = await (
             from entitlement in db.CommerceEntitlements.AsNoTracking()
+            join purchase in db.CommercePurchases.AsNoTracking() on entitlement.PurchaseId equals purchase.Id
             join release in db.ProductReleases.AsNoTracking() on entitlement.ProductReleaseId equals release.Id
             join product in db.Products.AsNoTracking() on release.ProductId equals product.Id
             where entitlement.TenantId == tenantId && entitlement.UserId == userId && product.Slug == slug &&
+                (!sandbox || purchase.PaymentStatus == "sandbox-completed") &&
                 release.Status == "published" && release.PublishedAtUtc != null && entitlement.RevokedAtUtc == null &&
                 (entitlement.ExpiresAtUtc == null || entitlement.ExpiresAtUtc > DateTimeOffset.UtcNow)
             orderby release.PublishedAtUtc descending

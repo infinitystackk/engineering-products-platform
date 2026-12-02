@@ -38,6 +38,7 @@ async function getProduct(slug: string): Promise<CatalogueProduct | null> {
 
 export default async function ProductDetails({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const sandbox = process.env.MARKETPLACE_SANDBOX_ENABLED === "true";
   let product: CatalogueProduct | null = null;
   let unavailable = false;
   try {
@@ -68,15 +69,17 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
             <div><span>Published</span><strong>{new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</strong></div>
             <div><span>Listed price</span><strong>{formatPrice(product.priceMinorUnits, product.currency)}</strong></div>
           </div>
-          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, and release notes are not yet provided. Local Development downloads require a simulated purchase and active entitlement; production checkout and downloads are unavailable.</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
-          {process.env.NODE_ENV === "development"
-            ? <DevelopmentPurchase slug={product.slug} formattedPrice={formatPrice(product.priceMinorUnits, product.currency)} />
+          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, and release notes are not yet provided. {sandbox
+            ? "Sandbox downloads require an active entitlement from a verified Stripe test payment."
+            : "Local Development downloads require a simulated purchase and active entitlement. Production checkout and downloads are unavailable."}</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
+          {sandbox || process.env.NODE_ENV === "development"
+            ? <DevelopmentPurchase sandbox={sandbox} slug={product.slug} formattedPrice={formatPrice(product.priceMinorUnits, product.currency)} />
             : <p className="detail-demo">Product access is not enabled in this environment.</p>}
         </article>
       ) : (
         <section className="detail-state"><h1>Product not found</h1><p>This product is not currently available in the published catalogue.</p><a className="primary-link" href="/#catalogue">Browse catalogue <span aria-hidden="true">↗</span></a></section>
       )}
-      <footer><span>© 2026 Engineering Products Platform</span><span>DEVELOPMENT DEMO · SIMULATED CHECKOUT ONLY · NO REAL PAYMENTS</span></footer>
+      <footer><span>© 2026 Engineering Products Platform</span><span>{sandbox ? "STRIPE SANDBOX · TEST PAYMENTS ONLY" : "DEVELOPMENT DEMO · SIMULATED CHECKOUT ONLY · NO REAL PAYMENTS"}</span></footer>
     </main>
   );
 }

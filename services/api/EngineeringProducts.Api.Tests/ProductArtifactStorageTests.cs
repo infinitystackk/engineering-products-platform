@@ -1,3 +1,7 @@
+using System.Net;
+using Azure;
+using Azure.Core.Pipeline;
+using Azure.Storage.Blobs;
 using System.Security.Cryptography;
 using System.Text;
 using EngineeringProducts.Api.Products.Application;
@@ -10,6 +14,41 @@ namespace EngineeringProducts.Api.Tests;
 
 public sealed class ProductArtifactStorageTests
 {
+    [Fact]
+    public async Task Azure_upload_uses_create_only_and_retrieval_preserves_authorization_failure()
+    {
+        using var transport = new BlobTransportFixture();
+        using var http = new HttpClient(transport);
+        var options = new BlobClientOptions { Transport = new HttpClientTransport(http) };
+        options.Retry.MaxRetries = 0;
+        var blob = new BlobClient(new Uri("https://fixture.blob.core.windows.net/quarantine/test.zip"), options);
+        await using var package = new MemoryStream([1, 2, 3]);
+        var collision = await Assert.ThrowsAsync<IOException>(() => AzureBlobArtifactStorage.UploadAsync(
+            blob, package, "candidate", CancellationToken.None));
+        Assert.Equal(412, Assert.IsType<RequestFailedException>(collision.InnerException).Status);
+        var denied = await Assert.ThrowsAsync<RequestFailedException>(() => AzureBlobArtifactStorage.OpenReadAsync(
+            blob, CancellationToken.None));
+        Assert.Equal(403, denied.Status);
+    }
+
+    private sealed class BlobTransportFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Assert.Equal("/quarantine/test.zip", request.RequestUri!.AbsolutePath);
+            if (request.Method == HttpMethod.Put)
+            {
+                Assert.Equal("*", Assert.Single(request.Headers.GetValues("If-None-Match")));
+                Assert.Equal("candidate", Assert.Single(request.Headers.GetValues("x-ms-meta-stage")));
+                Assert.Equal(Convert.ToHexString(SHA256.HashData(new byte[] { 1, 2, 3 })).ToLowerInvariant(),
+                    Assert.Single(request.Headers.GetValues("x-ms-meta-sha256")));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PreconditionFailed));
+            }
+            Assert.True(request.Method == HttpMethod.Head || request.Method == HttpMethod.Get);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+        }
+    }
+
     [Fact]
     public async Task Azure_blob_uses_private_containers_and_fails_closed_without_an_account()
     {
