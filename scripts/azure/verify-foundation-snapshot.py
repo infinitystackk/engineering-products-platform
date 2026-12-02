@@ -21,6 +21,16 @@ def az(*args):
     return json.loads(result.stdout or "null")
 
 
+def snapshot_lease(lease):
+    state = lease["state"].lower()
+    status = lease["status"].lower()
+    if state in {"available", "broken"} and status == "unlocked":
+        return state.capitalize()
+    safe_state = state if state in {"available", "broken", "breaking", "leased", "expired"} else "unknown"
+    safe_status = status if status in {"locked", "unlocked"} else "unknown"
+    raise VerificationError(f"State blob lease rejected (state={safe_state}, status={safe_status})")
+
+
 def verify():
     common = ("--account-name", "tfstaterk", "--container-name", "tfstate", "--auth-mode", "login")
     key = "foundation.tfstate"
@@ -33,15 +43,13 @@ def verify():
 
     def inspect():
         props = az("storage", "blob", "show", *blob)["properties"]
-        if props["lease"]["state"].lower() != "available" or props["lease"]["status"].lower() != "unlocked":
-            raise VerificationError("State blob is not available and unlocked")
-        return props["etag"]
+        return props["etag"], snapshot_lease(props["lease"])
 
     def download(path, etag):
         az("storage", "blob", "download", *blob, "--if-match", etag, "--file", str(path))
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
-    etag = inspect()
+    etag, lease = inspect()
     versions = az("storage", "blob", "list", *common, "--prefix", key, "--include", "v")
     current = [
         v["versionId"] for v in versions
@@ -59,7 +67,7 @@ def verify():
     reference = folder / "comparison"
     try:
         checksum = download(backup, etag)
-        if checksum != download(reference, etag) or inspect() != etag:
+        if checksum != download(reference, etag) or inspect() != (etag, lease):
             raise VerificationError("State changed or verification downloads did not match")
         state = json.loads(backup.read_bytes())
         lineage = state["lineage"]
@@ -71,7 +79,7 @@ def verify():
     except Exception:
         shutil.rmtree(folder)
         raise
-    print(json.dumps(dict(lease="Available", etag=etag, version=current[0], lineage=lineage,
+    print(json.dumps(dict(lease=lease, etag=etag, version=current[0], lineage=lineage,
                           serial=serial, sha256=checksum, backup=str(backup),
                           managed_instances=sum(len(r["instances"]) for r in state["resources"]
                                                 if r["mode"] == "managed"))))
