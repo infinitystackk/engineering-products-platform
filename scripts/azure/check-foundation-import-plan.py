@@ -16,6 +16,23 @@ def mappings(path, scope):
     return result
 
 
+def diagnostic(resource, source):
+    change = resource["change"]
+    before = change.get("before") or {}
+    after = change.get("after") or {}
+    attributes = sorted(
+        key for key in before.keys() | after.keys()
+        if re.fullmatch(r"[a-z][a-z0-9_]*", key) and before.get(key) != after.get(key)
+    )
+    return {
+        "address": resource["address"],
+        "source": source,
+        "actions": change["actions"],
+        "importing": change.get("importing") is not None,
+        "changed_attributes": attributes,
+    }
+
+
 def check(plan, expected):
     seen = {}
     rejected = []
@@ -24,21 +41,22 @@ def check(plan, expected):
         change = resource["change"]
         importing = change.get("importing")
         actions = change["actions"]
-        if (resource.get("previous_address") or resource.get("deposed")
+        invalid = (resource.get("previous_address") or resource.get("deposed")
                 or actions not in (["no-op"], ["read"])
-                or actions == ["read"] and resource["mode"] != "data"):
-            rejected.append((address, actions, sorted(change.get("replace_paths") or [])))
+                or actions == ["read"] and resource["mode"] != "data")
         if importing is not None:
             if address in seen or actions != ["no-op"] or resource["mode"] != "managed":
-                rejected.append((address, actions, []))
+                invalid = True
             seen[address] = importing.get("id", "").casefold()
+        if invalid:
+            rejected.append(diagnostic(resource, "proposed_change"))
     if plan.get("errored") or plan.get("deferred_changes"):
         raise ValueError("Terraform did not produce a complete import plan")
     for resource in plan.get("resource_drift", []):
-        rejected.append((resource["address"], resource["change"]["actions"], []))
+        rejected.append(diagnostic(resource, "refresh_drift"))
     if rejected or seen != expected:
-        for address, actions, paths in rejected:
-            print(json.dumps({"address": address, "actions": actions, "replacement_paths": paths}))
+        for entry in rejected:
+            print(json.dumps(entry))
         raise ValueError("Plan differs from the eleven exact imports or includes other actions")
     for address in expected:
         print(f"Verified import: {address}")
