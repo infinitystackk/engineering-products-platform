@@ -1,0 +1,4 @@
+replicas: 1
+autoscaling:
+  enabled: false
+podDisruptionBudget: false

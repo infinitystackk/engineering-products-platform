@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -29,7 +30,7 @@ def zipped(files):
     return buffer.getvalue()
 
 
-def build(product):
+def build(product, version=VERSION):
     slug = product["slug"]
     example = product["example"].copy()
     files = {name: (ROOT / name).read_bytes() for name in ("check.py", "operate.py", "test_operation.py")}
@@ -49,7 +50,7 @@ def build(product):
     files["examples/pass.json"] = json_bytes(example)
     files["examples/fail.json"] = json_bytes(example | product["invalid"])
     manifest = {
-        "slug": slug, "version": VERSION, "title": product["title"], "category": product["category"],
+        "slug": slug, "version": version, "title": product["title"], "category": product["category"],
         "platform": product["platform"], "priceMinorUnits": product["price"], "currency": "USD",
         "summary": product["summary"], "input": product["input"], "executionMode": "read-only",
         "demo": True, "entrypoint": "python3 check.py examples/pass.json",
@@ -58,7 +59,7 @@ def build(product):
     files["package.json"] = json_bytes(manifest)
     files["README.md"] = f"""# {product['title']}
 
-DEMO · {VERSION} · {product['platform']}
+DEMO · {version} · {product['platform']}
 
 {product['summary']}
 
@@ -151,9 +152,11 @@ steps:
   - script: python3 test_package.py && python3 test_operation.py
     displayName: Validate extracted package
 """
+    if version != VERSION:
+        files["CHANGELOG.md"] += f"\n## {version} candidate\n\nSee OPERATIONS.md for the operational changes and acceptance boundaries.\n".encode()
     files["sbom.cdx.json"] = json_bytes({
         "bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
-        "metadata": {"component": {"type": "application", "name": slug, "version": VERSION}},
+        "metadata": {"component": {"type": "application", "name": slug, "version": version}},
         "components": [
             {"type": "file", "name": name,
              "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(value).hexdigest()}]}
@@ -166,16 +169,25 @@ steps:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--product", action="append", help="Build only this catalogue slug; repeat to select more")
+    parser.add_argument("--version", default=VERSION, help="Version for the selected local package candidates")
     args = parser.parse_args()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
+        parser.error("--version must have three numeric components")
     args.output.mkdir(parents=True, exist_ok=True)
     products = json.loads((ROOT / "catalogue.json").read_text())
     if len(products) != 10 or len({product["slug"] for product in products}) != 10:
         raise SystemExit("Expected exactly ten distinct catalogue products")
+    if args.product:
+        known = {product["slug"] for product in products}
+        if set(args.product) - known:
+            parser.error("--product contains an unknown catalogue slug")
+        products = [product for product in products if product["slug"] in args.product]
     inventory = []
     with tempfile.TemporaryDirectory(prefix="epp-package-test-") as scratch:
         for product in products:
-            manifest, archive = build(product)
-            assert build(product)[1] == archive, "Package must be reproducible"
+            manifest, archive = build(product, args.version)
+            assert build(product, args.version)[1] == archive, "Package must be reproducible"
             extracted = Path(scratch) / manifest["slug"]
             extracted.mkdir()
             with ZipFile(io.BytesIO(archive)) as content:
@@ -190,7 +202,7 @@ def main():
             if result.returncode:
                 raise SystemExit(f"{manifest['slug']} operational acceptance failed:\n{result.stderr}")
             operation = result.stdout.strip()
-            filename = f"{manifest['slug']}-{VERSION}.zip"
+            filename = f"{manifest['slug']}-{args.version}.zip"
             (args.output / filename).write_bytes(archive)
             inventory.append(manifest | {"file": filename, "sha256": hashlib.sha256(archive).hexdigest(),
                                         "files": included, "snapshotAcceptance": "passed",
@@ -199,7 +211,7 @@ def main():
     (args.output / "inventory.json").write_bytes(json_bytes(inventory))
     (args.output / "SHA256SUMS").write_text(
         "".join(f"{item['sha256']}  {item['file']}\n" for item in inventory))
-    (args.output / f"engineering-products-{VERSION}.zip").write_bytes(zipped({
+    (args.output / f"engineering-products-{args.version}.zip").write_bytes(zipped({
         file: (args.output / file).read_bytes() for file in
         ["inventory.json", "SHA256SUMS", *(item["file"] for item in inventory)]
     }))

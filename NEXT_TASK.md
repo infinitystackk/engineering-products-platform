@@ -369,3 +369,7 @@ Start the interactive gateway with `node scripts/demo/interactive-gateway.cjs WE
 ### Engineering product operational acceptance follow-up
 
 Use a disposable Kubernetes cluster with isolated kubeconfig, an Argo CD test application, and a runnable digest-pinned Helm image to exercise live readiness, failure diagnostics and rollback. Authenticated provider planning requires a separately scoped nonproduction reader. Continue using the local ZIPs for acceptance without replacing any published artifact.
+
+### Infrastructure product candidates follow-up
+
+Validate the packaged Azure-specific AKS root in a separately approved sandbox. Confirm capacity, IAM, private routing, workload identity and Helm rollout before offering the kit with live acceptance. Complete cloud-specific AWS/GCP infrastructure and hosted promotion pipelines before advertising them.

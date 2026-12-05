@@ -1,0 +1,15 @@
+{{- if .Values.podDisruptionBudget }}
+{{- $floor := ternary (int .Values.autoscaling.minReplicas) (int .Values.replicas) .Values.autoscaling.enabled }}
+{{- if lt $floor 2 }}
+{{- fail "disruption budget requires at least two replicas" }}
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+{{- end }}

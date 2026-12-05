@@ -126,6 +126,13 @@ def release(config):
 
 
 def terraform(config):
+    if "savedPlan" in config:
+        plan = Path(config["savedPlan"]).resolve(strict=True)
+        require(config["expectedSha256"] == digest(plan), "Saved plan does not match the reviewed fingerprint")
+        source = Path(config["directory"]).resolve(strict=True)
+        document = json.loads(run([config.get("terraform", "terraform"), "show", "-json", str(plan)], source))
+        require(config["expectedSha256"] == digest(plan), "Saved plan changed while being inspected")
+        return terraform_report(config, plan, document, "external-saved-plan")
     source = Path(config["directory"]).resolve(strict=True)
     artifact_dir = Path(config["reportDirectory"]).resolve()
     require(artifact_dir.is_dir() and not artifact_dir.is_relative_to(source)
@@ -147,10 +154,15 @@ def terraform(config):
         var_files.append(f"-var-file={candidate}")
     run([tool, "plan", "-input=false", "-lock=false", f"-out={plan}", *var_files], source, env)
     document = json.loads(run([tool, "show", "-json", str(plan)], source, env))
+    return terraform_report(config, plan, document, "disabled")
+
+
+def terraform_report(config, plan, document, backend):
     counts = Counter("replace" if {"delete", "create"} <= set(item["change"]["actions"])
                      else "+".join(item["change"]["actions"]) for item in document.get("resource_changes", []))
     findings = check.check_terraform(document)
     for action, limit in config.get("limits", {}).items():
+        require(action in {"no-op", "create", "update", "read", "replace", "delete"}, "Unknown action limit")
         require(counts[action] <= check.integer(limit), "Configured action count exceeded")
     require(not findings, "; ".join(findings))
     fingerprint = digest(plan)
@@ -161,7 +173,7 @@ def terraform(config):
         cost = {"monthlyMinorUnits": check.integer(estimate["monthlyMinorUnits"]),
                 "currency": estimate["currency"]}
     return {"planSha256": fingerprint, "actions": dict(counts), "monthlyCost": cost,
-            "decision": "review-required", "backend": "disabled"}
+            "decision": "review-required", "backend": backend}
 
 
 def argocd(config):
@@ -174,6 +186,8 @@ def argocd(config):
     approved = config["expectedRevision"]
     findings = check.check_gitops({"status": snapshot, "expectedRevision": approved})
     operation = snapshot.get("operationState", {}).get("phase")
+    if operation in {"Error", "Failed", "Terminating"}:
+        findings.append("Application operation failed or is terminating")
     resources = Counter(item.get("status", "Unknown") for item in snapshot.get("resources", []))
     conditions = sorted({item["type"] for item in snapshot.get("conditions", []) if IDENTIFIER.fullmatch(item["type"])})
     return {"passed": not findings, "findings": findings, "revision": sync["revision"],

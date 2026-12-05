@@ -371,3 +371,8 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 - Terraform 1.11.4 produced a real offline plan using signed HashiCorp AWS provider 6.28.0. Policy accepted one create and rejected the exact same operation with a zero-create limit. No state file was created. Helm 3.19.0 linted and rendered the chart and rejected an unsafe overlay.
 - ClamAV 1.5.5 fresh signatures passed daily CVD verification. The extracted seller kit passed the clean ZIP, detected EICAR and withheld a verdict without a verified signature database. Prometheus 3.16.0 fired on high burn after the full hold and kept low burn inactive. Grafana 13.3.2 provisioned the dashboard and returned both recorded series through its signed Prometheus datasource plugin.
 - Application-level cluster acceptance remains blocked by the absence of a disposable Kubernetes runtime. Argo CD and Kubernetes diagnostic acceptance stays at the CLI fixture boundary. Authenticated cloud planning and hosted CI remain unverified.
+
+### Infrastructure product candidates
+
+- Added an Azure-specific AKS Terraform starter with an isolated network, private production control plane, scoped identities and role grants, a pinned provider, and four network-checked profiles. AzureRM 4.60.0 validated locally with the backend disabled. Live Azure planning, provisioning, and private cluster integration remain unverified.
+- Added immutable saved-plan inspection, a Helm workload with Service, autoscaling and disruption budgets, and an Argo CD gate for failed operations. Only those three changed product packages were rebuilt as v1.3.0 candidates. Other products retain their previously verified v1.2.0 archives.

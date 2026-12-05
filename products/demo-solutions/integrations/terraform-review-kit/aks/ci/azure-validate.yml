@@ -1,0 +1,15 @@
+trigger: none
+pr: none
+pool:
+  name: terraform-validation
+steps:
+  - checkout: self
+    persistCredentials: false
+  - bash: |
+      set -euo pipefail
+      for profile in environments/*.tfvars.json; do python3 check-network.py "$profile"; done
+      terraform fmt -check -recursive
+      terraform init -backend=false -input=false -lockfile=readonly
+      terraform validate -no-color
+    workingDirectory: $(Build.SourcesDirectory)/integrations/aks
+    displayName: Validate AKS profiles and schema

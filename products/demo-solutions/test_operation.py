@@ -92,6 +92,13 @@ def release(root):
 
 @operation("terraform-review-kit")
 def terraform(root):
+    aks = ROOT / "integrations/aks"
+    for profile in sorted((aks / "environments").glob("*.tfvars.json")):
+        subprocess.run([sys.executable, str(aks / "check-network.py"), str(profile)], check=True, capture_output=True)
+    production = json.loads((aks / "environments/production.tfvars.json").read_text())
+    overlap = write(root / "overlap.json", production | {"pod_cidr": production["vnet_cidr"]})
+    assert subprocess.run([sys.executable, str(aks / "check-network.py"), overlap],
+                          capture_output=True).returncode == 1
     tool = os.getenv("EPP_TERRAFORM") or shutil.which("terraform")
     if not tool:
         return "SKIPPED: Terraform binary unavailable"
@@ -106,6 +113,10 @@ def terraform(root):
     assert outcome["actions"] == {"create": 1}
     assert outcome["planSha256"] == hashlib.sha256((report / "review.tfplan").read_bytes()).hexdigest()
     exercise(root, config, 1)
+    saved = config | {"savedPlan": str(report / "review.tfplan"), "expectedSha256": outcome["planSha256"]}
+    assert exercise(root, saved)["backend"] == "external-saved-plan"
+    exercise(root, saved | {"expectedSha256": "0" * 64}, 1)
+    exercise(root, saved | {"limits": {"cretae": 0}}, 1)
     (report / "review.tfplan").unlink()
     exercise(root, config | {"limits": {"create": 0}}, 1)
     assert not (source / "terraform.tfstate").exists()
@@ -121,6 +132,9 @@ def argocd(root):
     assert exercise(root, config)["health"] == "Healthy"
     exercise(root, config | {"expectedRevision": "b" * 40}, 1)
     exercise(root, config | {"application": "--insecure"}, 1)
+    example["status"]["operationState"] = {"phase": "Failed"}
+    cli(root, {("app", "get", "demo", "--server", "argo.example.test", "-o", "json"): example})
+    assert exercise(root, config, 1)["operation"] == "Failed"
     return "read-only Argo CD CLI protocol fixture"
 
 
@@ -136,7 +150,12 @@ def helm(root):
               "values": [valid]}
     assert exercise(root, config)["namespace"] == "preview"
     exercise(root, config | {"values": [valid, invalid]}, 1)
-    return "real Helm lint and template; unsafe overlay rejected"
+    overlays = ROOT / "integrations/profiles"
+    for profile in sorted(overlays.glob("*.yaml")):
+        rendered = subprocess.check_output([tool, "template", "demo", str(chart), "-f", str(profile)], text=True)
+        assert "kind: Service" in rendered and '"kind": "Deployment"' in rendered
+        assert ("kind: HorizontalPodAutoscaler" in rendered) == (profile.stem in {"staging", "production"})
+    return "real Helm lint, four environment renders and unsafe overlay rejected"
 
 
 @operation("slo-alert-playbook")
