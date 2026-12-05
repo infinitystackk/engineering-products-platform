@@ -1,0 +1,203 @@
+[
+  {
+    "slug": "pipeline-release-checklist",
+    "version": "1.1.0",
+    "platform": "GitHub Actions, Azure Pipelines",
+    "summary": "Gate release promotion on immutable image provenance and verified scan and smoke-test evidence.",
+    "input": "Export the candidate digest, tested digest, scan result and smoke-test result from CI.",
+    "sha256": "d4a5bd1b5fed660785dfc6cbeec90c82a2464d277ff926bbbd85b0b41e13884d",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "terraform-review-kit",
+    "version": "1.1.0",
+    "platform": "Terraform JSON plan, provider-independent",
+    "summary": "Reject incomplete plans, unmanaged drift, deletes and replacements before infrastructure approval.",
+    "input": "Run terraform show -json on an approved saved plan and review the sanitized action summary.",
+    "sha256": "2ed9e7d72b66ef7f6c17bdbabc25f4f8fae7b1ed2ff4af2bf40ddf99cab9606d",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "argocd-sync-runbook",
+    "version": "1.1.0",
+    "platform": "Argo CD Application JSON, Kubernetes",
+    "summary": "Verify that the reviewed Git revision is synced and healthy before declaring promotion complete.",
+    "input": "Add expectedRevision to a snapshot of the Argo CD Application status obtained through an authorized account.",
+    "sha256": "52f60a206f0f05aefe3f1bd683a24cee683ff745742c3d61647e01cc9b1a96d4",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "helm-values-workbook",
+    "version": "1.1.0",
+    "platform": "Helm rendered Deployment, Kubernetes",
+    "summary": "Check rendered workload images, CPU and memory budgets, and readiness and liveness probes.",
+    "input": "Convert a rendered Deployment to JSON and pass the single manifest without credentials.",
+    "sha256": "0fc8139bac5bc48cbb975e81a4597781b2df27b08485efaebe1c71ec441f316e",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "slo-alert-playbook",
+    "version": "1.1.0",
+    "platform": "Prometheus or Grafana metric exports",
+    "summary": "Calculate error-budget burn from short and long request windows and flag sustained burn.",
+    "input": "Supply request and error counters for both windows, a target ratio, and the reviewed burn threshold.",
+    "sha256": "0844c4525ef10c3b4692e471f20dd26c9d2825bdb1b716edfd450c6a3c6956ae",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "data-freshness-workbook",
+    "version": "1.1.0",
+    "platform": "Python and SQL pipeline metadata",
+    "summary": "Detect stale batches and incomplete partitions using timezone-aware timestamps and row counts.",
+    "input": "Export the most recent complete partition timestamp and row count with an independently supplied observation time.",
+    "sha256": "3d66481c5457ec5a7629205b4f06ad44129449286e5baac451e0ee9a8e8582ae",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "model-evaluation-scorecard",
+    "version": "1.1.0",
+    "platform": "Python or Jupyter evaluation exports",
+    "summary": "Gate model promotion on overall and per-slice metric regression on the same named dataset.",
+    "input": "Export baseline and candidate scores in [0,1], with identical named slices, dataset ID and allowed regression.",
+    "sha256": "62ff3dfb04f4040d0ce58e195848f0ec9d092ccc709bc70d9906ad74e1fccf62",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "kubernetes-incident-notes",
+    "version": "1.1.0",
+    "platform": "Kubernetes Pod JSON",
+    "summary": "Identify not-ready containers, restart escalation and common image-pull or crash-loop reasons.",
+    "input": "Export one Pod with kubectl get pod NAME -o json under a read-only role.",
+    "sha256": "1ac69fc56516c3cad21bb3f179841457e312080ab4893291396ad5c5f7161ba3",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "published-demo-0ce6b205",
+    "version": "1.1.0",
+    "platform": "Marketplace release metadata, any CI platform",
+    "summary": "Check separation of duties and digest consistency between package scan, independent approval and publication.",
+    "input": "Export the artifact digest, scanned digest, approved digest and the seller, reviewer and publisher identities.",
+    "sha256": "035be870a27da30d673a80ca83f576949f4e5afc8282f02a1c4c6e86c0d2dee7",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  },
+  {
+    "slug": "seller-local-f542e0d57b",
+    "version": "1.1.0",
+    "platform": "Python 3.10+ and standard ZIP tools",
+    "summary": "Check a seller ZIP against its expected digest and reject unsupported archive entries without extraction.",
+    "input": "Point archive at a ZIP file within the working directory and supply the expected SHA-256.",
+    "sha256": "571713c5bdf0b7b4731ed58e0e7914df38df1d19fcb24346d31d63191bbff014",
+    "files": [
+      ".github/workflows/validate.yml",
+      "CHANGELOG.md",
+      "README.md",
+      "azure-pipelines.yml",
+      "check.py",
+      "examples/fail.json",
+      "examples/pass.json",
+      "examples/sample.zip",
+      "package.json",
+      "sbom.cdx.json",
+      "test_package.py"
+    ]
+  }
+]

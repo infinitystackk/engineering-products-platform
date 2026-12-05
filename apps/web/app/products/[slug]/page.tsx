@@ -3,6 +3,7 @@ import { platformApiBase } from "@/lib/platform-api";
 import { DevelopmentPurchase } from "@/components/development-purchase";
 import { ProductVisual } from "@/components/product-presentation";
 import { ProductAbout } from "@/components/product-about";
+import packageMetadata from "@/lib/demo-package-metadata.json";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,10 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
     unavailable = true;
   }
 
+  const packageInfo = product && packageMetadata.find(item =>
+    item.slug === product.slug && item.version === product.version &&
+    item.sha256 === product.artifactSha256.toLowerCase());
+
   return (
     <main className="detail-main">
       <header className="site-header">
@@ -69,7 +74,23 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
             <div><span>Published</span><strong>{new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</strong></div>
             <div><span>Listed price</span><strong>{formatPrice(product.priceMinorUnits, product.currency)}</strong></div>
           </div>
-          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, and release notes are not yet provided. {sandbox
+          {packageInfo && <section className="detail-note package-release" aria-labelledby="package-release-title">
+            <span className="eyebrow">DEMO · READ-ONLY TOOLKIT</span>
+            <h2 id="package-release-title">What’s in the package</h2>
+            <dl><dt>Supported tools</dt><dd>{packageInfo.platform}</dd>
+              <dt>Use case</dt><dd>{packageInfo.summary}</dd>
+              <dt>Input and configuration</dt><dd>{packageInfo.input}</dd>
+              <dt>Release notes</dt><dd>v{packageInfo.version} adds an executable checker and positive and rejection fixtures.</dd>
+            </dl>
+            <h3>Installation and validation</h3>
+            <p>Extract the ZIP and use Python 3.10 or newer. Run the included acceptance test before using your own redacted snapshot.</p>
+            <pre><code>python3 test_package.py{"\n"}python3 check.py examples/pass.json</code></pre>
+            <p>The checker reads local inputs only. Keep credentials out of input snapshots. Apply corrections and rollback through your existing approved deployment tooling.</p>
+            <details><summary>Inspect the {packageInfo.files.length} packaged files</summary>
+              <ul>{packageInfo.files.map(file => <li key={file}><code>{file}</code></li>)}</ul>
+            </details>
+          </section>}
+          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. {packageInfo ? "" : "Compatibility and release notes are not yet provided. "}{sandbox
             ? "Sandbox downloads require an active entitlement from a verified Stripe test payment."
             : "Local Development downloads require a simulated purchase and active entitlement. Production checkout and downloads are unavailable."}</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
           {sandbox || process.env.MARKETPLACE_LOCAL_DEMO === "true" || process.env.NODE_ENV === "development"

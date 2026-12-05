@@ -25,6 +25,8 @@ const demoDiagrams: Record<string, [string, string, string]> = {
   "data-freshness-workbook": ["Ingest", "Check", "Publish"],
   "model-evaluation-scorecard": ["Baseline", "Evaluate", "Compare"],
   "kubernetes-incident-notes": ["Observe", "Diagnose", "Recover"],
+  "published-demo-0ce6b205": ["Digest", "Review", "Publish"],
+  "seller-local-f542e0d57b": ["Archive", "Inspect", "Verify"],
 };
 
 export function ProductVisual({ slug, name, compact = false }: { slug: string; name: string; compact?: boolean }) {

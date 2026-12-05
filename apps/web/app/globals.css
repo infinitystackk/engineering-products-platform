@@ -216,3 +216,17 @@ h1 em,h2 em{color:var(--brand-accent)}
   text-align: center;
 }
 .demo-product-diagram b { color: #8de9d5; }
+
+.package-release dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, .35fr) minmax(0, 1fr);
+  gap: .55rem 1rem;
+}
+.package-release dt { font-weight: 700; }
+.package-release dd { margin: 0; }
+.package-release pre { overflow-x: auto; }
+.package-release details code { overflow-wrap: anywhere; }
+@media (max-width: 580px) {
+  .package-release dl { grid-template-columns: 1fr; gap: .2rem; }
+  .package-release dd { margin-bottom: .55rem; }
+}
