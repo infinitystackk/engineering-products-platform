@@ -72,7 +72,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
           <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. Compatibility, license terms, and release notes are not yet provided. {sandbox
             ? "Sandbox downloads require an active entitlement from a verified Stripe test payment."
             : "Local Development downloads require a simulated purchase and active entitlement. Production checkout and downloads are unavailable."}</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>
-          {sandbox || process.env.NODE_ENV === "development"
+          {sandbox || process.env.MARKETPLACE_LOCAL_DEMO === "true" || process.env.NODE_ENV === "development"
             ? <DevelopmentPurchase sandbox={sandbox} slug={product.slug} formattedPrice={formatPrice(product.priceMinorUnits, product.currency)} />
             : <p className="detail-demo">Product access is not enabled in this environment.</p>}
         </article>
