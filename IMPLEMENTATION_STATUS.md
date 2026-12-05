@@ -376,3 +376,9 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 
 - Added an Azure-specific AKS Terraform starter with an isolated network, private production control plane, scoped identities and role grants, a pinned provider, and four network-checked profiles. AzureRM 4.60.0 validated locally with the backend disabled. Live Azure planning, provisioning, and private cluster integration remain unverified.
 - Added immutable saved-plan inspection, a Helm workload with Service, autoscaling and disruption budgets, and an Argo CD gate for failed operations. Only those three changed product packages were rebuilt as v1.3.0 candidates. Other products retain their previously verified v1.2.0 archives.
+
+### Commercial engineering suite v1.4.0
+
+- All ten products received operational changes and fresh versioned packages. New controls include single-use signed approvals, reviewed Terraform resource types, Argo reconciliation age, startup probes, a latency alert, partition row budgets, pinned model input digests, Kubernetes rollout diagnostics and seller member checksums.
+- Added guarded plan/apply pipeline templates and Azure OIDC contracts for both CI platforms to the downloadable AKS kit only. Hosted execution, Azure provisioning and private Kubernetes acceptance remain unverified. The public preview has not been changed.
+- Verified all ten fresh extracts, embedded checksum manifests, SBOM hashes, bundle checksums, and packaged YAML/shell syntax. The freshly extracted AKS root passed Terraform formatting and AzureRM schema validation with the backend disabled. Prometheus emitted the high-burn alert after 129 seconds, low burn remained inactive, Grafana returned both series, and the real promtool latency scenario passed.

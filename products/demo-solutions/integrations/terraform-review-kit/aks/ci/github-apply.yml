@@ -1,0 +1,64 @@
+name: Apply reviewed AKS Terraform plan
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        required: true
+        description: Reviewed environment
+        type: choice
+        options: [development, test, staging, production]
+      plan_run:
+        required: true
+        description: Plan workflow run ID
+        type: string
+      approved_sha256:
+        required: true
+        description: Independently reviewed saved-plan SHA-256
+        type: string
+permissions:
+  contents: read
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.event.repository.private
+    environment: aks-apply-${{ inputs.target }}
+    runs-on: ubuntu-24.04
+    concurrency: aks-apply-${{ inputs.target }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.plan_run }}
+          name: aks-reviewed-${{ inputs.target }}
+          path: ${{ runner.temp }}/aks-reviewed
+      - working-directory: integrations/aks
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.approved_sha256 }}
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ vars.CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.SUBSCRIPTION_ID }}
+          BACKEND_CONFIGURATION: ${{ vars.AKS_BACKEND_HCL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ARM_CLIENT_ID:?}" "${ARM_TENANT_ID:?}" "${ARM_SUBSCRIPTION_ID:?}" "${BACKEND_CONFIGURATION:?}"
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export BACKEND_CONFIG="$work/backend.hcl"
+          printf '%s' "$BACKEND_CONFIGURATION" > "$BACKEND_CONFIG"
+          bash ci/apply-selected.sh "$RUNNER_TEMP/aks-reviewed" "$REVIEWED_SHA"
+      - if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/aks-reviewed"

@@ -12,3 +12,12 @@ groups:
           severity: page
         annotations:
           summary: "Service {{ $labels.service }} is consuming its 99.9% availability budget"
+      - record: service:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))
+      - alert: ServiceLatencyHigh
+        expr: service:http_request_duration_seconds:p95_5m > 0.5
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Service {{ $labels.service }} p95 request latency exceeds 500 ms"

@@ -78,7 +78,8 @@ def release(root):
     commands = {key: [sys.executable, str(worker), key, str(artifact)]
                 for key in ("test", "scan", "smoke", "deploymentStatus")}
     commands["build"] = build
-    approval = {"digest": checksum, "environment": "sandbox", "reviewer": "reviewer", "approvedAt": now()}
+    approval = {"digest": checksum, "environment": "sandbox", "reviewer": "reviewer", "approvedAt": now(),
+                "approvalId": "test-promotion"}
     trust, evidence = sign(root, "reviewer", {"kind": "promotion-approval", **approval, "publisher": "operator"})
     config = {"workspace": str(root), "artifact": str(artifact), "commands": commands,
               "environment": "sandbox", "publisher": "operator", "approval": approval,
@@ -87,6 +88,10 @@ def release(root):
     exercise(root, config | {"approval": approval | {"reviewer": " OPERATOR "}}, 1)
     commands["scan"] = [sys.executable, "-c", "print('{}')"]
     exercise(root, config, 1)
+    commands["scan"] = [sys.executable, str(worker), "scan", str(artifact)]
+    gated = config | {"approvalLedger": str(root / "approvals.sqlite")}
+    assert exercise(root, gated)["approvalConsumed"]
+    assert "already consumed" in exercise(root, gated, 1)["failure"]
     return "real zipapp build, static archive scan, execution/status and OpenSSL-signed local approval"
 
 
@@ -114,7 +119,8 @@ def terraform(root):
     assert outcome["planSha256"] == hashlib.sha256((report / "review.tfplan").read_bytes()).hexdigest()
     exercise(root, config, 1)
     saved = config | {"savedPlan": str(report / "review.tfplan"), "expectedSha256": outcome["planSha256"]}
-    assert exercise(root, saved)["backend"] == "external-saved-plan"
+    assert exercise(root, saved | {"allowedResourceTypes": ["terraform_data"]})["backend"] == "external-saved-plan"
+    assert "allowlist" in exercise(root, saved | {"allowedResourceTypes": []}, 1)["failure"]
     exercise(root, saved | {"expectedSha256": "0" * 64}, 1)
     exercise(root, saved | {"limits": {"cretae": 0}}, 1)
     (report / "review.tfplan").unlink()
@@ -132,6 +138,7 @@ def argocd(root):
     assert exercise(root, config)["health"] == "Healthy"
     exercise(root, config | {"expectedRevision": "b" * 40}, 1)
     exercise(root, config | {"application": "--insecure"}, 1)
+    assert "stale or absent" in " ".join(exercise(root, config | {"maximumReconcileAgeSeconds": 60}, 1)["findings"])
     example["status"]["operationState"] = {"phase": "Failed"}
     cli(root, {("app", "get", "demo", "--server", "argo.example.test", "-o", "json"): example})
     assert exercise(root, config, 1)["operation"] == "Failed"
@@ -154,6 +161,7 @@ def helm(root):
     for profile in sorted(overlays.glob("*.yaml")):
         rendered = subprocess.check_output([tool, "template", "demo", str(chart), "-f", str(profile)], text=True)
         assert "kind: Service" in rendered and '"kind": "Deployment"' in rendered
+        assert "kind: ServiceAccount" in rendered and '"startupProbe"' in rendered
         assert ("kind: HorizontalPodAutoscaler" in rendered) == (profile.stem in {"staging", "production"})
     return "real Helm lint, four environment renders and unsafe overlay rejected"
 
@@ -182,6 +190,8 @@ def freshness(root):
                              "minimumRows": 900}]}
     checksum = hashlib.sha256(database.read_bytes()).digest()
     assert exercise(root, config)["partitions"][0]["findings"] == []
+    limits = config["inventory"][0] | {"maximumRows": 950}
+    assert exercise(root, config | {"inventory": [limits]}, 1)["partitions"][0]["observedRows"] == 1000
     exercise(root, config | {"observedAt": "2026-01-01T13:00:00Z"}, 1)
     exercise(root, config | {"inventory": [config["inventory"][0] | {"dataset": "' OR TRUE --"}]}, 1)
     assert hashlib.sha256(database.read_bytes()).digest() == checksum
@@ -207,7 +217,10 @@ def model(root):
     config = {"predictions": write(predictions, rows), "dataset": "acceptance",
               "baselineModel": "v1", "candidateModel": "v2", "maxRegression": 0.4,
               "maxMacroRecallRegression": 0.2, "labels": labels, "minimumClassSupport": 1}
-    report = exercise(root, config)
+    digest = hashlib.sha256(predictions.read_bytes()).hexdigest()
+    report = exercise(root, config | {"predictionsSha256": digest})
+    assert report["predictionsSha256"] == digest
+    exercise(root, config | {"predictionsSha256": "0" * 64}, 1)
     assert report["cohorts"]["rare"]["n"] == 3 and report == exercise(root, config)
     rows[-1]["candidate"] = labels[0]
     write(predictions, rows)
@@ -224,6 +237,10 @@ def kubernetes(root):
     pod = json.loads((ROOT / "examples/pass.json").read_text())
     tool = cli(root, {
         (*prefix, "get", "pod", "demo", "-o", "json"): pod,
+        (*prefix, "get", "deployment", "api", "-o", "json"): {
+            "metadata": {"generation": 2}, "spec": {"replicas": 2},
+            "status": {"observedGeneration": 1, "updatedReplicas": 1, "availableReplicas": 1},
+        },
         (*prefix, "get", "events", "--field-selector", "involvedObject.kind=Pod,involvedObject.name=demo",
          "-o", "json"): {"items": [{"reason": "FailedScheduling", "message": "private data"}]},
         (*prefix, "get", "endpointslices", "-l", "kubernetes.io/service-name=api",
@@ -238,6 +255,7 @@ def kubernetes(root):
     assert result["readyServiceEndpoints"] == 1 and "private data" not in json.dumps(result)
     log_report = exercise(root, config | {"logContainer": "api"})
     assert log_report["logSample"]["sampleLines"] == 1 and "private log" not in json.dumps(log_report)
+    assert exercise(root, config | {"deployment": "api"}, 1)["deployment"]["available"] == 1
     exercise(root, config | {"service": "empty"}, 1)
     exercise(root, config | {"logContainer": "unrelated"}, 1)
     return "Kubernetes CLI protocol fixture; event/log redaction and no-endpoints rejection"
@@ -268,6 +286,9 @@ def review(root):
         "keySha256": scan_pin["keySha256"]}}}, 1)
     exercise(root, config | {"publisher": " REVIEWER "}, 1)
     exercise(root, config | {"approvedAt": "2000-01-01T00:00:00Z"}, 1)
+    gated = config | {"approvalLedger": str(root / "reviews.sqlite")}
+    assert exercise(root, gated)["approvalConsumed"]
+    assert "already consumed" in exercise(root, gated, 1)["failure"]
     artifact.write_bytes(b"changed")
     exercise(root, config, 1)
     return "real OpenSSL evidence authentication; forgery, wrong pin, stale and changed bytes rejected"
@@ -286,6 +307,8 @@ def seller(root):
                            cwd=ROOT, text=True, capture_output=True, timeout=120)
     outcome = json.loads(first.stdout)
     assert outcome["structurePassed"] and first.returncode == (0 if outcome["malware"] == "clean" else 1), outcome
+    assert outcome["memberSha256"] == {"README.md": hashlib.sha256(b"# Example package").hexdigest()}
+    assert "member manifest" in exercise(root, config | {"expectedMembers": {}}, 1)["failure"]
     malware_evidence = outcome["malware"]
     if os.getenv("EPP_CLAM_SIGNATURES"):
         assert malware_evidence == "clean", outcome

@@ -7,3 +7,8 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 5
 podDisruptionBudget: true
+probes:
+  startup: /ready
+  readiness: /ready
+  liveness: /health
+externalSecretName: ""

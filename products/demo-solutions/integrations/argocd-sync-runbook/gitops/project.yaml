@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: reviewed-workloads
+  namespace: argocd
+spec:
+  sourceRepos: ["https://git.example.invalid/team/workloads.git"]
+  destinations:
+    - { server: "https://kubernetes.default.svc", namespace: workload-development }
+    - { server: "https://kubernetes.default.svc", namespace: workload-test }
+    - { server: "https://kubernetes.default.svc", namespace: workload-staging }
+    - { server: "https://kubernetes.default.svc", namespace: workload-production }
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: apps, kind: Deployment }
+    - { group: "", kind: Service }
+    - { group: "", kind: ServiceAccount }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: policy, kind: PodDisruptionBudget }
+  roles:
+    - name: diagnostics
+      policies:
+        - "p, proj:reviewed-workloads:diagnostics, applications, get, reviewed-workloads/*, allow"

@@ -46,6 +46,34 @@
     },
     "podDisruptionBudget": {
       "type": "boolean"
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startup",
+        "readiness",
+        "liveness"
+      ],
+      "properties": {
+        "startup": {
+          "type": "string",
+          "pattern": "^/[^ ]*$"
+        },
+        "readiness": {
+          "type": "string",
+          "pattern": "^/[^ ]*$"
+        },
+        "liveness": {
+          "type": "string",
+          "pattern": "^/[^ ]*$"
+        }
+      }
+    },
+    "externalSecretName": {
+      "type": "string",
+      "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$",
+      "maxLength": 253
     }
   }
 }

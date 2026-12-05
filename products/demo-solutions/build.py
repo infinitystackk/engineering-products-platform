@@ -11,7 +11,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 STAMP = (2026, 12, 5, 0, 0, 0)
 
 
@@ -106,6 +106,14 @@ for deployment, remediation or rollback. A passing result applies only to the su
 The Python standard library is the only runtime dependency. The SBOM inventories the package;
 it does not claim to audit the host Python installation.
 """.encode()
+    files["ACCEPTANCE.md"] = b"""# Acceptance
+
+- Extract into a private directory and verify SHA256SUMS.
+- Run the snapshot and operational tests documented in README.md.
+- Compare the result with the operator guide and the external release inventory.
+- A CLI protocol fixture establishes only the request/response boundary.
+- Verify hosted pipelines, external provider access and live rollback in a separately approved sandbox.
+"""
     files["CHANGELOG.md"] = b"# Changelog\n\n## 1.2.0\n\nAdd an operational workflow, extracted acceptance tests and integration guidance.\n\n## 1.1.0\n\nReplace documentation-only demo with an executable read-only checker and test fixtures.\n"
     files["test_package.py"] = b"""import json
 from pathlib import Path
@@ -152,8 +160,8 @@ steps:
   - script: python3 test_package.py && python3 test_operation.py
     displayName: Validate extracted package
 """
-    if version != VERSION:
-        files["CHANGELOG.md"] += f"\n## {version} candidate\n\nSee OPERATIONS.md for the operational changes and acceptance boundaries.\n".encode()
+    if version not in {"1.1.0", "1.2.0"}:
+        files["CHANGELOG.md"] += f"\n## {version}\n\nSee OPERATIONS.md for the operational changes and acceptance boundaries.\n".encode()
     files["sbom.cdx.json"] = json_bytes({
         "bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
         "metadata": {"component": {"type": "application", "name": slug, "version": version}},
@@ -163,6 +171,8 @@ steps:
             for name, value in sorted(files.items())
         ],
     })
+    files["SHA256SUMS"] = "".join(f"{hashlib.sha256(value).hexdigest()}  {name}\n"
+                                    for name, value in sorted(files.items())).encode()
     return manifest, zipped(files)
 
 

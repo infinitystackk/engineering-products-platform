@@ -95,6 +95,22 @@ def signed_record(config, authority, expected):
     return fingerprint
 
 
+def consume_approval(path, namespace, ticket, evidence):
+    # Operator-owned local storage. The unique row resolves parallel consumption.
+    path = Path(path)
+    require(path.is_absolute() and not path.is_symlink()
+            and not path.parent.stat().st_mode & 0o077,
+            "Use an absolute ledger path inside a private operator-owned directory")
+    with sqlite3.connect(path, timeout=5) as ledger:
+        ledger.execute("""CREATE TABLE IF NOT EXISTS approval_consumption (
+            namespace TEXT NOT NULL, ticket TEXT NOT NULL, digest TEXT NOT NULL,
+            consumed_at TEXT NOT NULL, PRIMARY KEY (namespace, ticket)
+        )""")
+        cursor = ledger.execute("INSERT OR IGNORE INTO approval_consumption VALUES (?, ?, ?, ?)",
+                                (namespace, safe_name(ticket), evidence, datetime.now(timezone.utc).isoformat()))
+        require(cursor.rowcount == 1, "Approval was already consumed")
+
+
 def release(config):
     approval = config["approval"]
     signed_record(config, "approval", {"kind": "promotion-approval", **approval, "publisher": config["publisher"]})
@@ -121,7 +137,9 @@ def release(config):
             require(evidence["digest"] == verified and evidence["passed"] is True,
                     f"{stage} evidence did not pass for the reviewed artifact")
     require("sha256:" + digest(artifact) == verified, "Artifact changed during verification")
-    return {"stages": completed, "digest": verified, "environment": config["environment"],
+    if "approvalLedger" in config:
+        consume_approval(config["approvalLedger"], "promotion", approval["approvalId"], verified)
+    return {"approvalConsumed": "approvalLedger" in config, "stages": completed, "digest": verified, "environment": config["environment"],
             "decision": "eligible-for-reviewed-promotion", "onFailure": "hold; retain prior approved digest"}
 
 
@@ -161,6 +179,16 @@ def terraform_report(config, plan, document, backend):
     counts = Counter("replace" if {"delete", "create"} <= set(item["change"]["actions"])
                      else "+".join(item["change"]["actions"]) for item in document.get("resource_changes", []))
     findings = check.check_terraform(document)
+    if "allowedResourceTypes" in config:
+        allowed = config["allowedResourceTypes"]
+        require(isinstance(allowed, list) and all(isinstance(kind, str) and kind for kind in allowed),
+                "Invalid allowed resource types")
+        require(all(item["type"] in allowed for item in document.get("resource_changes", [])
+                    if item["change"]["actions"] not in (["read"], ["no-op"])),
+                "Plan changes a resource type outside the reviewed allowlist")
+    if config.get("denyImports", True):
+        require(not any(item["change"].get("importing") for item in document.get("resource_changes", [])),
+                "Plan contains an import; use a separately reviewed reconciliation")
     for action, limit in config.get("limits", {}).items():
         require(action in {"no-op", "create", "update", "read", "replace", "delete"}, "Unknown action limit")
         require(counts[action] <= check.integer(limit), "Configured action count exceeded")
@@ -185,7 +213,12 @@ def argocd(config):
     sync = snapshot["sync"]
     approved = config["expectedRevision"]
     findings = check.check_gitops({"status": snapshot, "expectedRevision": approved})
-    operation = snapshot.get("operationState", {}).get("phase")
+    operation_state = snapshot.get("operationState", {})
+    operation = operation_state.get("phase")
+    if "maximumReconcileAgeSeconds" in config:
+        maximum = check.integer(config["maximumReconcileAgeSeconds"], 1)
+        if not snapshot.get("reconciledAt") or not fresh(snapshot["reconciledAt"], datetime.now(timezone.utc), maximum):
+            findings.append("Application reconciliation evidence is stale or absent")
     if operation in {"Error", "Failed", "Terminating"}:
         findings.append("Application operation failed or is terminating")
     resources = Counter(item.get("status", "Unknown") for item in snapshot.get("resources", []))
@@ -251,13 +284,26 @@ def freshness(config):
                 "observedAt": config["observedAt"], "partitionAt": row[0], "rows": row[1],
                 "maxMinutes": target["maxMinutes"], "minimumRows": target["minimumRows"],
             })
-            results.append({"dataset": dataset, "partition": partition, "findings": findings})
+            if row is not None and "maximumRows" in target:
+                require(check.integer(target["maximumRows"]) >= check.integer(target["minimumRows"]),
+                        "Maximum row threshold cannot be below the minimum")
+                if row[1] > target["maximumRows"]:
+                    findings.append("Partition exceeds the configured row-count budget")
+            results.append({"dataset": dataset, "partition": partition,
+                            "observedRows": None if row is None else row[1], "findings": findings})
     require(bool(results), "Dataset inventory is empty")
     return {"passed": not any(row["findings"] for row in results), "partitions": results}
 
 
 def model(config):
-    records = read_json(Path(config["predictions"]))
+    predictions = Path(config["predictions"])
+    require(predictions.stat().st_size <= MAX, "Predictions exceed 8 MiB")
+    payload = predictions.read_bytes()
+    require(len(payload) <= MAX, "Predictions exceed 8 MiB")
+    evidence_digest = hashlib.sha256(payload).hexdigest()
+    require(config.get("predictionsSha256", evidence_digest) == evidence_digest,
+            "Predictions do not match the reviewed digest")
+    records = json.loads(payload)
     require(isinstance(records, list) and 1 <= len(records) <= 10000, "Expected 1–10000 paired predictions")
     require(bool(config["dataset"]) and bool(config["baselineModel"]) and bool(config["candidateModel"]),
             "Dataset and both model versions are required")
@@ -302,7 +348,7 @@ def model(config):
                 or delta < -regression - 1e-12 or candidate_recall - baseline_recall < -recall_regression - 1e-12):
             failures.append(name)
     return {"passed": not failures, "dataset": config["dataset"], "baselineModel": config["baselineModel"],
-            "candidateModel": config["candidateModel"], "cohorts": scores, "failedCohorts": failures}
+            "candidateModel": config["candidateModel"], "predictionsSha256": evidence_digest, "cohorts": scores, "failedCohorts": failures}
 
 
 def kubernetes(config):
@@ -327,6 +373,19 @@ def kubernetes(config):
                        if endpoint.get("conditions", {}).get("ready") is True)
         if not services:
             findings.append("Service has no ready endpoints")
+    rollout = None
+    if "deployment" in config:
+        deployment = json.loads(run([*base, "get", "deployment", safe_name(config["deployment"]), "-o", "json"]))
+        desired = check.integer(deployment["spec"].get("replicas", 1))
+        observed = deployment.get("status", {})
+        rollout = {
+            "desired": desired, "updated": observed.get("updatedReplicas", 0),
+            "available": observed.get("availableReplicas", 0),
+            "observedGeneration": observed.get("observedGeneration", 0),
+        }
+        if (rollout["observedGeneration"] != deployment["metadata"]["generation"]
+                or rollout["available"] != desired or rollout["updated"] != desired):
+            findings.append("Deployment rollout is incomplete")
     logs = None
     if "logContainer" in config:
         container = safe_name(config["logContainer"])
@@ -336,7 +395,7 @@ def kubernetes(config):
         logs = {"container": container, "sampleBytes": len(sample), "sampleLines": len(sample.splitlines()),
                 "sha256": hashlib.sha256(sample).hexdigest()}
     return {"passed": not findings, "findings": findings, "eventReasons": dict(reasons),
-            "readyServiceEndpoints": services, "logSample": logs,
+            "readyServiceEndpoints": services, "deployment": rollout, "logSample": logs,
             "recovery": "Inspect restricted logs and node pressure with your on-call identity; approve manual recovery."}
 
 
@@ -361,7 +420,9 @@ def review(config):
                                                    "publisher": config["publisher"]}),
     ]
     require(len(set(signatures)) == 2, "Scan and approval must use different trusted keys")
-    return {"authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
+    if "approvalLedger" in config:
+        consume_approval(config["approvalLedger"], "release-review", common["releaseId"], actual)
+    return {"approvalConsumed": "approvalLedger" in config, "authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
             "releaseVersion": config["version"], "sha256": actual, "reviewer": config["reviewer"],
             "publisher": config["publisher"], "approvedAt": config["approvedAt"],
             "scannedAt": config["scannedAt"], "decision": "gates-passed; publication separate"}
@@ -375,6 +436,7 @@ def seller(config):
     require(actual == config["sha256"], "Package digest mismatch")
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", config["version"]), "Use a three-part release version")
     filenames = set()
+    member_hashes = {}
     with ZipFile(artifact) as archive:
         entries = archive.infolist()
         require(0 < len(entries) <= 100 and sum(item.file_size for item in entries) <= MAX,
@@ -393,6 +455,9 @@ def seller(config):
             data = archive.read(item)
             require(not SECRET_PATTERN.search(data), "Credential-like material found in archive")
             data.decode("utf-8")
+            member_hashes[path.as_posix()] = hashlib.sha256(data).hexdigest()
+    if "expectedMembers" in config:
+        require(config["expectedMembers"] == member_hashes, "ZIP contents do not match the reviewed member manifest")
     scanner = shutil.which("clamscan")
     result = "scanner-unavailable"
     if scanner:
@@ -420,7 +485,7 @@ def seller(config):
             result = "signatures-unverified"
     require(digest(artifact) == actual, "Artifact changed during validation")
     return {"passed": result == "clean", "structurePassed": True, "version": config["version"],
-            "sha256": actual, "files": sorted(filenames), "malware": result}
+            "sha256": actual, "files": sorted(filenames), "memberSha256": member_hashes, "malware": result}
 
 
 OPERATIONS = dict(zip(check.CHECKS, (

@@ -1,0 +1,56 @@
+trigger: none
+pr: none
+parameters:
+  - name: target
+    type: string
+    default: development
+    values: [development, test, staging, production]
+pool:
+  name: terraform-validation
+stages:
+  - stage: Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Plan
+        environment: aks-plan-${{ parameters.target }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - task: AzureCLI@2
+                  displayName: Produce immutable AKS plan
+                  inputs:
+                    azureSubscription: aks-plan-${{ parameters.target }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    workingDirectory: $(Build.SourcesDirectory)/integrations/aks
+                    inlineScript: |
+                      set -euo pipefail
+                      umask 077
+                      export ARM_USE_OIDC=true ARM_CLIENT_ID="${servicePrincipalId:?}" ARM_TENANT_ID="${tenantId:?}"
+                      export ARM_OIDC_TOKEN="${idToken:?Use a federated service connection}"
+                      ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                      export ARM_SUBSCRIPTION_ID
+                      work=$(mktemp -d)
+                      trap 'rm -rf -- "$work"' EXIT
+                      export BACKEND_CONFIG="$work/backend.hcl" CONNECTED_NETWORKS="$work/networks.json"
+                      printf '%s' "${BACKEND_CONFIGURATION:?}" > "$BACKEND_CONFIG"
+                      printf '%s' "${CONNECTED_CIDRS:?}" > "$CONNECTED_NETWORKS"
+                      test -f backend.tf
+                      mkdir "$work/review" "$REVIEW_ARTIFACT"
+                      bash ci/plan.sh "$TARGET" "$work/review"
+                      cp "$work/review/"{approved.tfplan,plan.sha256,commit.sha} "$REVIEW_ARTIFACT"
+                  env:
+                    TARGET: ${{ parameters.target }}
+                    BACKEND_CONFIGURATION: $(AKS_BACKEND_HCL)
+                    CONNECTED_CIDRS: $(AKS_CONNECTED_CIDRS)
+                    REVIEW_ARTIFACT: $(Agent.TempDirectory)/aks-reviewed-$(Build.BuildId)
+                - publish: $(Agent.TempDirectory)/aks-reviewed-$(Build.BuildId)
+                  artifact: aks-reviewed-${{ parameters.target }}
+                - bash: rm -rf -- "$REVIEW_ARTIFACT"
+                  condition: always()
+                  env:
+                    REVIEW_ARTIFACT: $(Agent.TempDirectory)/aks-reviewed-$(Build.BuildId)

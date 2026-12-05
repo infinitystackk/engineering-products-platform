@@ -373,3 +373,7 @@ Use a disposable Kubernetes cluster with isolated kubeconfig, an Argo CD test ap
 ### Infrastructure product candidates follow-up
 
 Validate the packaged Azure-specific AKS root in a separately approved sandbox. Confirm capacity, IAM, private routing, workload identity and Helm rollout before offering the kit with live acceptance. Complete cloud-specific AWS/GCP infrastructure and hosted promotion pipelines before advertising them.
+
+### Commercial suite v1.4.0 external acceptance
+
+Use the v1.4.0 package matrix to schedule isolated CI and cluster acceptance. Validate Azure backend access, environment-scoped OIDC, saved-plan approvals, live Argo reconciliation, Kubernetes/Helm rollouts, and monitored alert delivery before assigning production-ready status.

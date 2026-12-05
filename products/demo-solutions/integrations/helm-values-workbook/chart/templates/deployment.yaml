@@ -8,14 +8,16 @@
     "selector": {"matchLabels": {"app": {{ .Release.Name | quote }}}},
     "template": {
       "metadata": {"labels": {"app": {{ .Release.Name | quote }}}},
-      "spec": {"automountServiceAccountToken":false,"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"containers": [{
+      "spec": {"serviceAccountName":{{ .Release.Name | quote }},"automountServiceAccountToken":false,"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"containers": [{
         "name": "web",
         "ports": [{"name":"http","containerPort":{{ .Values.port }}}],
         "image": {{ .Values.image | quote }},
         "securityContext": {"runAsNonRoot": true, "allowPrivilegeEscalation": {{ .Values.allowPrivilegeEscalation }}, "capabilities": {"drop": ["ALL"]}},
         "resources": {"requests": {"cpu":"100m","memory":"128Mi"}, "limits": {"cpu":"500m","memory":"256Mi"}},
-        "readinessProbe": {"httpGet":{"path":"/ready","port":"http"}},
-        "livenessProbe": {"httpGet":{"path":"/health","port":"http"}}
+        {{ if .Values.externalSecretName }}"envFrom": [{"secretRef":{"name": {{ .Values.externalSecretName | quote }}}}],{{ end }}
+        "startupProbe": {"httpGet":{"path":{{ .Values.probes.startup | quote }},"port":"http"},"failureThreshold":30,"periodSeconds":2},
+        "readinessProbe": {"httpGet":{"path":{{ .Values.probes.readiness | quote }},"port":"http"}},
+        "livenessProbe": {"httpGet":{"path":{{ .Values.probes.liveness | quote }},"port":"http"}}
       }]}
     }
   }
