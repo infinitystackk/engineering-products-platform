@@ -1,0 +1,2 @@
+image: registry.example.test/marketplace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+allowPrivilegeEscalation: false

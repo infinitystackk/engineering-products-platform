@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "allowPrivilegeEscalation"],
+  "properties": {
+    "image": {"type": "string", "pattern": "@sha256:[a-f0-9]{64}$"},
+    "allowPrivilegeEscalation": {"type": "boolean"}
+  }
+}

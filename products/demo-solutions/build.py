@@ -10,7 +10,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 STAMP = (2026, 12, 5, 0, 0, 0)
 
 
@@ -32,7 +32,16 @@ def zipped(files):
 def build(product):
     slug = product["slug"]
     example = product["example"].copy()
-    files = {"check.py": (ROOT / "check.py").read_bytes()}
+    files = {name: (ROOT / name).read_bytes() for name in ("check.py", "operate.py", "test_operation.py")}
+    assets = ROOT / "integrations" / slug
+    for path in assets.rglob("*"):
+        if path.is_file():
+            files["integrations/" + path.relative_to(assets).as_posix()] = path.read_bytes()
+    files["OPERATIONS.md"] = (ROOT / "OPERATIONS.md").read_bytes()
+    files["LICENSE.md"] = (ROOT.parent.parent / "LICENSE").read_bytes() if (ROOT.parent.parent / "LICENSE").is_file() else (
+        b"# License\nCopyright remains with the project rights holder. No third-party code is bundled. "
+        b"Use and redistribution are subject to the terms under which the package was supplied.\n")
+    files["DEPENDENCIES.md"] = b"# Dependency inventory\nPython standard library. External executables are operator-installed; see OPERATIONS.md.\n"
     if example.get("sha256") == "GENERATED":
         fixture = zipped({"README.md": b"# DEMO\nDocumentation-only seller archive fixture.\n"})
         files["examples/sample.zip"] = fixture
@@ -44,6 +53,7 @@ def build(product):
         "platform": product["platform"], "priceMinorUnits": product["price"], "currency": "USD",
         "summary": product["summary"], "input": product["input"], "executionMode": "read-only",
         "demo": True, "entrypoint": "python3 check.py examples/pass.json",
+        "operationalEntrypoint": "python3 operate.py operation.json",
     }
     files["package.json"] = json_bytes(manifest)
     files["README.md"] = f"""# {product['title']}
@@ -60,10 +70,17 @@ Extract this ZIP into a new directory. Use Python 3.10 or newer. There are no th
 python3 check.py examples/pass.json
 python3 check.py examples/fail.json
 python3 test_package.py
+python3 test_operation.py
 ```
 
 The positive fixture returns JSON with `passed: true` and exit 0. The negative fixture returns
 `passed: false`, a diagnostic, and exit 1. The tool does not provision, deploy, modify, or delete anything.
+
+## Run the operational workflow
+
+See `OPERATIONS.md` for the configuration fields for this product, required permissions, and failure handling.
+Use `python3 operate.py operation.json` only with reviewed operator configuration. The release kit
+executes explicitly configured local tools. Snapshot validation remains available through `check.py`.
 
 ## Use your own input
 
@@ -88,12 +105,7 @@ for deployment, remediation or rollback. A passing result applies only to the su
 The Python standard library is the only runtime dependency. The SBOM inventories the package;
 it does not claim to audit the host Python installation.
 """.encode()
-    files["CHANGELOG.md"] = b"# Changelog\n\n## 1.1.0\n\nReplace documentation-only demo with an executable read-only checker and test fixtures.\n"
-    files["sbom.cdx.json"] = json_bytes({
-        "bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
-        "metadata": {"component": {"type": "application", "name": slug, "version": VERSION}},
-        "components": [],
-    })
+    files["CHANGELOG.md"] = b"# Changelog\n\n## 1.2.0\n\nAdd an operational workflow, extracted acceptance tests and integration guidance.\n\n## 1.1.0\n\nReplace documentation-only demo with an executable read-only checker and test fixtures.\n"
     files["test_package.py"] = b"""import json
 from pathlib import Path
 import subprocess
@@ -129,16 +141,25 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 test_package.py
+      - run: python3 test_package.py && python3 test_operation.py
 """
     files["azure-pipelines.yml"] = b"""trigger: none
 pr: none
 pool:
   vmImage: ubuntu-24.04
 steps:
-  - script: python3 test_package.py
+  - script: python3 test_package.py && python3 test_operation.py
     displayName: Validate extracted package
 """
+    files["sbom.cdx.json"] = json_bytes({
+        "bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
+        "metadata": {"component": {"type": "application", "name": slug, "version": VERSION}},
+        "components": [
+            {"type": "file", "name": name,
+             "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(value).hexdigest()}]}
+            for name, value in sorted(files.items())
+        ],
+    })
     return manifest, zipped(files)
 
 
@@ -164,15 +185,21 @@ def main():
                 included = sorted(content.namelist())
             subprocess.run([sys.executable, "test_package.py"], cwd=extracted, check=True, timeout=30,
                            capture_output=True)
+            result = subprocess.run([sys.executable, "test_operation.py"], cwd=extracted,
+                                    timeout=180, capture_output=True, text=True, check=False)
+            if result.returncode:
+                raise SystemExit(f"{manifest['slug']} operational acceptance failed:\n{result.stderr}")
+            operation = result.stdout.strip()
             filename = f"{manifest['slug']}-{VERSION}.zip"
             (args.output / filename).write_bytes(archive)
             inventory.append(manifest | {"file": filename, "sha256": hashlib.sha256(archive).hexdigest(),
-                                        "files": included, "acceptance": "passed"})
-            print(f"{filename}: passed positive and rejection fixtures")
+                                        "files": included, "snapshotAcceptance": "passed",
+                                        "operationalEvidence": operation})
+            print(f"{filename}: {operation}")
     (args.output / "inventory.json").write_bytes(json_bytes(inventory))
     (args.output / "SHA256SUMS").write_text(
         "".join(f"{item['sha256']}  {item['file']}\n" for item in inventory))
-    (args.output / "engineering-products-1.1.0.zip").write_bytes(zipped({
+    (args.output / f"engineering-products-{VERSION}.zip").write_bytes(zipped({
         file: (args.output / file).read_bytes() for file in
         ["inventory.json", "SHA256SUMS", *(item["file"] for item in inventory)]
     }))

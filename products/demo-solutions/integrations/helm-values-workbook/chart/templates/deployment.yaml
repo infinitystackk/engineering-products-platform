@@ -1,0 +1,19 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {"name": {{ .Release.Name | quote }}, "namespace": {{ .Release.Namespace | quote }}},
+  "spec": {
+    "selector": {"matchLabels": {"app": {{ .Release.Name | quote }}}},
+    "template": {
+      "metadata": {"labels": {"app": {{ .Release.Name | quote }}}},
+      "spec": {"containers": [{
+        "name": "web",
+        "image": {{ .Values.image | quote }},
+        "securityContext": {"runAsNonRoot": true, "allowPrivilegeEscalation": {{ .Values.allowPrivilegeEscalation }}, "capabilities": {"drop": ["ALL"]}},
+        "resources": {"requests": {"cpu":"100m","memory":"128Mi"}, "limits": {"cpu":"500m","memory":"256Mi"}},
+        "readinessProbe": {"httpGet":{"path":"/ready","port":8080}},
+        "livenessProbe": {"httpGet":{"path":"/health","port":8080}}
+      }]}
+    }
+  }
+}

@@ -358,3 +358,9 @@ Publication run 46330364960 built both images and passed the runtime smoke check
 The first authorized migration plan initialized the backend and failed during Terraform planning. Failed application plans now report sanitized error categories and safe Terraform addresses. A failed migration review also checks the existing Azure dependencies by ID. The diagnostic does not print provider payloads, change Azure configuration, or apply Terraform.
 
 The ten demo product listings now have reproducible version 1.1.0 read-only tools and package-specific acceptance fixtures. The delivery builder runs tests from fresh extracted ZIPs and records the package SHA-256. Product details display the new metadata only for an exact release digest match. The separate package preview does not modify the currently exposed 1.0.0 demo.
+
+### Engineering product packages v1.2.0
+
+- Added operational CLIs and extracted-package acceptance checks for all ten engineering packages.
+- Local acceptance exercised Terraform 1.11.4, Helm 3.19.0, SQLite and artifact integrity. Argo CD and Kubernetes use CLI fixtures. ClamAV signatures were unverified, so the seller tool withheld a clean malware verdict.
+- These ZIPs are separate from the running storefront and public preview. Live provider, monitoring, CI and current-signature acceptance remain separate.

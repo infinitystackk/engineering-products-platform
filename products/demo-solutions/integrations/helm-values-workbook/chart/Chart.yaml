@@ -1,0 +1,4 @@
+apiVersion: v2
+name: reviewed-deployment
+description: Render-only workload fixture
+version: 1.2.0

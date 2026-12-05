@@ -1,0 +1,14 @@
+groups:
+  - name: checkout-slo
+    rules:
+      - record: service:slo_error_budget_burn:ratio5m
+        expr: (sum by (service) (rate(http_requests_total{code=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m]))) / 0.001
+      - record: service:slo_error_budget_burn:ratio1h
+        expr: (sum by (service) (rate(http_requests_total{code=~"5.."}[1h])) / sum by (service) (rate(http_requests_total[1h]))) / 0.001
+      - alert: ServiceSLOFastBurn
+        expr: (service:slo_error_budget_burn:ratio5m > 14.4) and (service:slo_error_budget_burn:ratio1h > 14.4)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Service {{ $labels.service }} is consuming its 99.9% availability budget"

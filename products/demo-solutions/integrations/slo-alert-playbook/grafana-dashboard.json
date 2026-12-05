@@ -1,0 +1,14 @@
+{
+  "title": "Service SLO burn",
+  "schemaVersion": 39,
+  "panels": [{
+    "id": 1,
+    "gridPos": {"x": 0, "y": 0, "w": 24, "h": 9},
+    "type": "timeseries",
+    "title": "Error-budget multiples",
+    "targets": [
+      {"refId": "A", "expr": "service:slo_error_budget_burn:ratio5m", "legendFormat": "{{service}} 5m"},
+      {"refId": "B", "expr": "service:slo_error_budget_burn:ratio1h", "legendFormat": "{{service}} 1h"}
+    ]
+  }]
+}
