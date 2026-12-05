@@ -29,13 +29,11 @@ const demoDiagrams: Record<string, [string, string, string]> = {
 
 export function ProductVisual({ slug, name, compact = false }: { slug: string; name: string; compact?: boolean }) {
   const preview = previews[slug];
-  const diagram = demoDiagrams[slug];
+  const diagram = demoDiagrams[slug] ?? ["Package", "Validate", "Release"];
   return <div className={compact ? "product-visual product-visual-compact" : "product-visual"}>
-    {preview ? <img src={preview.src} alt={preview.alt} loading={compact ? "lazy" : "eager"} /> : diagram
-      ? <div className="demo-product-diagram" role="img" aria-label={`${name}: ${diagram.join(", ")}`}>
+    {preview ? <img src={preview.src} alt={preview.alt} loading={compact ? "lazy" : "eager"} /> : <div className="demo-product-diagram" role="img" aria-label={`${name}: ${diagram.join(", ")}`}>
           {diagram.map((step, index) => <span key={step} aria-hidden="true"><b>0{index + 1}</b>{step}</span>)}
-        </div>
-      : <div className="product-visual-placeholder" role="img" aria-label={`${name} technical preview is not available`}><span aria-hidden="true">EP</span><small>PREVIEW UNAVAILABLE</small></div>}
+        </div>}
   </div>;
 }
 

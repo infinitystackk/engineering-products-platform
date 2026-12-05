@@ -103,6 +103,22 @@ public static class MarketplaceReviewEndpoints
             await DecideAsync("changes-requested", releaseId, request, principal, configuration, db, environment, token))
             .WithName("RequestMarketplaceCorrections");
 
+        endpoints.MapGet("/api/marketplace/releases/approved", async (ClaimsPrincipal principal,
+            IConfiguration configuration, PlatformDbContext db, CancellationToken token) =>
+        {
+            if (await GetConfiguredUserAsync(principal, configuration, db, "Marketplace:PublisherUserIds", token) is null)
+                return Results.Forbid();
+            var rows = await (
+                from release in db.ProductReleases.AsNoTracking()
+                join product in db.Products.AsNoTracking() on release.ProductId equals product.Id
+                join listing in db.CatalogueListings.AsNoTracking() on product.Id equals listing.ProductId
+                where release.Status == "approved"
+                orderby release.CreatedAtUtc descending
+                select new { release, product, listing }
+            ).Take(100).ToListAsync(token);
+            return Results.Ok(rows.Select(row => ToQueueItem(row.release, row.product, row.listing)));
+        }).RequireAuthorization();
+
         endpoints.MapPost("/api/marketplace/releases/{releaseId:guid}/publish", async (Guid releaseId,
             ClaimsPrincipal principal, IConfiguration configuration, PlatformDbContext db,
             IWebHostEnvironment environment, CancellationToken token) =>
@@ -117,7 +133,9 @@ public static class MarketplaceReviewEndpoints
                 .Select(x => (Guid?)x.ReviewerUserId).SingleOrDefaultAsync(token);
             if (approverUserId is null || approverUserId == publisher.Id)
                 return Results.Forbid();
-            if (!HasCompleteEvidence(release.ManifestJson, release.ArtifactSha256, out var evidenceError))
+            if (!HasCompleteEvidence(release.ManifestJson, release.ArtifactSha256,
+                environment.IsDevelopment() && configuration.GetValue<bool>("Marketplace:AllowDemoFixtureEvidence"),
+                out var evidenceError))
                 return Results.Conflict(new { error = evidenceError });
 
             var artifactPath = release.ArtifactRelativePath;
@@ -170,7 +188,9 @@ public static class MarketplaceReviewEndpoints
         if (release is null) return Results.NotFound();
         if (release.Status is not ("pending-review" or "changes-requested"))
             return Results.Conflict(new { error = "This release is not awaiting review." });
-        if (action == "approved" && !HasCompleteEvidence(release.ManifestJson, release.ArtifactSha256, out var evidenceError))
+        if (action == "approved" && !HasCompleteEvidence(release.ManifestJson, release.ArtifactSha256,
+                environment.IsDevelopment() && configuration.GetValue<bool>("Marketplace:AllowDemoFixtureEvidence"),
+                out var evidenceError))
             return Results.Conflict(new { error = evidenceError });
         if (action == "approved")
         {
@@ -213,7 +233,7 @@ public static class MarketplaceReviewEndpoints
             malwareStatus, testStatus, root.Clone());
     }
 
-    private static bool HasCompleteEvidence(string manifestJson, string artifactSha256, out string error)
+    private static bool HasCompleteEvidence(string manifestJson, string artifactSha256, bool allowDemoFixture, out string error)
     {
         using var document = JsonDocument.Parse(manifestJson);
         var root = document.RootElement;
@@ -224,6 +244,20 @@ public static class MarketplaceReviewEndpoints
             error = "Bounded archive validation has not passed.";
             return false;
         }
+        if (allowDemoFixture && ReadString(security, "malwareScanStatus") == "scanner-unavailable" &&
+            security.TryGetProperty("demoFixtureEvidence", out var fixture) &&
+            ReadString(fixture, "kind") == "bundled-documentation-fixture" &&
+            string.Equals(ReadString(fixture, "sha256"), artifactSha256, StringComparison.OrdinalIgnoreCase) &&
+            DateTimeOffset.TryParse(ReadString(fixture, "checkedAtUtc"), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var checkedAt) &&
+            checkedAt >= DateTimeOffset.UtcNow.AddDays(-1) && checkedAt <= DateTimeOffset.UtcNow.AddMinutes(5) &&
+            ReadString(tests, "status") == "passed" &&
+            string.Equals(ReadString(tests, "sha256"), artifactSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            error = string.Empty;
+            return true;
+        }
+
         var malware = ReadString(security, "malwareScanStatus");
         if (malware is not ("passed" or "clean"))
         {
