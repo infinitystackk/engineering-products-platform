@@ -364,3 +364,10 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 - Added operational CLIs and extracted-package acceptance checks for all ten engineering packages.
 - Local acceptance exercised Terraform 1.11.4, Helm 3.19.0, SQLite and artifact integrity. Argo CD and Kubernetes use CLI fixtures. ClamAV signatures were unverified, so the seller tool withheld a clean malware verdict.
 - These ZIPs are separate from the running storefront and public preview. Live provider, monitoring, CI and current-signature acceptance remain separate.
+
+### Engineering products operational acceptance
+
+- Rebuilt and executed the v1.2.0 kits from fresh extracts. Added pinned OpenSSL approval and scan evidence, a real local release artifact and execution check, multiclass cohort scoring, a CSV-to-SQLite freshness pipeline and bounded Kubernetes log summaries.
+- Terraform 1.11.4 produced a real offline plan using signed HashiCorp AWS provider 6.28.0. Policy accepted one create and rejected the exact same operation with a zero-create limit. No state file was created. Helm 3.19.0 linted and rendered the chart and rejected an unsafe overlay.
+- ClamAV 1.5.5 fresh signatures passed daily CVD verification. The extracted seller kit passed the clean ZIP, detected EICAR and withheld a verdict without a verified signature database. Prometheus 3.16.0 fired on high burn after the full hold and kept low burn inactive. Grafana 13.3.2 provisioned the dashboard and returned both recorded series through its signed Prometheus datasource plugin.
+- Application-level cluster acceptance remains blocked by the absence of a disposable Kubernetes runtime. Argo CD and Kubernetes diagnostic acceptance stays at the CLI fixture boundary. Authenticated cloud planning and hosted CI remain unverified.

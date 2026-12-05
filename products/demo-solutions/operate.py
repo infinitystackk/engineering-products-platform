@@ -1,5 +1,6 @@
 """Operator workflows for v1.2 engineering packages. No cloud or cluster writes."""
 import argparse
+import base64
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -13,6 +14,7 @@ import stat
 import subprocess
 import sys
 from datetime import datetime, timezone
+from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 import check
@@ -68,8 +70,34 @@ def fresh(value, now, max_age):
     return 0 <= (now - stamp(value)).total_seconds() <= max_age
 
 
+def signed_record(config, authority, expected):
+    # Trust pins are selected by the operator, never by an evidence producer.
+    trusted = config["trust"][authority]
+    envelope = config["signedEvidence"][authority]
+    if authority == "approval":
+        require(trusted["identity"] == expected["reviewer"], "Reviewer does not match the pinned approval identity")
+    require(envelope["record"] == expected, f"{authority} evidence does not match the operation")
+    key = Path(trusted["publicKey"]).resolve(strict=True)
+    require(key.stat().st_size <= 16384, "Public key exceeds size limit")
+    public_key = key.read_bytes()
+    with TemporaryDirectory(prefix="review-signature-") as scratch:
+        directory = Path(scratch)
+        key_copy = directory / "public.pem"
+        key_copy.write_bytes(public_key)
+        der = run(["openssl", "pkey", "-pubin", "-in", str(key_copy), "-outform", "DER"])
+        fingerprint = hashlib.sha256(der).hexdigest()
+        require(fingerprint == trusted["keySha256"], f"{authority} public key does not match trust pin")
+        record = directory / "record.json"
+        record.write_bytes(json.dumps(expected, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode())
+        signature = directory / "signature"
+        signature.write_bytes(base64.b64decode(envelope["signature"], validate=True))
+        run(["openssl", "dgst", "-sha256", "-verify", str(key_copy), "-signature", str(signature), str(record)])
+    return fingerprint
+
+
 def release(config):
     approval = config["approval"]
+    signed_record(config, "approval", {"kind": "promotion-approval", **approval, "publisher": config["publisher"]})
     artifact = Path(config["artifact"])
     cwd = Path(config.get("workspace", ".")).resolve(strict=True)
     require(artifact.resolve().is_relative_to(cwd), "Artifact must be in the reviewed workspace")
@@ -219,29 +247,48 @@ def model(config):
     require(isinstance(records, list) and 1 <= len(records) <= 10000, "Expected 1–10000 paired predictions")
     require(bool(config["dataset"]) and bool(config["baselineModel"]) and bool(config["candidateModel"]),
             "Dataset and both model versions are required")
+    labels = config.get("labels", [0, 1])
+    require(isinstance(labels, list) and 2 <= len(labels) <= 100
+            and all(type(label) in (str, int) for label in labels)
+            and len(set(labels)) == len(labels), "Expected 2–100 distinct string or integer class labels")
+    label_set = set(labels)
     cohorts = defaultdict(list)
     for row in records:
-        require(all(type(row[key]) is int and row[key] in (0, 1) for key in ("actual", "baseline", "candidate")),
-                "Binary labels and predictions are required")
+        require(all(type(row[key]) in (str, int) and row[key] in label_set
+                    for key in ("actual", "baseline", "candidate")), "Prediction contains an undeclared label")
         cohort = safe_name(row["cohort"])
         require(cohort != "overall", "Cohort name overall is reserved")
-        pair = (int(row["baseline"] == row["actual"]), int(row["candidate"] == row["actual"]))
-        cohorts["overall"].append(pair)
-        cohorts[cohort].append(pair)
-    rng = random.Random(42)
-    scores = {}
-    for cohort, pairs in sorted(cohorts.items()):
-        deltas = [candidate - baseline for baseline, candidate in pairs]
-        samples = sorted(sum(rng.choices(deltas, k=len(deltas))) / len(deltas) for _ in range(100))
-        scores[cohort] = {"n": len(pairs), "pairedAccuracyDelta": sum(deltas) / len(deltas),
-                          "exploratoryBootstrap95": [samples[2], samples[97]]}
-    tolerance = check.ratio(config["maxRegression"])
+        cohorts["overall"].append(row)
+        cohorts[cohort].append(row)
+
+    regression = check.ratio(config["maxRegression"])
+    recall_regression = check.ratio(config.get("maxMacroRecallRegression", regression))
     minimum = check.integer(config.get("minimumCohortSize", 2), 1)
-    failures = [name for name, data in scores.items()
-                if data["n"] < minimum or data["pairedAccuracyDelta"] < -tolerance - 1e-12]
-    return {"passed": not failures, "dataset": config["dataset"],
-            "baselineModel": config["baselineModel"], "candidateModel": config["candidateModel"],
-            "cohorts": scores, "failedCohorts": failures}
+    min_class = check.integer(config.get("minimumClassSupport", 0))
+    rng = random.Random(42)
+    scores, failures = {}, []
+    for name, rows in sorted(cohorts.items()):
+        support = Counter(row["actual"] for row in rows)
+        baseline = Counter(row["actual"] for row in rows if row["actual"] == row["baseline"])
+        candidate = Counter(row["actual"] for row in rows if row["actual"] == row["candidate"])
+        deltas = [int(row["actual"] == row["candidate"]) - int(row["actual"] == row["baseline"]) for row in rows]
+        delta = sum(deltas) / len(rows)
+        baseline_recall = sum(baseline[label] / count for label, count in support.items()) / len(support)
+        candidate_recall = sum(candidate[label] / count for label, count in support.items()) / len(support)
+        samples = sorted(sum(rng.choices(deltas, k=len(deltas))) / len(deltas) for _ in range(100))
+        scores[name] = {
+            "n": len(rows), "baselineAccuracy": baseline.total() / len(rows),
+            "candidateAccuracy": candidate.total() / len(rows), "pairedAccuracyDelta": delta,
+            "baselineMacroRecall": baseline_recall, "candidateMacroRecall": candidate_recall,
+            "exploratoryBootstrap95": [samples[2], samples[97]],
+            "classes": [{"label": label, "support": support[label],
+                         "baselineCorrect": baseline[label], "candidateCorrect": candidate[label]} for label in labels],
+        }
+        if (len(rows) < minimum or any(support[label] < min_class for label in labels)
+                or delta < -regression - 1e-12 or candidate_recall - baseline_recall < -recall_regression - 1e-12):
+            failures.append(name)
+    return {"passed": not failures, "dataset": config["dataset"], "baselineModel": config["baselineModel"],
+            "candidateModel": config["candidateModel"], "cohorts": scores, "failedCohorts": failures}
 
 
 def kubernetes(config):
@@ -266,8 +313,16 @@ def kubernetes(config):
                        if endpoint.get("conditions", {}).get("ready") is True)
         if not services:
             findings.append("Service has no ready endpoints")
+    logs = None
+    if "logContainer" in config:
+        container = safe_name(config["logContainer"])
+        require(any(item["name"] == container for item in pod_data["status"]["containerStatuses"]),
+                "Log container is not present in the observed Pod")
+        sample = run([*base, "logs", pod, "--container", container, "--tail=40", "--limit-bytes=16384"])
+        logs = {"container": container, "sampleBytes": len(sample), "sampleLines": len(sample.splitlines()),
+                "sha256": hashlib.sha256(sample).hexdigest()}
     return {"passed": not findings, "findings": findings, "eventReasons": dict(reasons),
-            "readyServiceEndpoints": services,
+            "readyServiceEndpoints": services, "logSample": logs,
             "recovery": "Inspect restricted logs and node pressure with your on-call identity; approve manual recovery."}
 
 
@@ -282,7 +337,18 @@ def review(config):
         require(fresh(config[key], created, 86400), "Scan or approval evidence expired")
     require(config["scanPassed"] is True and config["testsPassed"] is True,
             "Real scan and test evidence are required")
-    return {"releaseVersion": config["version"], "sha256": actual, "reviewer": config["reviewer"],
+    common = {"digest": actual, "version": config["version"], "releaseId": safe_name(config["releaseId"])}
+    require(stamp(config["scannedAt"]) <= stamp(config["approvedAt"]), "Approval predates evidence")
+    signatures = [
+        signed_record(config, "scan", common | {"kind": "scan", "scannedAt": config["scannedAt"],
+                                              "scanPassed": True, "testsPassed": True}),
+        signed_record(config, "approval", common | {"kind": "release-approval", "approvedAt": config["approvedAt"],
+                                                   "seller": config["seller"], "reviewer": config["reviewer"],
+                                                   "publisher": config["publisher"]}),
+    ]
+    require(len(set(signatures)) == 2, "Scan and approval must use different trusted keys")
+    return {"authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
+            "releaseVersion": config["version"], "sha256": actual, "reviewer": config["reviewer"],
             "publisher": config["publisher"], "approvedAt": config["approvedAt"],
             "scannedAt": config["scannedAt"], "decision": "gates-passed; publication separate"}
 
@@ -316,17 +382,24 @@ def seller(config):
     scanner = shutil.which("clamscan")
     result = "scanner-unavailable"
     if scanner:
-        version = run([scanner, "--version"]).decode(errors="replace").strip().split("/")
+        database = config.get("signatureDirectory")
         signature = None
-        if len(version) >= 3:
-            try:
-                signature = datetime.strptime(version[-1].strip(), "%a %b %d %H:%M:%S %Y").astimezone(timezone.utc)
-            except ValueError:
-                pass
+        if database and (sigtool := shutil.which("sigtool")):
+            official = [Path(database).resolve(strict=True) / f"{name}.cvd" for name in ("main", "daily", "bytecode")]
+            if all(path.is_file() and not path.is_symlink() for path in official):
+                metadata = [run([sigtool, f"--info={path}"], allowed=(0, 1, 2)) for path in official]
+                if all(b"Verification OK." in info for info in metadata):
+                    date = re.search(rb"^Build time: (.+)$", metadata[1], re.MULTILINE)
+                    if date:
+                        try:
+                            signature = datetime.strptime(date[1].decode("ascii"), "%d %b %Y %H:%M %z")
+                        except ValueError:
+                            pass
         now = datetime.now(timezone.utc)
         if signature and 0 <= (now - signature).total_seconds() <= 7 * 86400:
+            official_args = [f"--database={path}" for path in official]
             check_result = subprocess.run(
-                [scanner, "--no-summary", "--max-filesize=8M", "--max-scansize=16M", "--", str(artifact.resolve())],
+                [scanner, *official_args, "--no-summary", "--alert-exceeds-max=yes", "--max-filesize=8M", "--max-scansize=16M", "--", str(artifact.resolve())],
                 stdin=subprocess.DEVNULL, capture_output=True, timeout=90, check=False)
             result = {0: "clean", 1: "detected"}.get(check_result.returncode, "scanner-error")
         else:

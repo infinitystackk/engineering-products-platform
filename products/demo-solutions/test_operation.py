@@ -1,4 +1,5 @@
 """Exercise the operation from an extracted ZIP using isolated fixtures."""
+import base64
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -49,25 +50,44 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def sign(root, authority, record):
+    private = root / f"{authority}.key"
+    public = root / f"{authority}.pem"
+    signed = root / f"{authority}.json"
+    if not private.exists():
+        subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048",
+                        "-out", str(private)], check=True, capture_output=True)
+        public.write_bytes(subprocess.check_output(["openssl", "pkey", "-in", str(private), "-pubout"]))
+    der = subprocess.check_output(["openssl", "pkey", "-pubin", "-in", str(public), "-outform", "DER"])
+    signed.write_bytes(json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode())
+    signature = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", str(private), str(signed)])
+    return ({"publicKey": str(public), "keySha256": hashlib.sha256(der).hexdigest(), "identity": authority},
+            {"record": record, "signature": base64.b64encode(signature).decode()})
+
+
 @operation("pipeline-release-checklist")
 def release(root):
-    artifact = root / "artifact.txt"
-    checksum = "sha256:" + hashlib.sha256(b"candidate").hexdigest()
-    evidence = json.dumps({"digest": checksum, "passed": True})
-    commands = {key: [sys.executable, "-c", f"print({evidence!r})"]
-                for key in ("scan", "smoke", "deploymentStatus")}
-    commands["build"] = [sys.executable, "-c",
-                         "from pathlib import Path; Path('artifact.txt').write_bytes(b'candidate')"]
-    commands["test"] = [sys.executable, "-c",
-                        "from pathlib import Path; assert Path('artifact.txt').read_bytes() == b'candidate'"]
+    project = root / "source"
+    project.mkdir()
+    (project / "__main__.py").write_text('print("healthy")\n')
+    artifact = root / "artifact.pyz"
+    build = [sys.executable, "-m", "zipapp", str(project), "-o", str(artifact)]
+    subprocess.run(build, check=True)
+    checksum = "sha256:" + hashlib.sha256(artifact.read_bytes()).hexdigest()
+    worker = ROOT / "integrations/local-release.py"
+    commands = {key: [sys.executable, str(worker), key, str(artifact)]
+                for key in ("test", "scan", "smoke", "deploymentStatus")}
+    commands["build"] = build
     approval = {"digest": checksum, "environment": "sandbox", "reviewer": "reviewer", "approvedAt": now()}
+    trust, evidence = sign(root, "reviewer", {"kind": "promotion-approval", **approval, "publisher": "operator"})
     config = {"workspace": str(root), "artifact": str(artifact), "commands": commands,
-              "environment": "sandbox", "publisher": "operator", "approval": approval}
+              "environment": "sandbox", "publisher": "operator", "approval": approval,
+              "trust": {"approval": trust}, "signedEvidence": {"approval": evidence}}
     assert len(exercise(root, config)["stages"]) == 5
     exercise(root, config | {"approval": approval | {"reviewer": " OPERATOR "}}, 1)
     commands["scan"] = [sys.executable, "-c", "print('{}')"]
     exercise(root, config, 1)
-    return "local commands; fixture scan/smoke/status evidence"
+    return "real zipapp build, static archive scan, execution/status and OpenSSL-signed local approval"
 
 
 @operation("terraform-review-kit")
@@ -146,21 +166,37 @@ def freshness(root):
     exercise(root, config | {"observedAt": "2026-01-01T13:00:00Z"}, 1)
     exercise(root, config | {"inventory": [config["inventory"][0] | {"dataset": "' OR TRUE --"}]}, 1)
     assert hashlib.sha256(database.read_bytes()).digest() == checksum
-    return "real read-only SQLite queries; stale and absent partitions, unchanged database digest"
+    export = root / "metadata.csv"
+    header = "dataset,partition_id,completed_at,row_count\n"
+    export.write_text(header + "sales,2026-01-01,2026-01-01T11:45:00Z,1000\n")
+    policy = write(root / "policy.json", {key: config[key] for key in ("inventory", "observedAt")})
+    command = [sys.executable, str(ROOT / "integrations/local-pipeline.py"), str(export), policy]
+    for data, status, alert in [(export.read_text(), 0, None), (header, 1, "partition-freshness"),
+                                ("unrecognized columns\n", 1, "partition-pipeline-failure")]:
+        export.write_text(data)
+        process = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        assert process.returncode == status and json.loads(process.stdout)["alert"] == alert
+    return "real SQLite CSV pipeline; missing data and producer failure generate separate alerts"
 
 
 @operation("model-evaluation-scorecard")
 def model(root):
-    rows = [{"actual": i, "baseline": i, "candidate": i, "cohort": cohort}
-            for cohort in ("common", "rare") for i in (0, 1)]
+    labels = ["class-a", "class-b", "class-c"]
+    rows = [{"actual": label, "baseline": label, "candidate": label, "cohort": cohort}
+            for cohort in ("common", "rare") for label in labels]
     predictions = root / "predictions.json"
-    config = {"predictions": write(predictions, rows), "dataset": "fixtures",
-              "baselineModel": "v1", "candidateModel": "v2", "maxRegression": 0.1}
-    assert exercise(root, config)["cohorts"]["rare"]["n"] == 2
-    rows[-1]["candidate"] = 0
+    config = {"predictions": write(predictions, rows), "dataset": "acceptance",
+              "baselineModel": "v1", "candidateModel": "v2", "maxRegression": 0.4,
+              "maxMacroRecallRegression": 0.2, "labels": labels, "minimumClassSupport": 1}
+    report = exercise(root, config)
+    assert report["cohorts"]["rare"]["n"] == 3 and report == exercise(root, config)
+    rows[-1]["candidate"] = labels[0]
     write(predictions, rows)
-    assert "rare" in exercise(root, config, 1)["failedCohorts"]
-    return "paired binary predictions and cohort-specific regression rejection"
+    assert exercise(root, config, 1)["failedCohorts"] == ["rare"]
+    rows[-1]["candidate"] = "undeclared"
+    write(predictions, rows)
+    exercise(root, config, 1)
+    return "deterministic real multiclass scoring with cohort-only macro-recall regressions rejected"
 
 
 @operation("kubernetes-incident-notes")
@@ -175,13 +211,17 @@ def kubernetes(root):
          "-o", "json"): {"items": [{"endpoints": [{"conditions": {"ready": True}}]}]},
         (*prefix, "get", "endpointslices", "-l", "kubernetes.io/service-name=empty",
          "-o", "json"): {"items": []},
+        (*prefix, "logs", "demo", "--container", "api", "--tail=40", "--limit-bytes=16384"): "private log",
     })
     config = {"kubectl": tool, "context": "preview", "namespace": "preview", "pod": "demo",
               "service": "api", "maxRestarts": 3}
     result = exercise(root, config)
     assert result["readyServiceEndpoints"] == 1 and "private data" not in json.dumps(result)
+    log_report = exercise(root, config | {"logContainer": "api"})
+    assert log_report["logSample"]["sampleLines"] == 1 and "private log" not in json.dumps(log_report)
     exercise(root, config | {"service": "empty"}, 1)
-    return "Kubernetes CLI protocol fixture; redacted events and no-endpoints rejection"
+    exercise(root, config | {"logContainer": "unrelated"}, 1)
+    return "Kubernetes CLI protocol fixture; event/log redaction and no-endpoints rejection"
 
 
 @operation("published-demo-0ce6b205")
@@ -192,13 +232,26 @@ def review(root):
     config = {"artifact": str(artifact), "digest": checksum, "scannedDigest": checksum,
               "approvedDigest": checksum, "seller": "seller", "reviewer": "reviewer", "publisher": "publisher",
               "scannedAt": now(), "approvedAt": now(), "scanPassed": True, "testsPassed": True,
-              "version": "1.2.0"}
-    assert exercise(root, config)["sha256"] == checksum
+              "version": "1.2.0", "releaseId": "candidate-42"}
+    common = {"digest": checksum, "version": config["version"], "releaseId": config["releaseId"]}
+    scan_pin, scan = sign(root, "scanner", common | {"kind": "scan", "scannedAt": config["scannedAt"],
+                                                    "scanPassed": True, "testsPassed": True})
+    reviewer_pin, approval = sign(root, "reviewer", common | {
+        "kind": "release-approval", "approvedAt": config["approvedAt"], "seller": config["seller"],
+        "reviewer": config["reviewer"], "publisher": config["publisher"],
+    })
+    config["trust"] = {"scan": scan_pin, "approval": reviewer_pin}
+    config["signedEvidence"] = {"scan": scan, "approval": approval}
+    assert exercise(root, config)["authenticatedSources"] == ["scan", "approval"]
+    exercise(root, config | {"signedEvidence": {"scan": scan, "approval": approval | {
+        "signature": scan["signature"]}}}, 1)
+    exercise(root, config | {"trust": {"scan": scan_pin, "approval": reviewer_pin | {
+        "keySha256": scan_pin["keySha256"]}}}, 1)
     exercise(root, config | {"publisher": " REVIEWER "}, 1)
     exercise(root, config | {"approvedAt": "2000-01-01T00:00:00Z"}, 1)
     artifact.write_bytes(b"changed")
     exercise(root, config, 1)
-    return "real file digest; rejection of stale, conflicting and changed evidence"
+    return "real OpenSSL evidence authentication; forgery, wrong pin, stale and changed bytes rejected"
 
 
 @operation("seller-local-f542e0d57b")
@@ -208,15 +261,29 @@ def seller(root):
         archive.writestr("README.md", "# Example package")
     config = {"archive": str(artifact), "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
               "version": "1.2.0"}
+    if os.getenv("EPP_CLAM_SIGNATURES"):
+        config["signatureDirectory"] = os.environ["EPP_CLAM_SIGNATURES"]
     first = subprocess.run([sys.executable, str(ROOT / "operate.py"), write(root / "seller.json", config)],
                            cwd=ROOT, text=True, capture_output=True, timeout=120)
     outcome = json.loads(first.stdout)
     assert outcome["structurePassed"] and first.returncode == (0 if outcome["malware"] == "clean" else 1), outcome
+    malware_evidence = outcome["malware"]
+    if os.getenv("EPP_CLAM_SIGNATURES"):
+        assert malware_evidence == "clean", outcome
+        assert exercise(root, {key: value for key, value in config.items() if key != "signatureDirectory"}, 1)[
+            "malware"] in {"signatures-unverified", "scanner-unavailable"}
+        # Standard harmless antivirus test string, never executed.
+        eicar = "X5O!P%@AP[4" + chr(92) + "PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        with ZipFile(artifact, "w") as archive:
+            archive.writestr("eicar.txt", eicar)
+        verdict = exercise(root, config | {"sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}, 1)
+        assert verdict["malware"] == "detected"
+        malware_evidence += " and EICAR detected"
     with ZipFile(artifact, "w") as archive:
         archive.writestr("../escape.txt", "should not escape")
     exercise(root, config | {"sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}, 1)
     assert not (root.parent / "escape.txt").exists()
-    return f"ZIP integrity and traversal; malware verdict: {outcome['malware']}"
+    return f"ZIP integrity and traversal; malware verdict: {malware_evidence}"
 
 
 if __name__ == "__main__":
