@@ -46,7 +46,7 @@ def evaluate(config):
         output = Path(temporary) / "predictions.json"
         output.write_text(json.dumps(predictions, sort_keys=True, separators=(",", ":")))
         result = model(config | {"predictions": str(output)})
-    return result | {"datasetSha256": config["datasetSha256"],
+    return result | {"inferenceEngine": "linear-json-v1", "tieBreak": "first-declared-label"} | {"datasetSha256": config["datasetSha256"],
                      "decision": "eligible-for-review" if result["passed"] else "hold"}
 
 

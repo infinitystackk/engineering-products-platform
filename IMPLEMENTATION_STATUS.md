@@ -393,3 +393,8 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 
 - Added validated no-overwrite CSV snapshot publication, actual digest-pinned multiclass inference, full declared-PURL scanner coverage, and a scrape-loss alert. Added executable acceptance scripts for AKS workload status, Argo revision checks, Helm failure and rollback, and Kubernetes diagnostic RBAC.
 - The local host lacks a disposable Kubernetes runtime. Cluster scripts passed shell syntax and missing-argument rejection. Authenticated Azure services, cluster rollouts, and hosted CI remain external acceptance.
+
+### Engineering solution collection v3.0.0
+
+- Added signed build provenance, safe seller ZIP staging, StatefulSet rollout diagnostics, Argo resource drift detection, snapshot digests and explicit inference semantics. Added an Azure sandbox inventory guard, Helm server-side validation, and Deployment availability rules.
+- Fresh package acceptance exercises local Terraform, Helm, promtool, SQLite, numeric inference, OpenSSL, and ClamAV including staging. Release manifests separate local and unexecuted integration results. Live Azure, Kubernetes, Argo CD and hosted pipelines remain unverified in this environment.

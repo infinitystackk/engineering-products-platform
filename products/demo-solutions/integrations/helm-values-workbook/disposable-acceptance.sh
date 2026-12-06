@@ -18,6 +18,8 @@ cleanup() {
 trap cleanup EXIT
 helm_args=(--kube-context "$context" --namespace "$namespace")
 kubectl_args=(--context "$context" --namespace "$namespace")
+helm template sample "$root/chart" --namespace "$namespace" -f "$root/profiles/test.yaml" --set-string "image=$3" |
+  kubectl "${kubectl_args[@]}" apply --dry-run=server --validate=strict -f -
 helm install sample "$root/chart" "${helm_args[@]}" -f "$root/profiles/test.yaml" --set-string "image=$3" --wait --timeout 120s
 kubectl "${kubectl_args[@]}" rollout status deployment/sample --timeout=90s
 helm upgrade sample "$root/chart" "${helm_args[@]}" -f "$root/profiles/test.yaml" --set-string "image=$4"

@@ -12,7 +12,7 @@ from time import sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from operate import freshness, read_json, require  # noqa: E402
+from operate import digest, freshness, read_json, require  # noqa: E402
 
 
 def execute(source, policy, destination, retries):
@@ -47,9 +47,11 @@ def execute(source, policy, destination, retries):
                     raise
                 sleep(0.1 * 2 ** attempt)
         report = freshness(policy | {"database": str(staging)})
+        snapshot_digest = None
         if report["passed"]:
+            snapshot_digest = digest(staging)
             os.link(staging, destination)
-        return {"alert": None if report["passed"] else "partition-freshness",
+        return {"snapshotSha256": snapshot_digest, "alert": None if report["passed"] else "partition-freshness",
                 "published": report["passed"], "report": report}
 
 

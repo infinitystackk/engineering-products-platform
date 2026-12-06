@@ -40,3 +40,20 @@ tests:
           - exp_labels: {job: engineering-service-api, severity: page}
             exp_annotations:
               summary: "Every target in engineering-service-api is unreachable"
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="acceptance",deployment="degraded"}'
+        values: '3+0x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="acceptance",deployment="degraded"}'
+        values: '1+0x10'
+      - series: 'kube_deployment_spec_replicas{namespace="acceptance",deployment="healthy"}'
+        values: '2+0x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="acceptance",deployment="healthy"}'
+        values: '2+0x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: WorkloadReplicasUnavailable
+        exp_alerts:
+          - exp_labels: {namespace: acceptance, deployment: degraded, severity: ticket}
+            exp_annotations:
+              summary: "acceptance/degraded has unavailable replicas"

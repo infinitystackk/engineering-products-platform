@@ -176,6 +176,18 @@ def verify_release_evidence(config, artifact_digest):
     return {"sbomSha256": sbom_hash, "scanner": record["scanner"], "keySha256": pin}
 
 
+def verify_build_provenance(config, artifact_digest, separate_from):
+    evidence = config["buildProvenance"]
+    commit = evidence["sourceRevision"]
+    require(re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", commit), "Build provenance requires an immutable revision")
+    require(fresh(evidence["builtAt"], datetime.now(timezone.utc), 86400), "Build provenance is stale")
+    record = {"kind": "build-provenance", "artifactSha256": artifact_digest,
+              "sourceRevision": commit, "builder": safe_name(evidence["builder"]), "builtAt": evidence["builtAt"]}
+    pin = signed_record(config, "builder", record)
+    require(pin not in separate_from, "Build provenance requires an independent signer")
+    return {"sourceRevision": commit, "builder": record["builder"]}
+
+
 def release(config):
     approval = config["approval"]
     approval_key = signed_record(config, "approval", {**approval, "kind": "promotion-approval",
@@ -208,6 +220,10 @@ def release(config):
     if "releaseEvidence" in config:
         dependency = verify_release_evidence(config, verified.removeprefix("sha256:"))
         require(dependency["keySha256"] != approval_key, "Approval and dependency evidence require different keys")
+    provenance = None
+    if "buildProvenance" in config:
+        provenance = verify_build_provenance(config, verified.removeprefix("sha256:"),
+                                             {approval_key, (dependency or {}).get("keySha256")})
     if "promotionDirectory" in config:
         require(dependency is not None and bool({"approvalLedger", "approvalPgService"} & config.keys())
                 and approval.get("promotion") == "local-digest-store",
@@ -215,7 +231,7 @@ def release(config):
     consumed = claim_approval(config, "promotion", approval.get("approvalId"), verified)
     if "promotionDirectory" in config:
         promoted = publish_local(artifact, config["promotionDirectory"], verified.removeprefix("sha256:"))
-    return {"promotedObject": promoted, "dependencyEvidence": dependency, "approvalConsumed": consumed, "stages": completed, "digest": verified, "environment": config["environment"],
+    return {"buildProvenance": provenance, "promotedObject": promoted, "dependencyEvidence": dependency, "approvalConsumed": consumed, "stages": completed, "digest": verified, "environment": config["environment"],
             "decision": "eligible-for-reviewed-promotion", "onFailure": "hold; retain prior approved digest"}
 
 
@@ -298,10 +314,13 @@ def argocd(config):
     if operation in {"Error", "Failed", "Terminating"}:
         findings.append("Application operation failed or is terminating")
     resources = Counter(item.get("status", "Unknown") for item in snapshot.get("resources", []))
+    drift_count = resources["OutOfSync"]
+    if drift_count:
+        findings.append("Managed resources report drift")
     conditions = sorted({item["type"] for item in snapshot.get("conditions", []) if IDENTIFIER.fullmatch(item["type"])})
     return {"passed": not findings, "findings": findings, "revision": sync["revision"],
             "sync": sync["status"], "health": snapshot["health"]["status"],
-            "operation": operation, "resourceStatus": dict(resources), "conditionTypes": conditions,
+            "operation": operation, "resourceStatus": dict(resources), "driftCount": drift_count, "conditionTypes": conditions,
             "recovery": "Review diff and previous Git revision; operator approves any sync or revert."}
 
 
@@ -480,6 +499,19 @@ def kubernetes(config):
         if (rollout["observedGeneration"] != deployment["metadata"]["generation"]
                 or rollout["available"] != desired or rollout["updated"] != desired):
             findings.append("Deployment rollout is incomplete")
+    stateful = None
+    if "statefulSet" in config:
+        resource = json.loads(run([*base, "get", "statefulset", safe_name(config["statefulSet"]), "-o", "json"]))
+        desired = check.integer(resource["spec"].get("replicas", 1))
+        status = resource.get("status", {})
+        stateful = {"desired": desired, "ready": status.get("readyReplicas", 0),
+                    "updated": status.get("updatedReplicas", 0),
+                    "revisionAligned": bool(status.get("currentRevision"))
+                    and status["currentRevision"] == status.get("updateRevision")}
+        if (status.get("observedGeneration") != resource["metadata"]["generation"]
+                or (desired and not stateful["revisionAligned"])
+                or stateful["ready"] != desired or stateful["updated"] != desired):
+            findings.append("StatefulSet rollout is incomplete")
     node_health = None
     if config.get("includeNode", False):
         node = pod_data.get("spec", {}).get("nodeName")
@@ -503,7 +535,7 @@ def kubernetes(config):
         logs = {"container": container, "sampleBytes": len(sample), "sampleLines": len(sample.splitlines()),
                 "sha256": hashlib.sha256(sample).hexdigest()}
     return {"passed": not findings, "findings": findings, "eventReasons": dict(reasons),
-            "readyServiceEndpoints": services, "deployment": rollout, "logSample": logs, "nodeConditions": node_health,
+            "readyServiceEndpoints": services, "deployment": rollout, "statefulSet": stateful, "logSample": logs, "nodeConditions": node_health,
             "recovery": "Inspect restricted logs and node pressure with your on-call identity; approve manual recovery."}
 
 
@@ -532,8 +564,11 @@ def review(config):
     if "releaseEvidence" in config:
         dependency = verify_release_evidence(config, actual)
         require(dependency["keySha256"] not in signatures, "Dependency evidence requires an independent key")
+    provenance = None
+    if "buildProvenance" in config:
+        provenance = verify_build_provenance(config, actual, {*signatures, (dependency or {}).get("keySha256")})
     consumed = claim_approval(config, "release-review", common["releaseId"], actual)
-    return {"dependencyEvidence": dependency, "approvalConsumed": consumed, "authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
+    return {"buildProvenance": provenance, "dependencyEvidence": dependency, "approvalConsumed": consumed, "authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
             "releaseVersion": config["version"], "sha256": actual, "reviewer": config["reviewer"],
             "publisher": config["publisher"], "approvedAt": config["approvedAt"],
             "scannedAt": config["scannedAt"], "decision": "gates-passed; publication separate"}
@@ -567,6 +602,8 @@ def seller(config):
             require(not SECRET_PATTERN.search(data), "Credential-like material found in archive")
             data.decode("utf-8")
             member_hashes[path.as_posix()] = hashlib.sha256(data).hexdigest()
+    require(not any(any(parent.as_posix().casefold() in filenames for parent in PurePosixPath(name).parents)
+                    for name in member_hashes), "ZIP contains conflicting file and directory names")
     if "expectedMembers" in config:
         require(config["expectedMembers"] == member_hashes, "ZIP contents do not match the reviewed member manifest")
     dependency = verify_release_evidence(config, actual) if "releaseEvidence" in config else None

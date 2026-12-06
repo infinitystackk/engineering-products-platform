@@ -11,7 +11,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "2.1.0"
+VERSION = "3.0.0"
 STAMP = (2026, 12, 5, 0, 0, 0)
 
 
@@ -38,7 +38,7 @@ def build(product, version=VERSION):
         files["scan_dependencies.py"] = (ROOT / "scan_dependencies.py").read_bytes()
     assets = ROOT / "integrations" / slug
     for path in assets.rglob("*"):
-        if path.is_file():
+        if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts and path.suffix != ".pyc":
             files["integrations/" + path.relative_to(assets).as_posix()] = path.read_bytes()
     files["OPERATIONS.md"] = (ROOT / "OPERATIONS.md").read_bytes()
     files["LICENSE.md"] = (ROOT.parent.parent / "LICENSE").read_bytes() if (ROOT.parent.parent / "LICENSE").is_file() else (
@@ -51,19 +51,43 @@ def build(product, version=VERSION):
         example["sha256"] = hashlib.sha256(fixture).hexdigest()
     files["examples/pass.json"] = json_bytes(example)
     files["examples/fail.json"] = json_bytes(example | product["invalid"])
+    buyers = {
+        "pipeline-release-checklist": "Release engineers",
+        "terraform-review-kit": "Cloud infrastructure engineers",
+        "argocd-sync-runbook": "GitOps and platform operators",
+        "helm-values-workbook": "Application platform engineers",
+        "slo-alert-playbook": "Site reliability engineers",
+        "data-freshness-workbook": "Data platform engineers",
+        "model-evaluation-scorecard": "ML platform engineers",
+        "kubernetes-incident-notes": "Kubernetes on-call engineers",
+        "published-demo-0ce6b205": "Release security reviewers",
+        "seller-local-f542e0d57b": "Software package intake operators",
+    }
+    write_modes = {
+        "pipeline-release-checklist": "approval-ledger and local digest store",
+        "published-demo-0ce6b205": "optional approval ledger",
+        "seller-local-f542e0d57b": "optional private staging",
+        "data-freshness-workbook": "optional local destination publication",
+        "terraform-review-kit": "saved plan outputs and separately approved apply",
+        "helm-values-workbook": "separately invoked disposable-cluster lifecycle",
+    }
     manifest = {
         "slug": slug, "version": version, "title": product["title"], "category": product["category"],
         "platform": product["platform"], "priceMinorUnits": product["price"], "currency": "USD",
-        "summary": product["summary"], "input": product["input"], "executionMode": "read-only",
+        "summary": product["summary"], "input": product["input"], "executionMode": write_modes.get(slug, "read-only"),
+        "targetBuyer": buyers[slug], "runtime": "Python 3.10+; product tools listed in OPERATIONS.md",
+        "supportScope": "Documented interfaces and acceptance boundaries in OPERATIONS.md",
         "demo": True, "entrypoint": "python3 check.py examples/pass.json",
         "operationalEntrypoint": "python3 operate.py operation.json",
     }
     files["package.json"] = json_bytes(manifest)
     files["README.md"] = f"""# {product['title']}
 
-DEMO · {version} · {product['platform']}
+{version} · {product['platform']}
 
 {product['summary']}
+
+Intended for **{buyers[slug]}**. Operating scope: {manifest["executionMode"]}.
 
 ## Install and run
 
@@ -223,9 +247,14 @@ def main():
     (args.output / "inventory.json").write_bytes(json_bytes(inventory))
     (args.output / "SHA256SUMS").write_text(
         "".join(f"{item['sha256']}  {item['file']}\n" for item in inventory))
+    manifest = {"version": args.version, "productCount": len(inventory),
+                "productDigests": {item["file"]: item["sha256"] for item in inventory},
+                "verification": {"freshExtraction": "passed", "kubernetesLive": "not-executed",
+                                 "azureLive": "not-executed", "hostedCI": "not-executed"}}
+    (args.output / "release-manifest.json").write_bytes(json_bytes(manifest))
     (args.output / f"engineering-products-{args.version}.zip").write_bytes(zipped({
         file: (args.output / file).read_bytes() for file in
-        ["inventory.json", "SHA256SUMS", *(item["file"] for item in inventory)]
+        ["inventory.json", "SHA256SUMS", "release-manifest.json", *(item["file"] for item in inventory)]
     }))
 
 

@@ -37,3 +37,10 @@ groups:
           severity: page
         annotations:
           summary: "Every target in {{ $labels.job }} is unreachable"
+      - alert: WorkloadReplicasUnavailable
+        expr: kube_deployment_spec_replicas > on (namespace, deployment) kube_deployment_status_replicas_available
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.deployment }} has unavailable replicas"

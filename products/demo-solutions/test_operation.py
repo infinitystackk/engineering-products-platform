@@ -82,6 +82,15 @@ def dependency_evidence(root, config, checksum):
     }
 
 
+def build_evidence(root, config, checksum):
+    record = {"kind": "build-provenance", "artifactSha256": checksum,
+              "sourceRevision": "a" * 40, "builder": "test-builder", "builtAt": now()}
+    pin, envelope = sign(root, "builder", record)
+    return config | {"buildProvenance": record,
+                     "trust": config["trust"] | {"builder": pin},
+                     "signedEvidence": config["signedEvidence"] | {"builder": envelope}}
+
+
 @operation("pipeline-release-checklist")
 def release(root):
     project = root / "source"
@@ -108,14 +117,18 @@ def release(root):
     commands["scan"] = [sys.executable, str(worker), "scan", str(artifact)]
     destination = root / "published"
     destination.mkdir(mode=0o700)
-    gated = dependency_evidence(root, config, checksum.removeprefix("sha256:"))
+    gated = build_evidence(root, dependency_evidence(root, config, checksum.removeprefix("sha256:")),
+                           checksum.removeprefix("sha256:"))
     ledger = {"approvalLedger": str(root / "approvals.sqlite")}
     if os.getenv("EPP_PG_SERVICE"):
         ledger = {"approvalPgService": os.environ["EPP_PG_SERVICE"]}
     gated |= ledger | {"promotionDirectory": str(destination)}
     unsigned = {key: value for key, value in gated.items() if key != "releaseEvidence"}
     exercise(root, unsigned, 1)
+    incorrect = gated["buildProvenance"] | {"sourceRevision": "b" * 40}
+    exercise(root, gated | {"buildProvenance": incorrect}, 1)
     result = exercise(root, gated)
+    assert result["buildProvenance"]["sourceRevision"] == "a" * 40
     assert result["approvalConsumed"]
     assert (destination / result["promotedObject"]).read_bytes() == artifact.read_bytes()
     assert "already consumed" in exercise(root, gated, 1)["failure"]
@@ -174,6 +187,11 @@ def argocd(root):
     example["status"]["operationState"] = {"phase": "Failed"}
     cli(root, {("app", "get", "demo", "--server", "argo.example.test", "-o", "json"): example})
     assert exercise(root, config, 1)["operation"] == "Failed"
+    example["status"]["operationState"] = {"phase": "Succeeded"}
+    example["status"]["resources"] = [{"status": "OutOfSync", "name": "internal"}]
+    cli(root, {("app", "get", "demo", "--server", "argo.example.test", "-o", "json"): example})
+    drift = exercise(root, config, 1)
+    assert drift["driftCount"] == 1 and "internal" not in json.dumps(drift)
     return "read-only Argo CD CLI protocol fixture"
 
 
@@ -262,6 +280,7 @@ def freshness(root):
     export.write_text(header + "sales,2026-01-01,2026-01-01T11:45:00Z,1000\n")
     result = subprocess.run(command, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and json.loads(result.stdout)["published"]
+    assert json.loads(result.stdout)["snapshotSha256"] == hashlib.sha256(published.read_bytes()).hexdigest()
     with sqlite3.connect(published) as snapshot:
         assert snapshot.execute("SELECT row_count FROM partitions").fetchone() == (1000,)
     assert subprocess.run(command, capture_output=True, timeout=30).returncode == 1
@@ -305,6 +324,7 @@ def model(root):
     config_path = root / "inference.json"
     command = [sys.executable, str(ROOT / "integrations/evaluate-models.py"), write(config_path, inference)]
     evidence = json.loads(subprocess.check_output(command))
+    assert evidence["inferenceEngine"] == "linear-json-v1"
     assert evidence["cohorts"]["overall"]["candidateAccuracy"] == 1.0
     weak = Path(write(root / "weak.json", spec | {"bias": [3, 0, 0]}))
     inference["modelArtifacts"]["candidate"] = {"path": str(weak), "sha256": hashlib.sha256(weak.read_bytes()).hexdigest()}
@@ -327,6 +347,11 @@ def kubernetes(root):
             "status": {"conditions": [{"type": "Ready", "status": "True"},
                                       {"type": "MemoryPressure", "status": "True"}]}},
         (*prefix, "get", "pod", "demo", "-o", "json"): pod,
+        (*prefix, "get", "statefulset", "cache", "-o", "json"): {
+            "metadata": {"generation": 2}, "spec": {"replicas": 2},
+            "status": {"observedGeneration": 2, "readyReplicas": 2, "updatedReplicas": 1,
+                       "currentRevision": "old", "updateRevision": "new"},
+        },
         (*prefix, "get", "deployment", "api", "-o", "json"): {
             "metadata": {"generation": 2}, "spec": {"replicas": 2},
             "status": {"observedGeneration": 1, "updatedReplicas": 1, "availableReplicas": 1},
@@ -346,6 +371,7 @@ def kubernetes(root):
     log_report = exercise(root, config | {"logContainer": "api"})
     assert log_report["logSample"]["sampleLines"] == 1 and "private log" not in json.dumps(log_report)
     assert exercise(root, config | {"deployment": "api"}, 1)["deployment"]["available"] == 1
+    assert not exercise(root, config | {"statefulSet": "cache"}, 1)["statefulSet"]["revisionAligned"]
     assert exercise(root, config | {"includeNode": True}, 1)["nodeConditions"]["MemoryPressure"] == "True"
     exercise(root, config | {"service": "empty"}, 1)
     exercise(root, config | {"logContainer": "unrelated"}, 1)
@@ -377,7 +403,7 @@ def review(root):
         "keySha256": scan_pin["keySha256"]}}}, 1)
     exercise(root, config | {"publisher": " REVIEWER "}, 1)
     exercise(root, config | {"approvedAt": "2000-01-01T00:00:00Z"}, 1)
-    gated = dependency_evidence(root, config, checksum)
+    gated = build_evidence(root, dependency_evidence(root, config, checksum), checksum)
     gated["approvalLedger"] = str(root / "reviews.sqlite")
     if os.getenv("EPP_PG_SERVICE"):
         gated.pop("approvalLedger")
@@ -417,6 +443,13 @@ def seller(root):
         assert malware_evidence == "clean", outcome
         assert exercise(root, {key: value for key, value in config.items() if key != "signatureDirectory"}, 1)[
             "malware"] in {"signatures-unverified", "scanner-unavailable"}
+        staging = root / "reviewed"
+        command = [sys.executable, str(ROOT / "integrations/stage-package.py"),
+                   write(root / "stage.json", config | {"expectedMembers": outcome["memberSha256"]}), str(staging)]
+        assert json.loads(subprocess.check_output(command))["staged"]
+        assert (staging / "contents" / "README.md").read_text() == "# Example package"
+        assert (staging / "READY.json").is_file()
+        assert subprocess.run(command, capture_output=True, timeout=100).returncode == 1
         # Standard harmless antivirus test string, never executed.
         eicar = "X5O!P%@AP[4" + chr(92) + "PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
         with ZipFile(artifact, "w") as archive:

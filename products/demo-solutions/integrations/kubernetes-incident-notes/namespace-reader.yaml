@@ -13,5 +13,5 @@ rules:
     resources: ["endpointslices"]
     verbs: ["list"]
   - apiGroups: ["apps"]
-    resources: ["deployments"]
+    resources: ["deployments", "statefulsets"]
     verbs: ["get"]

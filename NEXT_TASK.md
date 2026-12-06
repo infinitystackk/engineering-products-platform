@@ -385,3 +385,7 @@ Exercise hosted OIDC, AKS private connectivity, Argo controller sync and recover
 ### v2.1.0 external acceptance
 
 Use the packaged acceptance scripts in an isolated Kubernetes runtime with two approved image digests, a disposable Argo CD project and a namespace-scoped diagnostics identity. Azure OIDC and AKS provisioning still need an authorized nonproduction subscription, isolated backend, and protected CI environments.
+
+### v3.0.0 external integration acceptance
+
+Use a real isolated Kubernetes runtime with reviewed images and disposable Argo CD credentials. Use a separately authorized Azure sandbox group, dedicated state backend and protected OIDC deployment environment to complete cloud acceptance.
