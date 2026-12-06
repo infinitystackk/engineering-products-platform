@@ -38,11 +38,11 @@ public sealed record PurchaseHistoryItem(
 
 public static class CommerceEndpoints
 {
-    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false)
+    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false, bool hostedPreview = false)
     {
         var group = endpoints.MapGroup("/api/commerce");
 
-        if (!environment.IsDevelopment() && !sandboxEnabled)
+        if (!environment.IsDevelopment() && !sandboxEnabled && !hostedPreview)
         {
             group.MapPost("/purchases/{slug}", () => Results.Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,

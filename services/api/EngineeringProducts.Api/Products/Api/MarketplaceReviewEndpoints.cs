@@ -128,6 +128,9 @@ public static class MarketplaceReviewEndpoints
             var release = await db.ProductReleases.SingleOrDefaultAsync(x => x.Id == releaseId, token);
             if (release is null) return Results.NotFound();
             if (release.Status != "approved") return Results.Conflict(new { error = "Only an approved release can be published." });
+            var product = await db.Products.SingleAsync(x => x.Id == release.ProductId, token);
+            if (product.OwnerUserId == publisher.Id || product.OwnerTenantId == publisher.TenantId)
+                return Results.Forbid();
             var approverUserId = await db.ProductReviewDecisions.AsNoTracking()
                 .Where(x => x.ProductReleaseId == releaseId && x.Action == "approved")
                 .Select(x => (Guid?)x.ReviewerUserId).SingleOrDefaultAsync(token);
@@ -149,7 +152,6 @@ public static class MarketplaceReviewEndpoints
 
             var listing = await db.CatalogueListings.SingleOrDefaultAsync(x => x.ProductId == release.ProductId, token);
             if (listing is null) return Results.Conflict(new { error = "The release has no catalogue listing." });
-            var product = await db.Products.SingleAsync(x => x.Id == release.ProductId, token);
             var publishedPath = $"delivery-products/{product.Slug}-{release.Version}.zip";
             await ProductArtifactStorage.PromoteAsync(configuration, environment, release.ArtifactRelativePath,
                 publishedPath, "published", token);
@@ -188,6 +190,9 @@ public static class MarketplaceReviewEndpoints
         if (release is null) return Results.NotFound();
         if (release.Status is not ("pending-review" or "changes-requested"))
             return Results.Conflict(new { error = "This release is not awaiting review." });
+        var product = await db.Products.SingleAsync(x => x.Id == release.ProductId, token);
+        if (product.OwnerUserId == reviewer.Id || product.OwnerTenantId == reviewer.TenantId)
+            return Results.Forbid();
         if (action == "approved" && !HasCompleteEvidence(release.ManifestJson, release.ArtifactSha256,
                 environment.IsDevelopment() && configuration.GetValue<bool>("Marketplace:AllowDemoFixtureEvidence"),
                 out var evidenceError))
@@ -204,7 +209,6 @@ public static class MarketplaceReviewEndpoints
             release.ArtifactRelativePath = validatedPath;
         }
 
-        var product = await db.Products.SingleAsync(x => x.Id == release.ProductId, token);
         var now = DateTimeOffset.UtcNow;
         await using var transaction = await db.Database.BeginTransactionAsync(token);
         release.Status = action;

@@ -11,3 +11,7 @@ ingress:
   webHost: ""
   apiHost: ""
   tlsSecret: ""
+
+preview:
+  enabled: false
+  artifactStorageAccount: ""

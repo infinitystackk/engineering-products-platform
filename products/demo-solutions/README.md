@@ -48,3 +48,9 @@ node apps/web/scripts/verify-local-commerce.mjs "http://127.0.0.1:62788" "$PREVI
 ```
 
 The Playwright verifier uses the real storefront controls and same-origin API. It is intended for a fresh loopback preview only. It covers buyer registration, sign-out and sign-in, simulated checkout and download verification. The separate HTTP verifier covers seller submission and isolation. The Development simulation is disabled in Production. Do not enable Development settings on a public production host.
+
+### Hosted simulated checkout
+
+Use a dedicated `marketplace-preview-*` namespace with a separate database, signing key, private artifact storage account, Key Vault configuration, and restricted workload identity. Protect the preview host with the organization's access policy and terminate TLS at ingress. Use `preview.enabled=true` and `preview.artifactStorageAccount` in that isolated Helm release. The API requires both the `MarketplacePreview` environment and `Commerce__HostedPreview__Enabled=true`. Stripe stays disabled. The existing authorization, entitlement and artifact checks apply. Do not point preview configuration at production data or enable it on the existing live demo.
+
+The existing `Azure AKS production release` workflow's `deploy-aks` uses the `marketplace` namespace and does not consume preview values. Do not use it as a preview deployer. A maintainer must first approve a separate namespace, database, private artifact account, preview hostname, registry digests and runner access. Review a separate deployment operation before executing it. For an authorized production deployment from protected main, the existing manual workflow offers `verify-aks-runner`, `verify-aks-network`, and `verify-aks-images` with `migration_reviewed=false`. Migration and deploy require separate review. The public verification operation is `verify-aks-external` after the deployment and HTTPS are ready.

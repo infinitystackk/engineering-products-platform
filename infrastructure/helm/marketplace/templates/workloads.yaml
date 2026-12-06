@@ -2,6 +2,9 @@
 {{- $api := printf "%s-api" .Release.Name -}}
 {{- $web := printf "%s-web" .Release.Name -}}
 {{- $apiHost := required "ingress.apiHost is required" .Values.ingress.apiHost -}}
+{{- if and .Values.preview.enabled (not (hasPrefix "marketplace-preview-" .Release.Namespace)) -}}
+{{- fail "Hosted preview requires a dedicated marketplace-preview-* namespace" -}}
+{{- end -}}
 {{- range $name, $port := dict "api" 8080 "web" 3000 }}
 {{- $digest := index $root.Values.digests $name -}}
 {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) }}
@@ -65,6 +68,20 @@ spec:
               mountPath: /mnt/key-vault
               readOnly: true
           env:
+            {{- if $root.Values.preview.enabled }}
+            - name: ASPNETCORE_ENVIRONMENT
+              value: MarketplacePreview
+            - name: DOTNET_ENVIRONMENT
+              value: MarketplacePreview
+            - name: Commerce__HostedPreview__Enabled
+              value: "true"
+            - name: Commerce__StripeSandbox__Enabled
+              value: "false"
+            - name: ProductRegistry__StorageProvider
+              value: AzureBlob
+            - name: ProductRegistry__AzureBlobAccount
+              value: {{ required "preview.artifactStorageAccount is required" $root.Values.preview.artifactStorageAccount | quote }}
+            {{- end }}
             - name: AllowedHosts
               value: {{ printf "%s;%s;%s.%s.svc" $apiHost $api $api $root.Release.Namespace | quote }}
             - name: ConnectionStrings__Postgres
@@ -79,6 +96,12 @@ spec:
                   key: jwt
           {{- else }}
           env:
+            {{- if $root.Values.preview.enabled }}
+            - name: MARKETPLACE_HOSTED_PREVIEW
+              value: "true"
+            - name: MARKETPLACE_SANDBOX_ENABLED
+              value: "false"
+            {{- end }}
             - name: PLATFORM_API_URL
               value: {{ printf "http://%s:8080" $api | quote }}
           {{- end }}

@@ -409,3 +409,8 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 - Fixed same-origin logout proxy handling for HTTP 204 responses and restored the sign-in view after logout.
 - Playwright Chromium passed the ten buyer journeys on isolated Next.js, .NET 10 and PostgreSQL 16. Registration, sign-out/sign-in, catalogue version and digest, simulated checkout, order history, duplicate rejection, authorized downloads and ZIP SHA-256 all passed. API seller submission and tenant isolation passed in the same environment.
 - Independent reviewer/publisher browser acceptance, live AKS and stable HTTPS remain open. Production does not expose the Development-only simulated purchase path.
+
+### Hosted marketplace preview gate
+
+- Added opt-in simulated checkout for a dedicated MarketplacePreview deployment with required Azure Blob and PostgreSQL configuration. Production keeps its existing disabled commerce behavior. Helm validates a dedicated preview namespace and renders opt-in settings only.
+- Review and publication reject the listing owner and their tenant even if allowlisted. Focused Production and preview endpoint/policy checks passed, and the marketplace review test passed against disposable PostgreSQL including self-review denial. Full independent publication UI acceptance, protected merge, cloud deployment and HTTPS acceptance remain open.
