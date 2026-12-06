@@ -65,6 +65,23 @@ def sign(root, authority, record):
             {"record": record, "signature": base64.b64encode(signature).decode()})
 
 
+def dependency_evidence(root, config, checksum):
+    sbom = root / "inventory.cdx.json"
+    write(sbom, {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"component": {
+        "hashes": [{"alg": "SHA-256", "content": checksum}]
+    }}, "components": []})
+    scanned = now()
+    record = {"kind": "dependency-scan", "artifactSha256": checksum,
+              "sbomSha256": hashlib.sha256(sbom.read_bytes()).hexdigest(), "scanner": "test-scan",
+              "scannedAt": scanned, "high": 0, "critical": 0}
+    key, evidence = sign(root, "dependency", record)
+    return config | {
+        "releaseEvidence": {"sbom": str(sbom), **record},
+        "trust": config.get("trust", {}) | {"dependencies": key},
+        "signedEvidence": config.get("signedEvidence", {}) | {"dependencies": evidence},
+    }
+
+
 @operation("pipeline-release-checklist")
 def release(root):
     project = root / "source"
@@ -79,7 +96,7 @@ def release(root):
                 for key in ("test", "scan", "smoke", "deploymentStatus")}
     commands["build"] = build
     approval = {"digest": checksum, "environment": "sandbox", "reviewer": "reviewer", "approvedAt": now(),
-                "approvalId": "test-promotion"}
+                "approvalId": f"test-{root.name}", "promotion": "local-digest-store"}
     trust, evidence = sign(root, "reviewer", {"kind": "promotion-approval", **approval, "publisher": "operator"})
     config = {"workspace": str(root), "artifact": str(artifact), "commands": commands,
               "environment": "sandbox", "publisher": "operator", "approval": approval,
@@ -89,10 +106,20 @@ def release(root):
     commands["scan"] = [sys.executable, "-c", "print('{}')"]
     exercise(root, config, 1)
     commands["scan"] = [sys.executable, str(worker), "scan", str(artifact)]
-    gated = config | {"approvalLedger": str(root / "approvals.sqlite")}
-    assert exercise(root, gated)["approvalConsumed"]
+    destination = root / "published"
+    destination.mkdir(mode=0o700)
+    gated = dependency_evidence(root, config, checksum.removeprefix("sha256:"))
+    ledger = {"approvalLedger": str(root / "approvals.sqlite")}
+    if os.getenv("EPP_PG_SERVICE"):
+        ledger = {"approvalPgService": os.environ["EPP_PG_SERVICE"]}
+    gated |= ledger | {"promotionDirectory": str(destination)}
+    unsigned = {key: value for key, value in gated.items() if key != "releaseEvidence"}
+    exercise(root, unsigned, 1)
+    result = exercise(root, gated)
+    assert result["approvalConsumed"]
+    assert (destination / result["promotedObject"]).read_bytes() == artifact.read_bytes()
     assert "already consumed" in exercise(root, gated, 1)["failure"]
-    return "real zipapp build, static archive scan, execution/status and OpenSSL-signed local approval"
+    return f"real zipapp publication to private digest store; signed test evidence; {next(iter(ledger))} replay rejected"
 
 
 @operation("terraform-review-kit")
@@ -136,6 +163,11 @@ def argocd(root):
     config = {"argocd": tool, "application": "demo", "server": "argo.example.test",
               "expectedRevision": example["expectedRevision"]}
     assert exercise(root, config)["health"] == "Healthy"
+    command = [sys.executable, str(ROOT / "integrations/gitops/render-application.py"),
+               "https://git.example.test/repo", "production"]
+    manifest = json.loads(subprocess.check_output([*command, "a" * 40, "--previous", "b" * 40]))
+    assert manifest["spec"]["source"]["targetRevision"] == "a" * 40
+    assert subprocess.run([*command, "main"], capture_output=True).returncode == 2
     exercise(root, config | {"expectedRevision": "b" * 40}, 1)
     exercise(root, config | {"application": "--insecure"}, 1)
     assert "stale or absent" in " ".join(exercise(root, config | {"maximumReconcileAgeSeconds": 60}, 1)["findings"])
@@ -163,7 +195,14 @@ def helm(root):
         assert "kind: Service" in rendered and '"kind": "Deployment"' in rendered
         assert "kind: ServiceAccount" in rendered and '"startupProbe"' in rendered
         assert ("kind: HorizontalPodAutoscaler" in rendered) == (profile.stem in {"staging", "production"})
-    return "real Helm lint, four environment renders and unsafe overlay rejected"
+    public = write(root / "tls.json", {"ingress": {"enabled": True, "host": "example.test",
+                    "tlsSecret": "existing-tls", "className": "nginx"},
+                    "networkPolicy": {"enabled": True, "ingressNamespaces": ["ingress"]}})
+    output = subprocess.check_output([tool, "template", "demo", str(chart), "-f", public], text=True)
+    assert "kind: Ingress" in output and "kind: NetworkPolicy" in output and "existing-tls" in output
+    incomplete = write(root / "missing-tls.json", {"ingress": {"enabled": True}})
+    assert subprocess.run([tool, "template", "demo", str(chart), "-f", incomplete], capture_output=True).returncode
+    return "real Helm lint, four environment renders, TLS and ingress network policy, unsafe overlay rejected"
 
 
 @operation("slo-alert-playbook")
@@ -173,7 +212,12 @@ def slo(root):
     assert exercise(root, good)["severity"] == "normal"
     assert exercise(root, bad, 1)["severity"] == "page"
     exercise(root, good | {"short": {"requests": 0, "errors": 0}}, 1)
-    return "normal, sustained burn and invalid request window fixtures"
+    promtool = os.getenv("EPP_PROMTOOL") or shutil.which("promtool")
+    if promtool:
+        subprocess.run([promtool, "test", "rules", str(ROOT / "integrations/latency-test.yml")],
+                       capture_output=True, check=True, timeout=30)
+        return "real promtool latency rule acceptance and snapshot burn policy"
+    return "snapshot burn policy; SKIPPED: promtool unavailable"
 
 
 @operation("data-freshness-workbook")
@@ -188,6 +232,12 @@ def freshness(root):
     config = {"database": str(database), "observedAt": "2026-01-01T12:00:00Z",
               "inventory": [{"dataset": "sales", "partition": "2026-01-01", "maxMinutes": 30,
                              "minimumRows": 900}]}
+    destination = root / "destination.db"
+    shutil.copyfile(database, destination)
+    assert exercise(root, config | {"destinationDatabase": str(destination)})["partitions"][0]["destinationRows"] == 1000
+    with sqlite3.connect(destination) as connection:
+        connection.execute("UPDATE partitions SET row_count=999")
+    exercise(root, config | {"destinationDatabase": str(destination)}, 1)
     checksum = hashlib.sha256(database.read_bytes()).digest()
     assert exercise(root, config)["partitions"][0]["findings"] == []
     limits = config["inventory"][0] | {"maximumRows": 950}
@@ -218,7 +268,13 @@ def model(root):
               "baselineModel": "v1", "candidateModel": "v2", "maxRegression": 0.4,
               "maxMacroRecallRegression": 0.2, "labels": labels, "minimumClassSupport": 1}
     digest = hashlib.sha256(predictions.read_bytes()).hexdigest()
+    for name in ("baseline", "candidate"):
+        artifact = root / f"{name}-model.json"
+        artifact.write_text(json.dumps({"classLookup": name}))
+        config.setdefault("modelArtifacts", {})[name] = {"path": str(artifact),
+                                                        "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}
     report = exercise(root, config | {"predictionsSha256": digest})
+    assert report["modelSha256"]["baseline"] != report["modelSha256"]["candidate"]
     assert report["predictionsSha256"] == digest
     exercise(root, config | {"predictionsSha256": "0" * 64}, 1)
     assert report["cohorts"]["rare"]["n"] == 3 and report == exercise(root, config)
@@ -235,7 +291,11 @@ def model(root):
 def kubernetes(root):
     prefix = ("--context", "preview", "--namespace", "preview", "--request-timeout=10s")
     pod = json.loads((ROOT / "examples/pass.json").read_text())
+    pod["spec"] = {"nodeName": "worker"}
     tool = cli(root, {
+        ("--context", "preview", "--request-timeout=10s", "get", "node", "worker", "-o", "json"): {
+            "status": {"conditions": [{"type": "Ready", "status": "True"},
+                                      {"type": "MemoryPressure", "status": "True"}]}},
         (*prefix, "get", "pod", "demo", "-o", "json"): pod,
         (*prefix, "get", "deployment", "api", "-o", "json"): {
             "metadata": {"generation": 2}, "spec": {"replicas": 2},
@@ -256,6 +316,7 @@ def kubernetes(root):
     log_report = exercise(root, config | {"logContainer": "api"})
     assert log_report["logSample"]["sampleLines"] == 1 and "private log" not in json.dumps(log_report)
     assert exercise(root, config | {"deployment": "api"}, 1)["deployment"]["available"] == 1
+    assert exercise(root, config | {"includeNode": True}, 1)["nodeConditions"]["MemoryPressure"] == "True"
     exercise(root, config | {"service": "empty"}, 1)
     exercise(root, config | {"logContainer": "unrelated"}, 1)
     return "Kubernetes CLI protocol fixture; event/log redaction and no-endpoints rejection"
@@ -269,7 +330,7 @@ def review(root):
     config = {"artifact": str(artifact), "digest": checksum, "scannedDigest": checksum,
               "approvedDigest": checksum, "seller": "seller", "reviewer": "reviewer", "publisher": "publisher",
               "scannedAt": now(), "approvedAt": now(), "scanPassed": True, "testsPassed": True,
-              "version": "1.2.0", "releaseId": "candidate-42"}
+              "version": "1.2.0", "releaseId": f"candidate-{root.name}"}
     common = {"digest": checksum, "version": config["version"], "releaseId": config["releaseId"]}
     scan_pin, scan = sign(root, "scanner", common | {"kind": "scan", "scannedAt": config["scannedAt"],
                                                     "scanPassed": True, "testsPassed": True})
@@ -286,12 +347,21 @@ def review(root):
         "keySha256": scan_pin["keySha256"]}}}, 1)
     exercise(root, config | {"publisher": " REVIEWER "}, 1)
     exercise(root, config | {"approvedAt": "2000-01-01T00:00:00Z"}, 1)
-    gated = config | {"approvalLedger": str(root / "reviews.sqlite")}
-    assert exercise(root, gated)["approvalConsumed"]
-    assert "already consumed" in exercise(root, gated, 1)["failure"]
+    gated = dependency_evidence(root, config, checksum)
+    gated["approvalLedger"] = str(root / "reviews.sqlite")
+    if os.getenv("EPP_PG_SERVICE"):
+        gated.pop("approvalLedger")
+        gated["approvalPgService"] = os.environ["EPP_PG_SERVICE"]
+    command = [sys.executable, str(ROOT / "operate.py"), write(root / "parallel-review.json", gated)]
+    processes = [subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                 for _ in range(2)]
+    results = [(process, json.loads(process.communicate(timeout=40)[0])) for process in processes]
+    assert sorted(process.returncode for process, _ in results) == [0, 1]
+    assert any(report.get("approvalConsumed") for _, report in results)
+    assert any("already consumed" in report.get("failure", "") for _, report in results)
     artifact.write_bytes(b"changed")
     exercise(root, config, 1)
-    return "real OpenSSL evidence authentication; forgery, wrong pin, stale and changed bytes rejected"
+    return "real OpenSSL signed test evidence and concurrent single-use review; forgery and stale evidence rejected"
 
 
 @operation("seller-local-f542e0d57b")
@@ -309,6 +379,9 @@ def seller(root):
     assert outcome["structurePassed"] and first.returncode == (0 if outcome["malware"] == "clean" else 1), outcome
     assert outcome["memberSha256"] == {"README.md": hashlib.sha256(b"# Example package").hexdigest()}
     assert "member manifest" in exercise(root, config | {"expectedMembers": {}}, 1)["failure"]
+    signed = dependency_evidence(root, config, config["sha256"])
+    signed["releaseEvidence"]["high"] = 1
+    assert "does not match" in exercise(root, signed, 1)["failure"]
     malware_evidence = outcome["malware"]
     if os.getenv("EPP_CLAM_SIGNATURES"):
         assert malware_evidence == "clean", outcome

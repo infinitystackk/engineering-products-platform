@@ -12,3 +12,11 @@ probes:
   readiness: /ready
   liveness: /health
 externalSecretName: ""
+ingress:
+  enabled: false
+  host: ""
+  tlsSecret: ""
+  className: ""
+networkPolicy:
+  enabled: false
+  ingressNamespaces: []

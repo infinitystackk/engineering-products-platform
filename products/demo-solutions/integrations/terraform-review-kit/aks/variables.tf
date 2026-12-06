@@ -48,3 +48,12 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "workload_pool" {
+  type = object({
+    vm_size   = string
+    min_nodes = number
+    max_nodes = number
+  })
+  default = null
+}

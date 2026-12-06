@@ -1,0 +1,16 @@
+route:
+  group_by: [service, alertname]
+  receiver: ticket
+  group_wait: 20s
+  routes:
+    - matchers: ['severity="page"']
+      receiver: page
+receivers:
+  - name: ticket
+    webhook_configs:
+      - url_file: /run/alertmanager/ticket-webhook-url
+        send_resolved: true
+  - name: page
+    webhook_configs:
+      - url_file: /run/alertmanager/page-webhook-url
+        send_resolved: true

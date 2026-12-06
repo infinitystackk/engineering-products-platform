@@ -159,3 +159,23 @@ resource "azurerm_role_assignment" "secrets" {
   principal_id         = azurerm_user_assigned_identity.workload.principal_id
   principal_type       = "ServicePrincipal"
 }
+
+resource "azurerm_kubernetes_cluster_node_pool" "workloads" {
+  for_each              = var.workload_pool == null ? {} : { workloads = var.workload_pool }
+  name                  = "workload"
+  kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
+  vm_size               = each.value.vm_size
+  vnet_subnet_id        = module.network.subnet_id
+  mode                  = "User"
+  auto_scaling_enabled  = true
+  min_count             = each.value.min_nodes
+  max_count             = each.value.max_nodes
+  node_labels           = { workload = "applications" }
+  tags                  = local.tags
+  lifecycle {
+    precondition {
+      condition     = each.value.min_nodes >= 1 && each.value.max_nodes >= each.value.min_nodes
+      error_message = "The workload pool requires a positive minimum no greater than the maximum."
+    }
+  }
+}

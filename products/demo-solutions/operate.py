@@ -14,7 +14,7 @@ import stat
 import subprocess
 import sys
 from datetime import datetime, timezone
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 import check
@@ -111,9 +111,75 @@ def consume_approval(path, namespace, ticket, evidence):
         require(cursor.rowcount == 1, "Approval was already consumed")
 
 
+def claim_approval(config, namespace, ticket, evidence):
+    storage = {"approvalLedger", "approvalPgService"} & config.keys()
+    require(len(storage) <= 1, "Choose exactly one approval ledger backend")
+    if "approvalLedger" in storage:
+        consume_approval(config["approvalLedger"], namespace, ticket, evidence)
+    if "approvalPgService" in storage:
+        service = safe_name(config["approvalPgService"])
+        variables = {"namespace": safe_name(namespace), "ticket": safe_name(ticket), "digest": evidence}
+        argv = ["psql", "--no-psqlrc", "--no-password", "--tuples-only", "--no-align", "--quiet",
+                "--dbname", f"service={service}", "--set=ON_ERROR_STOP=1"]
+        argv.extend(f"--set={key}={value}" for key, value in variables.items())
+        sql = """INSERT INTO release_gate.approval_consumption (namespace, ticket, digest)
+            VALUES (:'namespace', :'ticket', :'digest')
+            ON CONFLICT DO NOTHING RETURNING 1;"""
+        result = subprocess.run(argv, input=sql, capture_output=True, text=True, timeout=15, check=False)
+        require(result.returncode == 0, "Approval ledger unavailable or unauthorized")
+        require(result.stdout.strip() == "1", "Approval was already consumed")
+    return bool(storage)
+
+
+def publish_local(artifact, directory, approved_digest):
+    directory = Path(directory).resolve(strict=True)
+    require(directory.is_dir() and not directory.stat().st_mode & 0o077,
+            "Promotion destination must be a private directory")
+    target = directory / approved_digest
+    # Copy and verify privately. Publishing the verified inode is an atomic no-overwrite operation.
+    with NamedTemporaryFile(dir=directory, prefix=".promotion-") as pending:
+        with artifact.open("rb") as source:
+            shutil.copyfileobj(source, pending)
+        pending.flush()
+        os.fsync(pending.fileno())
+        require(digest(Path(pending.name)) == approved_digest, "Artifact changed during promotion")
+        try:
+            os.link(pending.name, target)
+        except FileExistsError:
+            raise ValueError("Approved digest already exists at the promotion destination") from None
+    return target.name
+
+
+def verify_release_evidence(config, artifact_digest):
+    evidence = config["releaseEvidence"]
+    sbom = Path(evidence["sbom"])
+    require(sbom.stat().st_size <= MAX, "SBOM exceeds supported size")
+    data = sbom.read_bytes()
+    require(len(data) <= MAX, "SBOM exceeds supported size")
+    sbom_hash = hashlib.sha256(data).hexdigest()
+    document = json.loads(data)
+    require(document["bomFormat"] == "CycloneDX" and document["specVersion"] in {"1.5", "1.6"},
+            "Expected a supported CycloneDX SBOM")
+    component = document["metadata"]["component"]
+    require({"alg": "SHA-256", "content": artifact_digest} in component.get("hashes", []),
+            "SBOM subject does not match the artifact")
+    components = document["components"]
+    require(isinstance(components, list), "SBOM components must be an array")
+    scanned = evidence["scannedAt"]
+    require(fresh(scanned, datetime.now(timezone.utc), 86400), "Vulnerability evidence is stale")
+    record = {"kind": "dependency-scan", "artifactSha256": artifact_digest, "sbomSha256": sbom_hash,
+              "scannedAt": scanned, "scanner": safe_name(evidence["scanner"]),
+              "high": check.integer(evidence["high"]), "critical": check.integer(evidence["critical"])}
+    pin = signed_record(config, "dependencies", record)
+    require(record["critical"] == 0 and record["high"] <= check.integer(evidence.get("maximumHigh", 0)),
+            "Dependency findings exceed the release policy")
+    return {"sbomSha256": sbom_hash, "scanner": record["scanner"], "keySha256": pin}
+
+
 def release(config):
     approval = config["approval"]
-    signed_record(config, "approval", {"kind": "promotion-approval", **approval, "publisher": config["publisher"]})
+    approval_key = signed_record(config, "approval", {**approval, "kind": "promotion-approval",
+                                                       "publisher": config["publisher"]})
     artifact = Path(config["artifact"])
     cwd = Path(config.get("workspace", ".")).resolve(strict=True)
     require(artifact.resolve().is_relative_to(cwd), "Artifact must be in the reviewed workspace")
@@ -137,9 +203,19 @@ def release(config):
             require(evidence["digest"] == verified and evidence["passed"] is True,
                     f"{stage} evidence did not pass for the reviewed artifact")
     require("sha256:" + digest(artifact) == verified, "Artifact changed during verification")
-    if "approvalLedger" in config:
-        consume_approval(config["approvalLedger"], "promotion", approval["approvalId"], verified)
-    return {"approvalConsumed": "approvalLedger" in config, "stages": completed, "digest": verified, "environment": config["environment"],
+    promoted = None
+    dependency = None
+    if "releaseEvidence" in config:
+        dependency = verify_release_evidence(config, verified.removeprefix("sha256:"))
+        require(dependency["keySha256"] != approval_key, "Approval and dependency evidence require different keys")
+    if "promotionDirectory" in config:
+        require(dependency is not None and bool({"approvalLedger", "approvalPgService"} & config.keys())
+                and approval.get("promotion") == "local-digest-store",
+                "Local publication requires signed promotion scope, dependency evidence and an approval ledger")
+    consumed = claim_approval(config, "promotion", approval.get("approvalId"), verified)
+    if "promotionDirectory" in config:
+        promoted = publish_local(artifact, config["promotionDirectory"], verified.removeprefix("sha256:"))
+    return {"promotedObject": promoted, "dependencyEvidence": dependency, "approvalConsumed": consumed, "stages": completed, "digest": verified, "environment": config["environment"],
             "decision": "eligible-for-reviewed-promotion", "onFailure": "hold; retain prior approved digest"}
 
 
@@ -292,6 +368,17 @@ def freshness(config):
             results.append({"dataset": dataset, "partition": partition,
                             "observedRows": None if row is None else row[1], "findings": findings})
     require(bool(results), "Dataset inventory is empty")
+    if "destinationDatabase" in config:
+        destination = Path(config["destinationDatabase"]).resolve(strict=True)
+        require(not destination.samefile(database), "Compare independent source and destination snapshots")
+        with sqlite3.connect(destination.as_uri() + "?mode=ro", uri=True) as connection:
+            connection.execute("PRAGMA query_only=ON")
+            for result in results:
+                row = connection.execute("SELECT row_count FROM partitions WHERE dataset=? AND partition_id=?",
+                                         (result["dataset"], result["partition"])).fetchone()
+                result["destinationRows"] = None if row is None else row[0]
+                if row is None or result["observedRows"] != row[0]:
+                    result["findings"].append("Source and destination partition counts differ")
     return {"passed": not any(row["findings"] for row in results), "partitions": results}
 
 
@@ -347,7 +434,14 @@ def model(config):
         if (len(rows) < minimum or any(support[label] < min_class for label in labels)
                 or delta < -regression - 1e-12 or candidate_recall - baseline_recall < -recall_regression - 1e-12):
             failures.append(name)
-    return {"passed": not failures, "dataset": config["dataset"], "baselineModel": config["baselineModel"],
+    model_digests = {}
+    if "modelArtifacts" in config:
+        require(set(config["modelArtifacts"]) == {"baseline", "candidate"}, "Both model artifacts are required")
+        for name, artifact in config["modelArtifacts"].items():
+            actual = digest(Path(artifact["path"]))
+            require(actual == artifact["sha256"], "Model artifact digest is inconsistent")
+            model_digests[name] = actual
+    return {"modelSha256": model_digests, "passed": not failures, "dataset": config["dataset"], "baselineModel": config["baselineModel"],
             "candidateModel": config["candidateModel"], "predictionsSha256": evidence_digest, "cohorts": scores, "failedCohorts": failures}
 
 
@@ -386,6 +480,20 @@ def kubernetes(config):
         if (rollout["observedGeneration"] != deployment["metadata"]["generation"]
                 or rollout["available"] != desired or rollout["updated"] != desired):
             findings.append("Deployment rollout is incomplete")
+    node_health = None
+    if config.get("includeNode", False):
+        node = pod_data.get("spec", {}).get("nodeName")
+        if not node:
+            findings.append("Pod has not been scheduled onto a node")
+        else:
+            node_data = json.loads(run([tool, "--context", config["context"], "--request-timeout=10s",
+                                        "get", "node", safe_name(node), "-o", "json"]))
+            monitored = {"Ready", "MemoryPressure", "DiskPressure", "PIDPressure", "NetworkUnavailable"}
+            node_health = {item["type"]: item["status"] for item in node_data.get("status", {}).get("conditions", [])
+                           if item["type"] in monitored and item["status"] in {"True", "False", "Unknown"}}
+            if node_health.get("Ready") != "True" or any(status != "False" for key, status in node_health.items()
+                                                         if key != "Ready"):
+                findings.append("Node health or scheduling conditions require investigation")
     logs = None
     if "logContainer" in config:
         container = safe_name(config["logContainer"])
@@ -395,7 +503,7 @@ def kubernetes(config):
         logs = {"container": container, "sampleBytes": len(sample), "sampleLines": len(sample.splitlines()),
                 "sha256": hashlib.sha256(sample).hexdigest()}
     return {"passed": not findings, "findings": findings, "eventReasons": dict(reasons),
-            "readyServiceEndpoints": services, "deployment": rollout, "logSample": logs,
+            "readyServiceEndpoints": services, "deployment": rollout, "logSample": logs, "nodeConditions": node_health,
             "recovery": "Inspect restricted logs and node pressure with your on-call identity; approve manual recovery."}
 
 
@@ -420,9 +528,12 @@ def review(config):
                                                    "publisher": config["publisher"]}),
     ]
     require(len(set(signatures)) == 2, "Scan and approval must use different trusted keys")
-    if "approvalLedger" in config:
-        consume_approval(config["approvalLedger"], "release-review", common["releaseId"], actual)
-    return {"approvalConsumed": "approvalLedger" in config, "authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
+    dependency = None
+    if "releaseEvidence" in config:
+        dependency = verify_release_evidence(config, actual)
+        require(dependency["keySha256"] not in signatures, "Dependency evidence requires an independent key")
+    consumed = claim_approval(config, "release-review", common["releaseId"], actual)
+    return {"dependencyEvidence": dependency, "approvalConsumed": consumed, "authenticatedSources": ["scan", "approval"], "releaseId": common["releaseId"],
             "releaseVersion": config["version"], "sha256": actual, "reviewer": config["reviewer"],
             "publisher": config["publisher"], "approvedAt": config["approvedAt"],
             "scannedAt": config["scannedAt"], "decision": "gates-passed; publication separate"}
@@ -458,6 +569,7 @@ def seller(config):
             member_hashes[path.as_posix()] = hashlib.sha256(data).hexdigest()
     if "expectedMembers" in config:
         require(config["expectedMembers"] == member_hashes, "ZIP contents do not match the reviewed member manifest")
+    dependency = verify_release_evidence(config, actual) if "releaseEvidence" in config else None
     scanner = shutil.which("clamscan")
     result = "scanner-unavailable"
     if scanner:
@@ -485,7 +597,7 @@ def seller(config):
             result = "signatures-unverified"
     require(digest(artifact) == actual, "Artifact changed during validation")
     return {"passed": result == "clean", "structurePassed": True, "version": config["version"],
-            "sha256": actual, "files": sorted(filenames), "memberSha256": member_hashes, "malware": result}
+            "sha256": actual, "files": sorted(filenames), "memberSha256": member_hashes, "malware": result, "dependencyEvidence": dependency}
 
 
 OPERATIONS = dict(zip(check.CHECKS, (

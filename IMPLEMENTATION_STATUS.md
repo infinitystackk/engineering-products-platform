@@ -382,3 +382,9 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 - All ten products received operational changes and fresh versioned packages. New controls include single-use signed approvals, reviewed Terraform resource types, Argo reconciliation age, startup probes, a latency alert, partition row budgets, pinned model input digests, Kubernetes rollout diagnostics and seller member checksums.
 - Added guarded plan/apply pipeline templates and Azure OIDC contracts for both CI platforms to the downloadable AKS kit only. Hosted execution, Azure provisioning and private Kubernetes acceptance remain unverified. The public preview has not been changed.
 - Verified all ten fresh extracts, embedded checksum manifests, SBOM hashes, bundle checksums, and packaged YAML/shell syntax. The freshly extracted AKS root passed Terraform formatting and AzureRM schema validation with the backend disabled. Prometheus emitted the high-burn alert after 129 seconds, low burn remained inactive, Grafana returned both series, and the real promtool latency scenario passed.
+
+### Engineering solution suite v2.0.0
+
+- Built and tested all ten fresh packages, including content-addressed no-overwrite promotion, signed SBOM-bound dependency policy, PostgreSQL approval consumption, AKS user pools, Argo Application rendering, Helm TLS and NetworkPolicy, SLO routing, data reconciliation, model hashes and read-only node diagnostics.
+- Real acceptance covered concurrent approval exclusion on a private PostgreSQL 16 instance, local promotion, one Critical and three High findings from Trivy 0.77.0 for the test dependency, Alertmanager 0.35.1 loopback page and ticket delivery, Prometheus rules, Helm 3.19 rendering, Terraform and pinned AzureRM schema, and ClamAV clean/EICAR tests. OpenSSL signed test records do not constitute a production reviewer or external attestation.
+- Live cloud, hosted pipeline, Kubernetes rollout and Argo controller acceptance remain open.

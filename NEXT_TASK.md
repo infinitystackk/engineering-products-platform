@@ -377,3 +377,7 @@ Validate the packaged Azure-specific AKS root in a separately approved sandbox. 
 ### Commercial suite v1.4.0 external acceptance
 
 Use the v1.4.0 package matrix to schedule isolated CI and cluster acceptance. Validate Azure backend access, environment-scoped OIDC, saved-plan approvals, live Argo reconciliation, Kubernetes/Helm rollouts, and monitored alert delivery before assigning production-ready status.
+
+### v2.0.0 external acceptance
+
+Exercise hosted OIDC, AKS private connectivity, Argo controller sync and recovery, and live workload rollouts on separately approved disposable infrastructure. Verify external notification endpoints and customer key custody independently of local acceptance results.

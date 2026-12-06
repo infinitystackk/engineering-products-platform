@@ -11,7 +11,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.4.0"
+VERSION = "2.0.0"
 STAMP = (2026, 12, 5, 0, 0, 0)
 
 
@@ -34,6 +34,8 @@ def build(product, version=VERSION):
     slug = product["slug"]
     example = product["example"].copy()
     files = {name: (ROOT / name).read_bytes() for name in ("check.py", "operate.py", "test_operation.py")}
+    if slug in {"pipeline-release-checklist", "published-demo-0ce6b205", "seller-local-f542e0d57b"}:
+        files["scan_dependencies.py"] = (ROOT / "scan_dependencies.py").read_bytes()
     assets = ROOT / "integrations" / slug
     for path in assets.rglob("*"):
         if path.is_file():

@@ -21,3 +21,12 @@ groups:
           severity: ticket
         annotations:
           summary: "Service {{ $labels.service }} p95 request latency exceeds 500 ms"
+      - record: service:worker_capacity_consumed:ratio
+        expr: sum by (service) (engineering_active_workers) / sum by (service) (engineering_worker_capacity)
+      - alert: ServiceWorkerCapacityHigh
+        expr: service:worker_capacity_consumed:ratio > 0.9
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Service {{ $labels.service }} worker saturation exceeds 90%"
