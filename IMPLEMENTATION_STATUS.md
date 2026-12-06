@@ -388,3 +388,8 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 - Built and tested all ten fresh packages, including content-addressed no-overwrite promotion, signed SBOM-bound dependency policy, PostgreSQL approval consumption, AKS user pools, Argo Application rendering, Helm TLS and NetworkPolicy, SLO routing, data reconciliation, model hashes and read-only node diagnostics.
 - Real acceptance covered concurrent approval exclusion on a private PostgreSQL 16 instance, local promotion, one Critical and three High findings from Trivy 0.77.0 for the test dependency, Alertmanager 0.35.1 loopback page and ticket delivery, Prometheus rules, Helm 3.19 rendering, Terraform and pinned AzureRM schema, and ClamAV clean/EICAR tests. OpenSSL signed test records do not constitute a production reviewer or external attestation.
 - Live cloud, hosted pipeline, Kubernetes rollout and Argo controller acceptance remain open.
+
+### Engineering solution suite v2.1.0
+
+- Added validated no-overwrite CSV snapshot publication, actual digest-pinned multiclass inference, full declared-PURL scanner coverage, and a scrape-loss alert. Added executable acceptance scripts for AKS workload status, Argo revision checks, Helm failure and rollback, and Kubernetes diagnostic RBAC.
+- The local host lacks a disposable Kubernetes runtime. Cluster scripts passed shell syntax and missing-argument rejection. Authenticated Azure services, cluster rollouts, and hosted CI remain external acceptance.

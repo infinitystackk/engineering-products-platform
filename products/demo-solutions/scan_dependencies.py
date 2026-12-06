@@ -23,8 +23,8 @@ def scan(artifact, sbom, scanner, cache):
             "Expected a supported CycloneDX inventory")
     component = inventory["metadata"]["component"]
     require({"alg": "SHA-256", "content": subject} in component["hashes"], "SBOM subject mismatch")
-    require(any(row.get("purl") for row in inventory["components"]),
-            "Dependency scanner requires identified PURL components")
+    dependencies = {row["purl"] for row in inventory["components"] if row.get("purl")}
+    require(dependencies, "Dependency scanner requires identified PURL components")
     # Use a private working directory and ignore ambient scanner settings or suppressions.
     environment = {key: value for key, value in os.environ.items() if not key.startswith("TRIVY_")}
     with TemporaryDirectory(prefix="dependency-scan-") as scratch:
@@ -39,15 +39,17 @@ def scan(artifact, sbom, scanner, cache):
                        cwd=work, env=environment, timeout=300, check=True)
         require(report.stat().st_size <= MAX, "Scanner report exceeds size limit")
         results = json.loads(report.read_bytes())["Results"]
-    require(isinstance(results, list) and any(result.get("Packages") for result in results),
-            "Scanner returned no dependency coverage")
-    findings = [finding for result in results for finding in result.get("Vulnerabilities", [])]
+    require(isinstance(results, list), "Scanner returned no dependency coverage")
+    covered = {package.get("Identifier", {}).get("PURL")
+               for result in results for package in (result.get("Packages") or [])}
+    require(dependencies <= covered, "Scanner did not cover all declared PURL components")
+    findings = [finding for result in results for finding in (result.get("Vulnerabilities") or [])]
     require(digest(artifact) == subject, "Artifact changed during scan")
     return {"kind": "dependency-scan", "artifactSha256": subject,
             "sbomSha256": hashlib.sha256(payload).hexdigest(), "scanner": "trivy",
             "scannedAt": datetime.now(timezone.utc).isoformat(),
             "high": sum(finding["Severity"] == "HIGH" for finding in findings),
-            "critical": sum(finding["Severity"] in {"CRITICAL", "UNKNOWN"} for finding in findings),
+            "critical": sum(finding.get("Severity") not in {"HIGH", "MEDIUM", "LOW"} for finding in findings),
             }
 
 

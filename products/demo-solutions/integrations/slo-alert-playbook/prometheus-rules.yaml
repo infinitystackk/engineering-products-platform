@@ -30,3 +30,10 @@ groups:
           severity: ticket
         annotations:
           summary: "Service {{ $labels.service }} worker saturation exceeds 90%"
+      - alert: ServiceScrapeUnavailable
+        expr: max by (job) (up{job=~"engineering-service-.+"}) == 0
+        for: 3m
+        labels:
+          severity: page
+        annotations:
+          summary: "Every target in {{ $labels.job }} is unreachable"

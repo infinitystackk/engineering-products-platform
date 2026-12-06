@@ -255,7 +255,17 @@ def freshness(root):
         export.write_text(data)
         process = subprocess.run(command, capture_output=True, text=True, timeout=30)
         assert process.returncode == status and json.loads(process.stdout)["alert"] == alert
-    return "real SQLite CSV pipeline; missing data and producer failure generate separate alerts"
+    published = root / "published.sqlite"
+    command = [sys.executable, str(ROOT / "integrations/run-snapshot.py"), str(export), policy, str(published)]
+    denied = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert denied.returncode == 1 and not published.exists()
+    export.write_text(header + "sales,2026-01-01,2026-01-01T11:45:00Z,1000\n")
+    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and json.loads(result.stdout)["published"]
+    with sqlite3.connect(published) as snapshot:
+        assert snapshot.execute("SELECT row_count FROM partitions").fetchone() == (1000,)
+    assert subprocess.run(command, capture_output=True, timeout=30).returncode == 1
+    return "real SQLite CSV pipeline; gated destination publication, malformed input and overwrite rejected"
 
 
 @operation("model-evaluation-scorecard")
@@ -284,7 +294,27 @@ def model(root):
     rows[-1]["candidate"] = "undeclared"
     write(predictions, rows)
     exercise(root, config, 1)
-    return "deterministic real multiclass scoring with cohort-only macro-recall regressions rejected"
+    label_rows = [{"label": label, "features": [int(i == j) for j in range(3)], "cohort": "local"}
+                  for i, label in enumerate(labels)]
+    dataset = Path(write(root / "features.json", label_rows))
+    spec = {"labels": labels, "weights": [[2, 0, 0], [0, 2, 0], [0, 0, 2]], "bias": [0, 0, 0]}
+    model_path = Path(write(root / "linear.json", spec))
+    pinned = {"path": str(model_path), "sha256": hashlib.sha256(model_path.read_bytes()).hexdigest()}
+    inference = config | {"datasetPath": str(dataset), "datasetSha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+                          "modelArtifacts": {"baseline": pinned, "candidate": pinned}}
+    config_path = root / "inference.json"
+    command = [sys.executable, str(ROOT / "integrations/evaluate-models.py"), write(config_path, inference)]
+    evidence = json.loads(subprocess.check_output(command))
+    assert evidence["cohorts"]["overall"]["candidateAccuracy"] == 1.0
+    weak = Path(write(root / "weak.json", spec | {"bias": [3, 0, 0]}))
+    inference["modelArtifacts"]["candidate"] = {"path": str(weak), "sha256": hashlib.sha256(weak.read_bytes()).hexdigest()}
+    write(config_path, inference)
+    rejected = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert rejected.returncode == 1 and json.loads(rejected.stdout)["decision"] == "hold"
+    weak.write_text("{}")
+    tampered = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert tampered.returncode == 1 and "Invalid model" in tampered.stdout
+    return "real reproducible multiclass model inference; regression and artifact tampering rejected"
 
 
 @operation("kubernetes-incident-notes")

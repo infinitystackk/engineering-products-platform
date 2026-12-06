@@ -381,3 +381,7 @@ Use the v1.4.0 package matrix to schedule isolated CI and cluster acceptance. Va
 ### v2.0.0 external acceptance
 
 Exercise hosted OIDC, AKS private connectivity, Argo controller sync and recovery, and live workload rollouts on separately approved disposable infrastructure. Verify external notification endpoints and customer key custody independently of local acceptance results.
+
+### v2.1.0 external acceptance
+
+Use the packaged acceptance scripts in an isolated Kubernetes runtime with two approved image digests, a disposable Argo CD project and a namespace-scoped diagnostics identity. Azure OIDC and AKS provisioning still need an authorized nonproduction subscription, isolated backend, and protected CI environments.

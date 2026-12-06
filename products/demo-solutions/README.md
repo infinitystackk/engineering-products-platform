@@ -1,4 +1,4 @@
-# Engineering solution packages v2.0.0
+# Engineering solution packages v2.1.0
 
 Ten engineering packages ship an operational entry point, the original snapshot checker, distinct acceptance tests, CI examples, manifests and file-level CycloneDX inventories. See [the product matrix and operator guide](OPERATIONS.md) for configuration, verification scope, and limitations.
 
