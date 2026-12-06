@@ -389,3 +389,7 @@ Use the packaged acceptance scripts in an isolated Kubernetes runtime with two a
 ### v3.0.0 external integration acceptance
 
 Use a real isolated Kubernetes runtime with reviewed images and disposable Argo CD credentials. Use a separately authorized Azure sandbox group, dedicated state backend and protected OIDC deployment environment to complete cloud acceptance.
+
+### Marketplace launch acceptance follow-up
+
+Reuse the v3.0.0 archives and the isolated API customer report. Remaining launch gates are browser acceptance, independent reviewer/publisher acceptance, an explicitly authorized Azure sandbox with protected OIDC and backend, and real private Kubernetes/Argo rollouts. Keep simulated checkout and the existing public preview unchanged until launch is authorized.

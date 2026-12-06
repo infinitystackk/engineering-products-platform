@@ -398,3 +398,8 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 
 - Added signed build provenance, safe seller ZIP staging, StatefulSet rollout diagnostics, Argo resource drift detection, snapshot digests and explicit inference semantics. Added an Azure sandbox inventory guard, Helm server-side validation, and Deployment availability rules.
 - Fresh package acceptance exercises local Terraform, Helm, promtool, SQLite, numeric inference, OpenSSL, and ClamAV including staging. Release manifests separate local and unexecuted integration results. Live Azure, Kubernetes, Argo CD and hosted pipelines remain unverified in this environment.
+
+### Isolated v3.0.0 marketplace launch acceptance
+
+- Updated the isolated catalogue seeder to require a matching release manifest, accepted inventory and exact ZIP digests. Verified all ten releases against a new PostgreSQL 16 database and loopback .NET 10 API with simulated payments.
+- Verified registration, login, catalogue version/digest, order creation/history, byte-exact downloads, duplicate-order and cross-account denial. Verified seller ZIP upload and review submission, traversal rejection, tenant isolation and unpublished-draft visibility. Local API and database were stopped after testing. No production seller publication, browser acceptance, cloud deployment or workflow run was performed.

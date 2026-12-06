@@ -45,30 +45,44 @@ def main():
     if len(index) != 10 or len({item["slug"] for item in index}) != 10:
         raise SystemExit("Expected ten distinct reviewed packages")
 
+    release = json.loads((source / "release-manifest.json").read_text())
+    version = release["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or release["productCount"] != len(index):
+        raise SystemExit("Invalid release manifest")
+    if release["verification"]["freshExtraction"] != "passed" or release["productDigests"] != {
+            item["file"]: item["sha256"] for item in index}:
+        raise SystemExit("Release manifest and inventory disagree")
+
     rows = []
+    verified = {}
     artifacts = root / "packages"
-    artifacts.mkdir(mode=0o700, exist_ok=False)
     for item in index:
         slug = item["slug"]
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) or item["version"] != "1.1.0":
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) or item["version"] != version:
             raise SystemExit("Unexpected package slug or release version")
-        filename = f"{slug}-1.1.0.zip"
+        filename = f"{slug}-{version}.zip"
+        if item["file"] != filename or item["snapshotAcceptance"] != "passed" or "SKIPPED" in item["operationalEvidence"]:
+            raise SystemExit("Package acceptance evidence is incomplete")
         data = (source / filename).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        if item["sha256"] != digest or item["acceptance"] != "passed":
+        if item["sha256"] != digest:
             raise SystemExit("Unverified package")
         path = f"{slug}/{filename}"
-        (artifacts / slug).mkdir(mode=0o700)
-        (artifacts / path).write_bytes(data)
+        verified[path] = data
         row = dict(product=str(uuid.uuid4()), release=str(uuid.uuid4()), listing=str(uuid.uuid4()),
                    slug=slug, title=item["title"], summary=item["summary"], category=item["category"],
                    price=item["priceMinorUnits"], currency=item["currency"], version=item["version"],
                    digest=digest, path=path, manifest=item)
         rows.append(row)
+    artifacts.mkdir(mode=0o700, exist_ok=False)
+    for name, data in verified.items():
+        path = artifacts / name
+        path.parent.mkdir(mode=0o700)
+        path.write_bytes(data)
     subprocess.run(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", str(root), "-p", port,
                     "-U", "package_preview", "-d", "marketplace_package_preview",
                     "-v", f"rows={json.dumps(rows)}"], input=SQL, text=True, check=True)
-    print("Loaded ten verified 1.1.0 packages into the isolated local catalogue.")
+    print(f"Loaded ten verified {version} packages into the isolated local catalogue.")
 
 
 if __name__ == "__main__":

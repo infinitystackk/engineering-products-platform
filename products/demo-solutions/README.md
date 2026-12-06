@@ -13,7 +13,7 @@ python3 products/demo-solutions/build.py /absolute/path/to/delivery
 
 The builder checks deterministic product ZIP bytes and CRC, extracts each archive into a fresh directory, and runs both acceptance suites. The release inventory records package contents, SHA-256, and the operational test result, including any fixture or tool limitation. No cloud accounts are required for the bundled acceptance tests.
 
-## Existing v1.1.0 isolated marketplace preview
+## Isolated v3.0.0 customer acceptance
 
 Use a fresh loopback-only PostgreSQL 16 cluster in a private directory named `epp-package-preview.*`. Initialize as `package_preview`, use a private Unix socket inside that directory, create `marketplace_package_preview`, and create a `.package-preview` marker there. Apply the existing schema migration only to that database. The seeder refuses a nonempty catalogue and cannot connect to a remote database.
 
@@ -33,4 +33,10 @@ PLATFORM_API_URL=http://127.0.0.1:62787 MARKETPLACE_LOCAL_DEMO=true MARKETPLACE_
   npm run start -- --hostname 127.0.0.1 --port 62788
 ```
 
-Open the catalogue, filter by category, inspect a 1.1.0 detail, and use an isolated test account for simulated checkout. Verify the downloaded ZIP against the recorded release hash. Do not point the public tunnel at this preview, publish it through the existing interactive demo, or overwrite an older release.
+Record the API port in `$PREVIEW_DIR/api-port` and use a dedicated `ProductRegistry__UploadArtifactsPath` inside the private preview directory. Run the HTTP acceptance against the exact bound API address:
+
+```sh
+python3 products/demo-solutions/verify-customer.py "http://127.0.0.1:62787" "$PREVIEW_DIR" "$DELIVERY_DIR"
+```
+
+The verifier registers isolated test tenants, verifies catalogue release metadata, checks out and downloads all ten packages with simulated payments, and verifies the seller upload and submission path. It rejects cross-account downloads, duplicate orders, archive traversal and public visibility of the pending draft. The verifier creates test accounts, orders and a draft, so start from a fresh local database. Stop the dedicated API/storefront processes and PostgreSQL cluster after testing. Do not attach the public tunnel to this preview.
