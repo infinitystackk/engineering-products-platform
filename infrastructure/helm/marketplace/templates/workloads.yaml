@@ -45,7 +45,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ $name }}
-          image: {{ printf "%s/marketplace/%s@%s" $root.Values.registry $name $digest | quote }}
+          image: {{ printf "%s/%s/%s@%s" $root.Values.registry (ternary "marketplace-preview" "marketplace" $root.Values.preview.enabled) $name $digest | quote }}
           ports:
             - name: http
               containerPort: {{ $port }}

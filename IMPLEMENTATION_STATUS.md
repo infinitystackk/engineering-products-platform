@@ -414,3 +414,9 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 
 - Added opt-in simulated checkout for a dedicated MarketplacePreview deployment with required Azure Blob and PostgreSQL configuration. Production keeps its existing disabled commerce behavior. Helm validates a dedicated preview namespace and renders opt-in settings only.
 - Review and publication reject the listing owner and their tenant even if allowlisted. Focused Production and preview endpoint/policy checks passed, and the marketplace review test passed against disposable PostgreSQL including self-review denial. Full independent publication UI acceptance, protected merge, cloud deployment and HTTPS acceptance remain open.
+
+### Isolated preview deployment and publication acceptance
+
+- Prepared a manual-only Azure AKS preview workflow with a dedicated GitHub environment, an exact namespace binding, signed preview image digests, and distinct preflight, deploy and verify operations. No infrastructure changes or migrations were executed.
+- Real Next.js browser, .NET API and disposable PostgreSQL acceptance passed for seller submission, independent approval and rejection, self-review denial, pre-approval and rejected publication denial, changed-byte denial, successful publication, and the buyer's SHA-256-verified download. Genuine ClamAV evidence was recorded. Fixed the scanner adapter to accept space-padded single-digit signature dates.
+- GitHub returned 404 for the preview environment and listed no eligible repository runner. Preview namespace and service bindings remain unverified.

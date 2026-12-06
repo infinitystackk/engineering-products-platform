@@ -230,6 +230,18 @@ steps:
                               runner=self.clam_runner())
         self.assertEqual("PASSED", clean["status"])
 
+    def test_scanner_accepts_space_padded_single_digit_signature_day(self):
+        target = self.write("target.zip", "clean fixture")
+
+        def runner(command, **_kwargs):
+            if "--version" in command:
+                return subprocess.CompletedProcess(command, 0, "ClamAV 1.5.5/28202/Sat Dec  5 11:54:21 2026", "")
+            return subprocess.CompletedProcess(command, 0, "OK", "")
+
+        result = scan_artifact(target, scanner={"name": "clamscan", "path": "/scanner"}, runner=runner,
+                               now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+        self.assertEqual("PASSED", result["status"])
+
     def test_scanner_checks_both_archive_and_extracted_tree(self):
         archive = self.write("package.zip", "zip")
         extracted = self.root / "extracted"

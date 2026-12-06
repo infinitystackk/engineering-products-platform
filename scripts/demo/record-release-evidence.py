@@ -18,8 +18,14 @@ def main():
     directory, release, *options = sys.argv[1:]
     release = str(uuid.UUID(release))
     root = Path(directory).resolve(strict=True)
-    if not root.name.startswith("epp-marketplace-demo.") or not (root / ".interactive-marketplace-demo").is_file():
-        raise SystemExit("Expected the private interactive demo directory")
+    if root.name.startswith("epp-marketplace-demo.") and (root / ".interactive-marketplace-demo").is_file():
+        user, database = "marketplace_demo", "marketplace_interactive_demo"
+    elif root.name.startswith("epp-package-preview.") and (root / ".package-preview").is_file():
+        user, database = "package_preview", "marketplace_package_preview"
+        if options:
+            raise SystemExit("Package preview requires real scan evidence")
+    else:
+        raise SystemExit("Expected a private local marketplace directory")
     if options not in ([], ["--allow-bundled-fixture"]):
         raise SystemExit("Unknown evidence option")
     port = (root / "db/postmaster.pid").read_text().splitlines()[3]
@@ -27,8 +33,8 @@ def main():
         raise SystemExit("Expected the local demo PostgreSQL socket")
 
     def query(sql, **variables):
-        command = ["psql", "-XAt", "-h", str(root), "-p", port, "-U", "marketplace_demo",
-                   "-d", "marketplace_interactive_demo", "-v", "ON_ERROR_STOP=1"]
+        command = ["psql", "-XAt", "-h", str(root), "-p", port, "-U", user,
+                   "-d", database, "-v", "ON_ERROR_STOP=1"]
         for key, value in variables.items():
             command.extend(["-v", f"{key}={value}"])
         return subprocess.run(command, input=sql, text=True, capture_output=True, check=True).stdout.strip()
