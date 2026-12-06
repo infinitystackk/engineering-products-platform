@@ -40,3 +40,11 @@ python3 products/demo-solutions/verify-customer.py "http://127.0.0.1:62787" "$PR
 ```
 
 The verifier registers isolated test tenants, verifies catalogue release metadata, checks out and downloads all ten packages with simulated payments, and verifies the seller upload and submission path. It rejects cross-account downloads, duplicate orders, archive traversal and public visibility of the pending draft. The verifier creates test accounts, orders and a draft, so start from a fresh local database. Stop the dedicated API/storefront processes and PostgreSQL cluster after testing. Do not attach the public tunnel to this preview.
+
+For the browser layer, record the isolated Next.js port in `$PREVIEW_DIR/web-port`, install the pinned Playwright Chromium runtime, and run:
+
+```sh
+node apps/web/scripts/verify-local-commerce.mjs "http://127.0.0.1:62788" "$PREVIEW_DIR" "$DELIVERY_DIR/inventory.json"
+```
+
+The Playwright verifier uses the real storefront controls and same-origin API. It is intended for a fresh loopback preview only. It covers buyer registration, sign-out and sign-in, simulated checkout and download verification. The separate HTTP verifier covers seller submission and isolation. The Development simulation is disabled in Production. Do not enable Development settings on a public production host.

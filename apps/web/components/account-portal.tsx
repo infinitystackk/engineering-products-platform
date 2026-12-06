@@ -66,8 +66,10 @@ export default function AccountPortal() {
   const logout = async () => {
     setError("");
     const response = await fetch("/api/identity/logout", { method: "POST", cache: "no-store" });
-    if (response.ok) setAccount(null);
-    else setError("Sign out could not be completed.");
+    if (response.ok) {
+      setAccount(null);
+      setMode("login");
+    } else setError("Sign out could not be completed.");
   };
 
   return <main className="account-page">

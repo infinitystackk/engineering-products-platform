@@ -403,3 +403,9 @@ The ten demo product listings now have reproducible version 1.1.0 read-only tool
 
 - Updated the isolated catalogue seeder to require a matching release manifest, accepted inventory and exact ZIP digests. Verified all ten releases against a new PostgreSQL 16 database and loopback .NET 10 API with simulated payments.
 - Verified registration, login, catalogue version/digest, order creation/history, byte-exact downloads, duplicate-order and cross-account denial. Verified seller ZIP upload and review submission, traversal rejection, tenant isolation and unpublished-draft visibility. Local API and database were stopped after testing. No production seller publication, browser acceptance, cloud deployment or workflow run was performed.
+
+### Marketplace browser launch acceptance
+
+- Fixed same-origin logout proxy handling for HTTP 204 responses and restored the sign-in view after logout.
+- Playwright Chromium passed the ten buyer journeys on isolated Next.js, .NET 10 and PostgreSQL 16. Registration, sign-out/sign-in, catalogue version and digest, simulated checkout, order history, duplicate rejection, authorized downloads and ZIP SHA-256 all passed. API seller submission and tenant isolation passed in the same environment.
+- Independent reviewer/publisher browser acceptance, live AKS and stable HTTPS remain open. Production does not expose the Development-only simulated purchase path.
