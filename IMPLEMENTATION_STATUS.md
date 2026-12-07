@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Azure Infrastructure Automation package — local acceptance
+
+The Azure-only 1.0.0 candidate adds a private backend bootstrap and five Terraform stacks for foundation, App Service, AKS, managed databases and messaging. GitHub Actions and Azure DevOps examples use federated identities and separate reviewed plan and apply stages. The reproducible archive includes a manifest, checksums and a CycloneDX SBOM. Existing engineering product packages are unchanged.
+
+Fresh-extraction validation passed for six Terraform roots, 11 mocked Terraform tests and three Python deployment-guard tests. The extracted configuration had zero unexcepted high/critical Trivy findings, with two documented private-storage network bypass exceptions. Isolated Chromium and ClamAV acceptance verified submission, rejection, independent approval, denial of changed artifact bytes, publication, simulated purchase and exact SHA-256 download of the candidate. No live Azure provisioning or hosted pipeline execution was verified.
+
 ## Master mission and current work — 2026-11-07
 
 The active objective is full platform implementation plus a verified local running application, tracked in [MASTER_IMPLEMENTATION_CHECKLIST.md](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). This is a multi-milestone effort; this file and `NEXT_TASK.md` are continuation state, not completion evidence.

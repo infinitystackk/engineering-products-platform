@@ -1,0 +1,47 @@
+{
+  "environment": "staging",
+  "subscription_id": "00000000-0000-0000-0000-000000000000",
+  "tenant_id": "00000000-0000-0000-0000-000000000000",
+  "location": "centralindia",
+  "name_prefix": "customer",
+  "resource_group_name": "replace-customer-staging-rg",
+  "address_space": [
+    "10.22.0.0/16"
+  ],
+  "subnets": {
+    "aks": {
+      "address_prefixes": [
+        "10.22.4.0/22"
+      ]
+    },
+    "apps": {
+      "address_prefixes": [
+        "10.22.9.0/24"
+      ]
+    },
+    "private_endpoints": {
+      "address_prefixes": [
+        "10.22.10.0/24"
+      ]
+    },
+    "postgresql": {
+      "address_prefixes": [
+        "10.22.11.0/24"
+      ],
+      "delegation": {
+        "service": "Microsoft.DBforPostgreSQL/flexibleServers",
+        "actions": [
+          "Microsoft.Network/virtualNetworks/subnets/join/action"
+        ]
+      }
+    }
+  },
+  "storage_account_name": "replacestagingartifacts",
+  "key_vault_name": "replace-staging-vault",
+  "logs_workspace_name": "replace-staging-logs",
+  "enable_nat_gateway": false,
+  "logs_daily_quota_gb": 1,
+  "tags": {
+    "cost_center": "replace"
+  }
+}

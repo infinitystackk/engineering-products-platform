@@ -1,5 +1,9 @@
 # Next Task
 
+## Azure Infrastructure Automation release gates
+
+Review the local candidate and obtain separate authorization to update the draft PR. Before any commercial release, agree the supported Azure service scope and authorize an isolated Azure subscription or resource group, private runner connectivity, and scoped bootstrap and pipeline identities. Use the [customer pipeline runbook](products/infrastructure-automation/azure/pipelines/README.md) to validate the planned deployment and recovery paths against the sandbox. Hosted OIDC, Azure backend access, provider capacity and permissions, Azure DevOps approvals and Azure runtime behavior require live evidence. Keep actual sales disabled until the release and pricing are approved.
+
 Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
 ## Completed milestone: identity foundation

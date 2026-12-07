@@ -1,0 +1,98 @@
+trigger: none
+pr: none
+parameters:
+  - name: target
+    type: string
+    default: dev
+    values: [dev, test, staging, prod]
+  - name: stack
+    type: string
+    default: foundation
+    values: [foundation, application-platform, container-platform, data-platform, integration-platform]
+  - name: planRun
+    type: string
+    default: REQUIRED
+  - name: receiptSha256
+    type: string
+    default: REQUIRED
+stages:
+  - stage: Review
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: CheckInputs
+        pool:
+          name: azure-private
+        steps:
+          - checkout: none
+          - bash: |
+              set -euo pipefail
+              [[ "$PLAN_RUN" =~ ^[1-9][0-9]{0,19}$ ]]
+              [[ "$APPROVED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+              [[ "$PLAN_PIPELINE" =~ ^[1-9][0-9]{0,19}$ ]]
+              [[ -n "$REVIEWERS" && "$REVIEWERS" != \$\(* ]]
+            env:
+              PLAN_RUN: ${{ parameters.planRun }}
+              APPROVED_SHA256: ${{ parameters.receiptSha256 }}
+              PLAN_PIPELINE: $(InfrastructurePlanPipelineId)
+              REVIEWERS: $(InfrastructureApprovers)
+      - job: ManualApproval
+        dependsOn: CheckInputs
+        pool: server
+        timeoutInMinutes: 70
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 60
+            inputs:
+              notifyUsers: $(InfrastructureApprovers)
+              approvers: $(InfrastructureApprovers)
+              allowApproversToApproveTheirOwnRuns: false
+              instructions: 'Review protected commit $(Build.SourceVersion), plan run ${{ parameters.planRun }}, stack ${{ parameters.stack }}, environment ${{ parameters.target }}, and receipt ${{ parameters.receiptSha256 }} before approving.'
+              onTimeout: reject
+  - stage: Apply
+    dependsOn: Review
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    pool:
+      name: azure-private
+    jobs:
+      - deployment: DeployReviewed
+        environment: infra-apply-${{ parameters.target }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+                - checkout: self
+                  persistCredentials: false
+                - task: DownloadPipelineArtifact@2
+                  inputs:
+                    buildType: specific
+                    project: $(System.TeamProjectId)
+                    definition: $(InfrastructurePlanPipelineId)
+                    buildVersionToDownload: specific
+                    pipelineId: ${{ parameters.planRun }}
+                    artifactName: azure-plan-${{ parameters.target }}-${{ parameters.stack }}
+                    targetPath: $(Agent.TempDirectory)/epp-plan-$(Build.BuildId)
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: infra-apply-${{ parameters.target }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    visibleAzLogin: false
+                    inlineScript: |
+                      set -euo pipefail
+                      umask 077
+                      export ARM_USE_OIDC=true ARM_USE_AZUREAD=true
+                      export ARM_CLIENT_ID="${servicePrincipalId:?}" ARM_TENANT_ID="${tenantId:?}"
+                      export ARM_OIDC_TOKEN="${idToken:?Use a workload identity federation service connection}"
+                      ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                      export ARM_SUBSCRIPTION_ID
+                      python3 azure/scripts/deploy.py apply "$STACK" "$TARGET" \
+                        --commit "$BUILD_SOURCEVERSION" --evidence "$AGENT_TEMPDIRECTORY/epp-plan-$BUILD_BUILDID" \
+                        --approved-sha256 "$APPROVED_SHA256"
+                  env:
+                    TARGET: ${{ parameters.target }}
+                    STACK: ${{ parameters.stack }}
+                    APPROVED_SHA256: ${{ parameters.receiptSha256 }}
+                - bash: rm -rf -- "$AGENT_TEMPDIRECTORY/epp-plan-$BUILD_BUILDID"
+                  condition: always()

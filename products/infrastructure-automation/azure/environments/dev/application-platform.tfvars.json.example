@@ -1,0 +1,14 @@
+{
+  "environment": "dev",
+  "subscription_id": "REPLACE_SUBSCRIPTION_ID",
+  "tenant_id": "REPLACE_TENANT_ID",
+  "resource_group_name": "REPLACE-RESOURCE-GROUP",
+  "location": "centralindia",
+  "web_app_name": "replace-web-dev",
+  "sku_name": "P0v3",
+  "integration_subnet_id": "/subscriptions/REPLACE_SUBSCRIPTION_ID/resourceGroups/REPLACE-RESOURCE-GROUP/providers/Microsoft.Network/virtualNetworks/REPLACE-VNET/subnets/REPLACE-DELEGATED-SUBNET",
+  "private_endpoint_subnet_id": "/subscriptions/REPLACE_SUBSCRIPTION_ID/resourceGroups/REPLACE-RESOURCE-GROUP/providers/Microsoft.Network/virtualNetworks/REPLACE-VNET/subnets/REPLACE-ENDPOINT-SUBNET",
+  "secret_resource_id": "/subscriptions/REPLACE_SUBSCRIPTION_ID/resourceGroups/REPLACE-RESOURCE-GROUP/providers/Microsoft.KeyVault/vaults/REPLACE-VAULT/secrets/REPLACE-SECRET",
+  "secret_uri": "https://replace-vault.vault.azure.net/secrets/replace-secret",
+  "web_dns_zone_id": "/subscriptions/REPLACE_SUBSCRIPTION_ID/resourceGroups/REPLACE-RESOURCE-GROUP/providers/Microsoft.Network/privateDnsZones/privatelink.azurewebsites.net"
+}

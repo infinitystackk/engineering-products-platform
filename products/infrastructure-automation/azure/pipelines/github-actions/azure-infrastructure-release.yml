@@ -1,0 +1,99 @@
+name: Azure infrastructure reviewed release
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [plan, drift, apply]
+        required: true
+      stack:
+        type: choice
+        options: [foundation, application-platform, container-platform, data-platform, integration-platform]
+        required: true
+      target:
+        type: choice
+        options: [dev, test, staging, prod]
+        required: true
+      plan_run:
+        description: Earlier plan run ID in this repository (apply only)
+        type: string
+      approved_receipt_sha256:
+        description: Independently reviewed receipt digest (apply only)
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: azure-state-${{ inputs.target }}-${{ inputs.stack }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.event.repository.private
+    runs-on: [self-hosted, Linux, X64, azure-private]
+    environment: ${{ format('infra-{0}-{1}', inputs.operation == 'apply' && 'apply' || 'plan', inputs.target) }}
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    env:
+      OPERATION: ${{ inputs.operation }}
+      STACK: ${{ inputs.stack }}
+      TARGET: ${{ inputs.target }}
+      PLAN_RUN: ${{ inputs.plan_run }}
+      APPROVED_SHA256: ${{ inputs.approved_receipt_sha256 }}
+      REVIEW_ENVIRONMENT: infra-apply-${{ inputs.target }}
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_AZUREAD: "true"
+      ARM_USE_OIDC: "true"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - name: Prepare isolated evidence path
+        shell: bash
+        run: |
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/epp-azure-release.XXXXXXXX")
+          echo "EVIDENCE_ROOT=$dir" >> "$GITHUB_ENV"
+      - name: Verify exact GitHub deployment approval
+        if: inputs.operation == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$PLAN_RUN" =~ ^[1-9][0-9]{0,19}$ && "$PLAN_RUN" != "$GITHUB_RUN_ID" ]]
+          python3 azure/scripts/require-github-review.py
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.operation == 'apply'
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.plan_run }}
+          name: azure-plan-${{ inputs.target }}-${{ inputs.stack }}
+          path: ${{ env.EVIDENCE_ROOT }}/reviewed
+      - name: Plan, detect drift or apply the reviewed bytes
+        shell: bash
+        run: |
+          params=()
+          if [[ "$OPERATION" == apply ]]; then
+            params+=(--approved-sha256 "$APPROVED_SHA256")
+          else
+            [[ -z "$PLAN_RUN" && -z "$APPROVED_SHA256" ]]
+          fi
+          python3 azure/scripts/deploy.py "$OPERATION" "$STACK" "$TARGET" \
+            --commit "$GITHUB_SHA" --evidence "$EVIDENCE_ROOT/reviewed" "${params[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.operation == 'plan'
+        with:
+          name: azure-plan-${{ inputs.target }}-${{ inputs.stack }}
+          path: ${{ env.EVIDENCE_ROOT }}/reviewed
+          if-no-files-found: error
+          retention-days: 1
+      - name: Clear local evidence
+        if: always()
+        shell: bash
+        run: |
+          case "${EVIDENCE_ROOT:-}" in "$RUNNER_TEMP"/epp-azure-release.*) rm -rf -- "$EVIDENCE_ROOT";; esac

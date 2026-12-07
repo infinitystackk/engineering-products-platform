@@ -13,6 +13,7 @@ assert((await stat(join(directory, ".package-preview"))).isFile());
 assert.equal(origin, "http://127.0.0.1:" + (await readFile(join(directory, "web-port"), "utf8")).trim());
 const credentials = JSON.parse(await readFile(credentialsFile, "utf8"));
 assert.equal(new Set(Object.values(credentials).map(actor => actor.email)).size, 4);
+const reviewedPackage = process.env.EPP_REVIEWED_INFRASTRUCTURE_ZIP;
 const digest = createHash("sha256").update(await readFile(zip)).digest("hex");
 const browser = await chromium.launch(process.env.EPP_CHROMIUM ? { executablePath: process.env.EPP_CHROMIUM } : {});
 try {
@@ -32,8 +33,9 @@ try {
   const reviews = origin + "/api/marketplace/reviews";
 
   async function submit(label) {
-    const slug = "preview-" + randomBytes(6).toString("hex");
-    const name = `Isolated publication ${label} ${slug}`;
+    const isInfrastructure = Boolean(reviewedPackage) && label === "approved";
+    const slug = isInfrastructure ? "azure-infrastructure-automation" : "preview-" + randomBytes(6).toString("hex");
+    const name = isInfrastructure ? "Azure Infrastructure Automation" : `Isolated publication ${label} ${slug}`;
     await seller.goto(origin + "/console/marketplace/products");
     await seller.getByRole("button", { name: "New product" }).click();
     for (const [field, value] of [["Slug", slug], ["Name", name], ["Category", "devops"],
@@ -61,7 +63,7 @@ try {
   const accepted = await submit("approved");
   const rejected = await submit("rejected");
   execFileSync("python3", [fileURLToPath(new URL("../../../scripts/demo/record-release-evidence.py", import.meta.url)),
-    directory, accepted.releaseId], { stdio: "pipe" });
+    directory, accepted.releaseId, ...(reviewedPackage ? ["--reviewed-package", reviewedPackage] : [])], { stdio: "pipe" });
   async function review(item, decision) {
     await reviewer.goto(origin + "/console/marketplace/reviews");
     await reviewer.getByRole("button", { name: new RegExp(item.slug) }).click();
@@ -98,6 +100,10 @@ try {
   await buyer.goto(origin + "/products/" + accepted.slug);
   await expect(buyer.getByText("v1.0.0", { exact: true })).toBeVisible();
   await expect(buyer.getByText(digest, { exact: true })).toBeVisible();
+  if (reviewedPackage) {
+    await expect(buyer.getByText("Cloud provider", { exact: true })).toBeVisible();
+    await expect(buyer.getByText("Azure", { exact: true })).toBeVisible();
+  }
   await buyer.getByRole("button", { name: "Create simulated purchase" }).click();
   const [download] = await Promise.all([buyer.waitForEvent("download"), buyer.getByRole("link", { name: /Download entitled release/ }).click()]);
   assert.equal(createHash("sha256").update(await readFile(await download.path())).digest("hex"), digest);

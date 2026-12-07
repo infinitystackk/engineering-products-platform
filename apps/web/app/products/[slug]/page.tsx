@@ -4,6 +4,7 @@ import { DevelopmentPurchase } from "@/components/development-purchase";
 import { ProductVisual } from "@/components/product-presentation";
 import { ProductAbout } from "@/components/product-about";
 import packageMetadata from "@/lib/demo-package-metadata.json";
+import infrastructureRelease from "@/lib/azure-infrastructure-release.json";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
     unavailable = true;
   }
 
+  const infrastructureInfo = product
+    && product.slug === infrastructureRelease.slug
+    && product.version === infrastructureRelease.version
+    && product.artifactSha256.toLowerCase() === infrastructureRelease.sha256
+    ? infrastructureRelease : null;
   const packageInfo = product && packageMetadata.find(item =>
     item.slug === product.slug && item.version === product.version &&
     item.sha256 === product.artifactSha256.toLowerCase());
@@ -75,6 +81,16 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
             <div><span>Published</span><strong>{new Date(product.publishedAtUtc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</strong></div>
             <div><span>Listed price</span><strong>{formatPrice(product.priceMinorUnits, product.currency)}</strong></div>
           </div>
+          {infrastructureInfo && <section className="detail-note" aria-labelledby="infrastructure-release-title">
+            <h2 id="infrastructure-release-title">Azure Infrastructure Automation</h2>
+            <dl>
+              <dt>Cloud provider</dt><dd>{infrastructureInfo.provider}</dd>
+              <dt>Delivery</dt><dd>One ZIP with Dev, Test, Staging, and Production profiles.</dd>
+              <dt>Included deployment paths</dt><dd>{infrastructureInfo.stacks.join(", ")}</dd>
+              <dt>Start here</dt><dd><code>README.md</code> and <code>OPERATIONS.md</code> inside the ZIP.</dd>
+              <dt>Acceptance</dt><dd>{infrastructureInfo.limitations}</dd>
+            </dl>
+          </section>}
           {packageInfo && <section className="detail-note package-release" aria-labelledby="package-release-title">
             <span className="eyebrow">DEMO · READ-ONLY TOOLKIT</span>
             <h2 id="package-release-title">What’s in the package</h2>
@@ -91,7 +107,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ slu
               <ul>{packageInfo.files.map(file => <li key={file}><code>{file}</code></li>)}</ul>
             </details>
           </section>}
-          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. {packageInfo ? "" : "Compatibility and release notes are not yet provided. "}{sandbox
+          <section className="detail-note"><h2>Release information</h2><p>This is the latest published catalogue release. {packageInfo || infrastructureInfo ? "" : "Compatibility and release notes are not yet provided. "}{sandbox
             ? "Sandbox downloads require an active entitlement from a verified Stripe test payment."
             : preview ? "Preview downloads require a simulated purchase and active entitlement. No payment is collected."
             : "Local Development downloads require a simulated purchase and active entitlement. Production checkout and downloads are unavailable."}</p><div className="detail-integrity"><span>Published artifact SHA-256</span><code>{product.artifactSha256}</code></div></section>

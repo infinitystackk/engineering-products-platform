@@ -1,0 +1,33 @@
+{
+  "subscription_id": "REPLACE_SUBSCRIPTION_UUID",
+  "tenant_id": "REPLACE_TENANT_UUID",
+  "prefix": "replaceexample",
+  "environment": "test",
+  "location": "eastus2",
+  "resource_group_name": "replace-test-rg",
+  "tags": {
+    "Owner": "replace-team",
+    "CostCenter": "replace-cost-center"
+  },
+  "sql": {
+    "administrator_login": "replace-sql-entra-group",
+    "administrator_object_id": "REPLACE_ENTRA_GROUP_OBJECT_ID",
+    "endpoint_subnet_id": "REPLACE_ENDPOINT_SUBNET_ID",
+    "private_dns_zone_id": "REPLACE_AZURE_SQL_ZONE_ID",
+    "sku_name": "S0",
+    "max_size_gb": 10,
+    "retention_days": 14,
+    "geo_backup": true
+  },
+  "postgres": {
+    "administrator_name": "replace-postgres-entra-group",
+    "administrator_object_id": "REPLACE_ENTRA_GROUP_OBJECT_ID",
+    "administrator_type": "Group",
+    "delegated_subnet_id": "REPLACE_POSTGRES_DELEGATED_SUBNET_ID",
+    "private_dns_zone_id": "REPLACE_POSTGRES_ZONE_ID",
+    "sku_name": "B_Standard_B1ms",
+    "storage_mb": 32768,
+    "backup_retention_days": 14,
+    "geo_redundant_backup": false
+  }
+}

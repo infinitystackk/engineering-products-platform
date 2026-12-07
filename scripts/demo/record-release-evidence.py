@@ -18,16 +18,20 @@ def main():
     directory, release, *options = sys.argv[1:]
     release = str(uuid.UUID(release))
     root = Path(directory).resolve(strict=True)
+    reviewed_package = None
     if root.name.startswith("epp-marketplace-demo.") and (root / ".interactive-marketplace-demo").is_file():
         user, database = "marketplace_demo", "marketplace_interactive_demo"
+        if options not in ([], ["--allow-bundled-fixture"]):
+            raise SystemExit("Unknown evidence option")
     elif root.name.startswith("epp-package-preview.") and (root / ".package-preview").is_file():
         user, database = "package_preview", "marketplace_package_preview"
-        if options:
+        if len(options) == 2 and options[0] == "--reviewed-package":
+            reviewed_package = Path(options[1]).resolve(strict=True)
+            options = []
+        elif options:
             raise SystemExit("Package preview requires real scan evidence")
     else:
         raise SystemExit("Expected a private local marketplace directory")
-    if options not in ([], ["--allow-bundled-fixture"]):
-        raise SystemExit("Unknown evidence option")
     port = (root / "db/postmaster.pid").read_text().splitlines()[3]
     if not re.fullmatch(r"[0-9]{1,5}", port) or not (root / f".s.PGSQL.{port}").is_socket():
         raise SystemExit("Expected the local demo PostgreSQL socket")
@@ -61,17 +65,35 @@ def main():
     manifest = record["manifest"]
     if manifest.get("security", {}).get("archiveValidation") != "passed":
         raise SystemExit("Existing API archive validation was not recorded")
+    if reviewed_package is not None and (
+            not reviewed_package.is_file() or reviewed_package.stat().st_size > 2 * 1024 * 1024
+            or hashlib.sha256(reviewed_package.read_bytes()).hexdigest() != digest):
+        raise SystemExit("Candidate differs from the locally reviewed release archive")
+
     with ZipFile(artifact) as archive:
         entries = archive.infolist()
-        if not entries or len(entries) > 25 or sum(entry.file_size for entry in entries) > 2 * 1024 * 1024:
-            raise SystemExit("Demo ZIP exceeds documentation-only test limits")
+        limit = 200 if reviewed_package is not None else 25
+        if not entries or len(entries) > limit or sum(entry.file_size for entry in entries) > 2 * 1024 * 1024:
+            raise SystemExit("ZIP exceeds local acceptance limits")
+        observed = {}
         for entry in entries:
             filename = PurePosixPath(entry.filename)
             if (filename.is_absolute() or ".." in filename.parts or "\\" in entry.filename
-                    or filename.suffix.lower() not in (".md", ".txt")
+                    or entry.filename in observed
                     or stat.S_IFMT(entry.external_attr >> 16) not in (0, stat.S_IFREG)):
-                raise SystemExit("Only regular documentation entries can be tested here")
-            archive.read(entry).decode("utf-8")
+                raise SystemExit("Only distinct, regular relative entries can be tested here")
+            if reviewed_package is None and filename.suffix.lower() not in (".md", ".txt"):
+                raise SystemExit("Only documentation is supported on this path")
+            data = archive.read(entry)
+            data.decode("utf-8")
+            observed[entry.filename] = hashlib.sha256(data).hexdigest()
+        if reviewed_package is not None:
+            expected = dict(reversed(line.split("  ", 1)) for line in
+                            archive.read("SHA256SUMS").decode().splitlines())
+            observed.pop("SHA256SUMS")
+            product = json.loads(archive.read("manifest.json"))
+            if expected != observed or product.get("slug") != "azure-infrastructure-automation" or product.get("cloudProviders") != ["Azure"]:
+                raise SystemExit("Reviewed package manifest or file checksums are invalid")
 
     scan = scan_artifacts([artifact], timeout_seconds=45)
     checked = datetime.now(timezone.utc).isoformat()
@@ -98,7 +120,8 @@ def main():
         raise SystemExit("Package changed during evidence collection")
     manifest["testEvidence"] = {
         "status": "passed", "sha256": digest, "checkedAtUtc": checked,
-        "checks": ["bounded UTF-8 documentation entries", "ZIP CRC verification"],
+        "checks": (["exact reviewed package digest", "file checksums", "Azure-only manifest", "ZIP CRC verification"]
+                   if reviewed_package is not None else ["bounded UTF-8 documentation entries", "ZIP CRC verification"]),
     }
     result = query("""UPDATE product_registry.product_releases SET "ManifestJson" = :'evidence'::jsonb
                       WHERE "Id" = :'release'::uuid AND "Status" = 'pending-review'

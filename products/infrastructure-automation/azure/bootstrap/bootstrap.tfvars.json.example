@@ -1,0 +1,16 @@
+{
+  "subscription_id": "<reviewed-subscription-uuid>",
+  "tenant_id": "<reviewed-tenant-uuid>",
+  "location": "<approved-region-with-ZRS>",
+  "state_resource_group_name": "<existing-separate-state-rg>",
+  "state_storage_account_name": "<globally-unique-24-character-maximum-name>",
+  "state_endpoint_subnet_id": "<existing-private-endpoint-subnet-arm-id>",
+  "state_blob_private_dns_zone_id": "<privatelink.blob.core.windows.net-arm-id>",
+  "workload_resource_groups": {
+    "dev": "<existing-dev-rg>",
+    "test": "<existing-test-rg>",
+    "staging": "<existing-staging-rg>",
+    "prod": "<existing-prod-rg>"
+  },
+  "pipelines": {}
+}

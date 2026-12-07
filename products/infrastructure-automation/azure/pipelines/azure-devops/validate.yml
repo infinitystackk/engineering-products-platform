@@ -1,0 +1,9 @@
+trigger: none
+pr: none
+pool:
+  name: azure-private
+steps:
+  - checkout: self
+    persistCredentials: false
+  - bash: bash azure/scripts/validate.sh
+    displayName: Validate Terraform with no backend or cloud credentials
