@@ -1,7 +1,7 @@
 {
   "slug": "azure-infrastructure-automation",
-  "version": "1.0.0",
-  "sha256": "68879fcd94f4038de0c2937e187790b4628af3dacf3b3ff857ac8f35e45f2982",
+  "version": "1.0.1",
+  "sha256": "6b7ba2711f140782aa6f254e180c55b9481fe414112d729cf5ce580a2d16d48d",
   "provider": "Azure",
   "limitations": "Live Azure deployment and hosted CI require customer acceptance.",
   "stacks": [

@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Azure Infrastructure Automation 1.0.1 — release candidate
+
+The release candidate adds an optional Azure Monitor availability alert for private artifact storage, independently verifies the GitHub apply reviewer, separates Azure DevOps pull-request validation from the private deployment pool, and requires a normal zero-change plan after apply. The archived package passed fresh-extraction checks for 75 hashes, six offline Terraform root validations, 13 mocked Terraform tests, nine Python tests and the high/critical Trivy policy. Isolated Chromium and ClamAV verified independent review, rejection of changed bytes, publication, simulated purchase and exact-byte download of 1.0.1. Sandbox runtime acceptance is still required for hosted federation, scoped Azure access, logging and alert delivery, private traffic, and database restore.
+
 ## Azure Infrastructure Automation package — local acceptance
 
 The Azure-only 1.0.0 candidate adds a private backend bootstrap and five Terraform stacks for foundation, App Service, AKS, managed databases and messaging. GitHub Actions and Azure DevOps examples use federated identities and separate reviewed plan and apply stages. The reproducible archive includes a manifest, checksums and a CycloneDX SBOM. Existing engineering product packages are unchanged.

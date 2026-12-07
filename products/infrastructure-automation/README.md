@@ -1,4 +1,4 @@
-# Azure Infrastructure Automation · 1.0.0 candidate
+# Azure Infrastructure Automation · 1.0.1 candidate
 
 A single Azure solution bundle with isolated Dev, Test, Staging and Production configurations. The marketplace delivers one ZIP. Cloud selection is Azure; the environments and optional stacks are chosen only in the customer's deployment configuration.
 

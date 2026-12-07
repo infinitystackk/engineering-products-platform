@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 SLUG = "azure-infrastructure-automation"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 SECRETS = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|sk_live_[A-Za-z0-9]{12,}")
 MARKETPLACE = {
     "slug": SLUG, "version": VERSION, "provider": "Azure", "cloudProviders": ["Azure"],

@@ -70,6 +70,14 @@ def review(document):
     return dict(sorted(counts.items()))
 
 
+def verify_convergence(terraform, variables):
+    # A normal plan refreshes Azure and compares the result with the desired configuration.
+    # Refresh-only cannot detect unapplied configuration changes.
+    result = terraform("plan", "-input=false", "-lock-timeout=60s", "-detailed-exitcode",
+                       f"-var-file={variables}", statuses=(0, 2))
+    require(result.returncode == 0, "Apply completed but the post-apply plan still proposes changes")
+
+
 def receipt_data(commit, target, stack, backend, variables, plan):
     return {"format": 1, "commit": commit, "environment": target, "stack": stack,
             "backendSha256": sha(backend), "variablesSha256": sha(variables), "savedPlanSha256": sha(plan)}
@@ -148,10 +156,8 @@ def deploy(args):
             terraform("apply", "-input=false", "-lock-timeout=60s", str(plan))
             print(json.dumps({"operation": "reviewed-apply", "planActions": counts}, sort_keys=True), flush=True)
             # A failure here is a verification failure after mutation, never a reason to retry the apply blindly.
-            verification = terraform("plan", "-refresh-only", "-input=false", "-lock-timeout=60s",
-                                     "-detailed-exitcode", f"-var-file={variables}", statuses=(0, 2))
-            require(verification.returncode == 0, "Apply completed but subsequent state verification found drift")
-            print("Post-apply Azure provider refresh completed without drift")
+            verify_convergence(terraform, variables)
+            print("Post-apply Azure refresh and configuration convergence check passed")
             return
         receipt.write_text(json.dumps(receipt_data(commit, target, args.stack, backend, variables, plan),
                                       sort_keys=True) + "\n")

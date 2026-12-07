@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from subprocess import CompletedProcess
+from unittest.mock import Mock
 
 import deploy
 
@@ -22,6 +24,16 @@ class DeploymentTests(unittest.TestCase):
         for change in ({"complete": False}, {"errored": True}, {"resource_drift": [{}]}, {"deferred_changes": [{}]}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 deploy.review(base | change)
+
+    def test_post_apply_checks_configuration_convergence(self):
+        terraform = Mock(return_value=CompletedProcess([], 0))
+        variables = Path("foundation.tfvars.json")
+        deploy.verify_convergence(terraform, variables)
+        terraform.assert_called_once_with("plan", "-input=false", "-lock-timeout=60s",
+                                          "-detailed-exitcode", f"-var-file={variables}", statuses=(0, 2))
+        terraform.return_value = CompletedProcess([], 2)
+        with self.assertRaisesRegex(ValueError, "post-apply plan still proposes changes"):
+            deploy.verify_convergence(terraform, variables)
 
     def test_backend_rejects_cross_environment_and_extra_auth(self):
         with tempfile.TemporaryDirectory() as work:

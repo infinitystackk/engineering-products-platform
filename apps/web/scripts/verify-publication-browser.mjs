@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
 
@@ -14,7 +14,15 @@ assert.equal(origin, "http://127.0.0.1:" + (await readFile(join(directory, "web-
 const credentials = JSON.parse(await readFile(credentialsFile, "utf8"));
 assert.equal(new Set(Object.values(credentials).map(actor => actor.email)).size, 4);
 const reviewedPackage = process.env.EPP_REVIEWED_INFRASTRUCTURE_ZIP;
+const listing = reviewedPackage
+  ? JSON.parse(await readFile(join(dirname(reviewedPackage), "marketplace-listing.json"), "utf8"))
+  : null;
 const digest = createHash("sha256").update(await readFile(zip)).digest("hex");
+if (listing) {
+  assert.equal(listing.file, basename(reviewedPackage));
+  assert.equal(listing.sha256, digest);
+  assert.match(listing.version, /^\d+\.\d+\.\d+$/);
+}
 const browser = await chromium.launch(process.env.EPP_CHROMIUM ? { executablePath: process.env.EPP_CHROMIUM } : {});
 try {
   async function login(role) {
@@ -39,13 +47,14 @@ try {
     await seller.goto(origin + "/console/marketplace/products");
     await seller.getByRole("button", { name: "New product" }).click();
     for (const [field, value] of [["Slug", slug], ["Name", name], ["Category", "devops"],
-      ["Summary", "Reviewed documentation fixture"], ["Description", "Local reviewed ZIP acceptance."],
+      ["Summary", isInfrastructure ? listing.summary : "Reviewed documentation fixture"],
+      ["Description", isInfrastructure ? listing.limitations : "Local reviewed ZIP acceptance."],
       ["Price (USD)", "12.99"], ["Currency", "USD"]]) {
       await seller.getByLabel(field, { exact: true }).fill(value);
     }
     await seller.getByRole("button", { name: "Create private draft" }).click();
     await expect(seller.getByRole("heading", { name: "Upload a version" })).toBeVisible();
-    await seller.getByLabel("Semantic version").fill("1.0.0");
+    await seller.getByLabel("Semantic version").fill(isInfrastructure ? listing.version : "1.0.0");
     await seller.getByLabel("Product ZIP").setInputFiles(zip);
     await seller.getByRole("button", { name: "Validate and upload" }).click();
     await seller.getByRole("button", { name: "Submit for review" }).click();
@@ -98,7 +107,7 @@ try {
   assert.equal((await buyer.request.get(origin + "/api/catalogue/products/" + rejected.slug)).status(), 404);
   assert.equal((await buyer.request.get(origin + "/api/commerce/downloads/" + accepted.slug)).status(), 404);
   await buyer.goto(origin + "/products/" + accepted.slug);
-  await expect(buyer.getByText("v1.0.0", { exact: true })).toBeVisible();
+  await expect(buyer.getByText("v" + (listing?.version ?? "1.0.0"), { exact: true })).toBeVisible();
   await expect(buyer.getByText(digest, { exact: true })).toBeVisible();
   if (reviewedPackage) {
     await expect(buyer.getByText("Cloud provider", { exact: true })).toBeVisible();

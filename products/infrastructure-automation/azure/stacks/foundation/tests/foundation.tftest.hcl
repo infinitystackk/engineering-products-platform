@@ -37,6 +37,11 @@ run "production_foundation_plan" {
     condition     = output.egress_public_ip == null && length(output.artifact_container_ids) == 2
     error_message = "The baseline must omit public NAT and expose only the two intended artifact containers."
   }
+
+  assert {
+    condition     = length(azurerm_monitor_action_group.artifact_availability) == 0 && length(azurerm_monitor_metric_alert.artifact_availability) == 0
+    error_message = "Notification resources require explicit customer configuration."
+  }
 }
 
 run "reject_missing_private_endpoint_subnet" {
@@ -123,4 +128,56 @@ run "test_private_services_and_scoped_rbac" {
     condition     = keys(azurerm_private_dns_zone.workload) == ["blob"] && length(azurerm_private_endpoint.workload) == 2
     error_message = "Create a private endpoint for each service and leave the existing vault DNS zone under its existing ownership."
   }
+}
+
+run "notify_operations_when_artifact_availability_drops" {
+  command = plan
+
+  variables {
+    artifact_availability_alert = { email = "ops@example.test", minimum_availability = 99.5 }
+  }
+
+  override_resource {
+    target          = azurerm_monitor_action_group.artifact_availability[0]
+    override_during = plan
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-foundation-rg/providers/Microsoft.Insights/actionGroups/artifact-alerts"
+    }
+  }
+
+  override_resource {
+    target          = module.security.azurerm_storage_account.artifacts
+    override_during = plan
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-foundation-rg/providers/Microsoft.Storage/storageAccounts/testprodartifacts"
+    }
+  }
+
+  assert {
+    condition = (
+      azurerm_monitor_metric_alert.artifact_availability[0].scopes == toset([output.artifact_storage_id]) &&
+      one(azurerm_monitor_metric_alert.artifact_availability[0].criteria).metric_name == "Availability" &&
+      one(azurerm_monitor_metric_alert.artifact_availability[0].criteria).operator == "LessThan" &&
+      one(azurerm_monitor_metric_alert.artifact_availability[0].criteria).threshold == 99.5
+    )
+    error_message = "Alert only on the artifact storage account when availability drops below the configured percentage."
+  }
+
+  assert {
+    condition = (
+      one(azurerm_monitor_metric_alert.artifact_availability[0].action).action_group_id == azurerm_monitor_action_group.artifact_availability[0].id &&
+      one(azurerm_monitor_action_group.artifact_availability[0].email_receiver).email_address == "ops@example.test"
+    )
+    error_message = "The alert must use the configured operations mailbox."
+  }
+}
+
+run "reject_invalid_artifact_availability_alert" {
+  command = plan
+
+  variables {
+    artifact_availability_alert = { email = "ops@example.test", minimum_availability = 101 }
+  }
+
+  expect_failures = [var.artifact_availability_alert]
 }

@@ -1,7 +1,7 @@
 trigger: none
 pr: none
 pool:
-  name: azure-private
+  name: azure-validate
 steps:
   - checkout: self
     persistCredentials: false
