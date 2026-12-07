@@ -1,0 +1,16 @@
+output "resource_group_name" { value = data.azurerm_resource_group.target.name }
+output "virtual_network_id" { value = module.network.virtual_network_id }
+output "subnet_ids" { value = module.network.subnet_ids }
+output "network_security_group_ids" { value = module.network.network_security_group_ids }
+output "egress_public_ip" { value = module.network.egress_public_ip }
+output "key_vault_id" { value = module.security.key_vault_id }
+output "key_vault_uri" { value = module.security.key_vault_uri }
+output "artifact_storage_id" { value = module.security.artifact_storage_id }
+output "artifact_storage_name" { value = module.security.artifact_storage_name }
+output "artifact_container_ids" { value = module.security.artifact_container_ids }
+output "log_analytics_workspace_id" { value = module.security.log_analytics_workspace_id }
+output "workload_identity_id" { value = module.security.workload_identity_id }
+output "workload_identity_client_id" { value = module.security.workload_identity_client_id }
+output "workload_identity_principal_id" { value = module.security.workload_identity_principal_id }
+output "private_endpoint_ids" { value = module.security.private_endpoint_ids }
+output "private_dns_zone_ids" { value = module.security.private_dns_zone_ids }

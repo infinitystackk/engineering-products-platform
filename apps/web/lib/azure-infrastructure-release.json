@@ -1,0 +1,14 @@
+{
+  "slug": "azure-infrastructure-automation",
+  "version": "1.0.1",
+  "sha256": "6b7ba2711f140782aa6f254e180c55b9481fe414112d729cf5ce580a2d16d48d",
+  "provider": "Azure",
+  "limitations": "Live Azure deployment and hosted CI require customer acceptance.",
+  "stacks": [
+    "Private Azure foundation",
+    "AKS and ACR",
+    "Private App Service",
+    "Azure SQL and PostgreSQL",
+    "Service Bus and Event Hubs"
+  ]
+}

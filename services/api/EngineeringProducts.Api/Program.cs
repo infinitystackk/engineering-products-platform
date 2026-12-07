@@ -42,6 +42,7 @@ if (args is ["--migrate-database"])
 }
 
 var builder = WebApplication.CreateBuilder(args);
+var hostedPreview = HostedMarketplacePreview.Enabled(builder.Environment, builder.Configuration);
 var sandboxCommerce = SandboxCommerceEndpoints.Enabled(builder.Environment, builder.Configuration);
 if (sandboxCommerce)
 {
@@ -227,13 +228,13 @@ app.MapHealthChecks("/health/ready", new()
 app.MapCatalogueEndpoints();
 app.MapMarketplaceReviewEndpoints();
 app.MapMarketplaceOwnerEndpoints();
-app.MapCommerceEndpoints(builder.Environment, sandboxCommerce);
+app.MapCommerceEndpoints(builder.Environment, sandboxCommerce, hostedPreview);
 if (sandboxCommerce) app.MapSandboxCommerce();
 app.MapProductFactoryEndpoints();
 app.MapProductFactoryWorkflowEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
-app.MapIdentityEndpoints(builder.Environment, sandboxCommerce);
+app.MapIdentityEndpoints(builder.Environment, sandboxCommerce || hostedPreview);
 app.MapWorkspaceEndpoints();
 
 app.Run();

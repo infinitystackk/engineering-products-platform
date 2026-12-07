@@ -1,0 +1,54 @@
+trigger: none
+pr: none
+parameters:
+  - name: operation
+    type: string
+    default: plan
+    values: [plan, drift]
+  - name: target
+    type: string
+    default: dev
+    values: [dev, test, staging, prod]
+  - name: stack
+    type: string
+    default: foundation
+    values: [foundation, application-platform, container-platform, data-platform, integration-platform]
+pool:
+  name: azure-private
+jobs:
+  - deployment: Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    environment: infra-plan-${{ parameters.target }}
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+            - download: none
+            - checkout: self
+              persistCredentials: false
+            - task: AzureCLI@2
+              inputs:
+                azureSubscription: infra-plan-${{ parameters.target }}
+                scriptType: bash
+                scriptLocation: inlineScript
+                addSpnToEnvironment: true
+                visibleAzLogin: false
+                inlineScript: |
+                  set -euo pipefail
+                  umask 077
+                  export ARM_USE_OIDC=true ARM_USE_AZUREAD=true
+                  export ARM_CLIENT_ID="${servicePrincipalId:?}" ARM_TENANT_ID="${tenantId:?}"
+                  export ARM_OIDC_TOKEN="${idToken:?Use a workload identity federation service connection}"
+                  ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                  export ARM_SUBSCRIPTION_ID
+                  python3 azure/scripts/deploy.py "$OPERATION" "$STACK" "$TARGET" \
+                    --commit "$BUILD_SOURCEVERSION" --evidence "$AGENT_TEMPDIRECTORY/epp-plan-$BUILD_BUILDID"
+              env:
+                OPERATION: ${{ parameters.operation }}
+                TARGET: ${{ parameters.target }}
+                STACK: ${{ parameters.stack }}
+            - ${{ if eq(parameters.operation, 'plan') }}:
+              - publish: $(Agent.TempDirectory)/epp-plan-$(Build.BuildId)
+                artifact: azure-plan-${{ parameters.target }}-${{ parameters.stack }}
+            - bash: rm -rf -- "$AGENT_TEMPDIRECTORY/epp-plan-$BUILD_BUILDID"
+              condition: always()

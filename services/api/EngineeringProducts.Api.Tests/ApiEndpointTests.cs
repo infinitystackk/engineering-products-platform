@@ -812,7 +812,7 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
                 db.Products.Add(new ProductRecord
                 {
                     Id = productId, Slug = slug, Name = "Review test candidate", Description = "Review boundary test.",
-                    CreatedAtUtc = now, UpdatedAtUtc = now
+                    CreatedAtUtc = now, UpdatedAtUtc = now, OwnerUserId = userId, OwnerTenantId = tenantId
                 });
                 db.ProductReleases.Add(new ProductRelease
                 {
@@ -827,6 +827,22 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
                     PriceMinorUnits = 500, Currency = "USD", IsPublished = false, SortOrder = 1,
                     CreatedAtUtc = now, UpdatedAtUtc = now
                 });
+                await db.SaveChangesAsync();
+            }
+
+            using var selfReview = new HttpRequestMessage(HttpMethod.Post, $"/api/marketplace/reviews/{releaseId}/approve")
+            {
+                Content = JsonContent.Create(new ReviewCommentRequest("Attempted self-review"))
+            };
+            selfReview.Headers.Add("Cookie", cookie);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(selfReview)).StatusCode);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+                var product = await db.Products.SingleAsync(x => x.Id == productId);
+                product.OwnerUserId = null;
+                product.OwnerTenantId = null;
                 await db.SaveChangesAsync();
             }
 

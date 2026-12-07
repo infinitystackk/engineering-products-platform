@@ -1,0 +1,59 @@
+name: Review AKS Terraform plan
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment profile
+        required: true
+        type: choice
+        options: [development, test, staging, production]
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.event.repository.private
+    environment: aks-plan-${{ inputs.target }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - working-directory: integrations/aks
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ vars.CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.SUBSCRIPTION_ID }}
+          BACKEND_CONFIGURATION: ${{ vars.AKS_BACKEND_HCL }}
+          CONNECTED_CIDRS: ${{ vars.AKS_CONNECTED_CIDRS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ARM_CLIENT_ID:?}" "${ARM_TENANT_ID:?}" "${ARM_SUBSCRIPTION_ID:?}" "${BACKEND_CONFIGURATION:?}" "${CONNECTED_CIDRS:?}"
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export BACKEND_CONFIG="$work/backend.hcl" CONNECTED_NETWORKS="$work/networks.json"
+          printf '%s' "$BACKEND_CONFIGURATION" > "$BACKEND_CONFIG"
+          printf '%s' "$CONNECTED_CIDRS" > "$CONNECTED_NETWORKS"
+          test -f backend.tf
+          mkdir "$work/review" "$RUNNER_TEMP/aks-reviewed"
+          bash ci/plan.sh "$TARGET" "$work/review"
+          cp "$work/review/"{approved.tfplan,plan.sha256,commit.sha} "$RUNNER_TEMP/aks-reviewed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aks-reviewed-${{ inputs.target }}
+          path: ${{ runner.temp }}/aks-reviewed
+          retention-days: 1
+          if-no-files-found: error
+      - if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/aks-reviewed"

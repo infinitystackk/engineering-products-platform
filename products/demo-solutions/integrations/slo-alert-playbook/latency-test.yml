@@ -1,0 +1,59 @@
+rule_files:
+  - prometheus-rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{service="slow",le="0.5"}'
+        values: '0+3x15'
+      - series: 'http_request_duration_seconds_bucket{service="slow",le="1"}'
+        values: '0+10x15'
+      - series: 'http_request_duration_seconds_bucket{service="slow",le="+Inf"}'
+        values: '0+10x15'
+      - series: 'http_request_duration_seconds_bucket{service="fast",le="0.5"}'
+        values: '0+10x15'
+      - series: 'http_request_duration_seconds_bucket{service="fast",le="1"}'
+        values: '0+10x15'
+      - series: 'http_request_duration_seconds_bucket{service="fast",le="+Inf"}'
+        values: '0+10x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ServiceLatencyHigh
+        exp_alerts:
+          - exp_labels: {service: slow, severity: ticket}
+            exp_annotations:
+              summary: "Service slow p95 request latency exceeds 500 ms"
+  - interval: 1m
+    input_series:
+      - series: 'up{job="engineering-service-api",instance="one"}'
+        values: '0+0x10'
+      - series: 'up{job="engineering-service-api",instance="two"}'
+        values: '0+0x10'
+      - series: 'up{job="engineering-service-web",instance="one"}'
+        values: '0+0x10'
+      - series: 'up{job="engineering-service-web",instance="two"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ServiceScrapeUnavailable
+        exp_alerts:
+          - exp_labels: {job: engineering-service-api, severity: page}
+            exp_annotations:
+              summary: "Every target in engineering-service-api is unreachable"
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="acceptance",deployment="degraded"}'
+        values: '3+0x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="acceptance",deployment="degraded"}'
+        values: '1+0x10'
+      - series: 'kube_deployment_spec_replicas{namespace="acceptance",deployment="healthy"}'
+        values: '2+0x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="acceptance",deployment="healthy"}'
+        values: '2+0x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: WorkloadReplicasUnavailable
+        exp_alerts:
+          - exp_labels: {namespace: acceptance, deployment: degraded, severity: ticket}
+            exp_annotations:
+              summary: "acceptance/degraded has unavailable replicas"

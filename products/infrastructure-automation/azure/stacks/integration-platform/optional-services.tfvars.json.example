@@ -1,0 +1,26 @@
+{
+  "subscription_id": "REPLACE_SUBSCRIPTION_UUID",
+  "tenant_id": "REPLACE_TENANT_UUID",
+  "prefix": "replaceexample",
+  "environment": "test",
+  "location": "eastus2",
+  "resource_group_name": "replace-test-rg",
+  "tags": {
+    "Owner": "replace-team",
+    "CostCenter": "replace-cost-center"
+  },
+  "messaging": {
+    "endpoint_subnet_id": "REPLACE_ENDPOINT_SUBNET_ID",
+    "private_dns_zone_id": "REPLACE_SERVICEBUS_PRIVATE_DNS_ZONE_ID",
+    "service_bus": {
+      "send_principal_ids": [],
+      "receive_principal_ids": []
+    },
+    "event_hubs": {
+      "partitions": 2,
+      "retention_days": 2,
+      "send_principal_ids": [],
+      "receive_principal_ids": []
+    }
+  }
+}

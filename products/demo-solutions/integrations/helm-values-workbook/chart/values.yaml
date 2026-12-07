@@ -1,0 +1,22 @@
+image: registry.example.test/marketplace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+allowPrivilegeEscalation: false
+replicas: 2
+port: 8080
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+podDisruptionBudget: true
+probes:
+  startup: /ready
+  readiness: /ready
+  liveness: /health
+externalSecretName: ""
+ingress:
+  enabled: false
+  host: ""
+  tlsSecret: ""
+  className: ""
+networkPolicy:
+  enabled: false
+  ingressNamespaces: []

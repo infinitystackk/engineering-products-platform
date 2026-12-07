@@ -1,0 +1,20 @@
+{
+  "prefix": "example",
+  "resource_group": "replace-existing-rg",
+  "location": "centralindia",
+  "environment": "test",
+  "node_sku": "Standard_D2s_v5",
+  "min_nodes": 2,
+  "max_nodes": 4,
+  "vnet_cidr": "10.22.0.0/16",
+  "node_cidr": "10.22.1.0/24",
+  "pod_cidr": "10.42.0.0/16",
+  "service_cidr": "10.62.0.0/24",
+  "registry_name": "replacewithregistry",
+  "registry_resource_group": "replace-existing-rg",
+  "vault_secret_scope": "/subscriptions/REPLACE/resourceGroups/replace-existing-rg/providers/Microsoft.KeyVault/vaults/replace-vault/secrets/replace-secret",
+  "workload_namespace": "workload",
+  "workload_service_account": "workload",
+  "subscription_id": "REPLACE_SUBSCRIPTION_ID",
+  "tenant_id": "REPLACE_TENANT_ID"
+}

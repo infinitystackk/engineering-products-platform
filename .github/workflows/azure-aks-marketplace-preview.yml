@@ -1,0 +1,88 @@
+name: Azure AKS isolated marketplace preview
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Run one isolated preview operation
+        type: choice
+        options: [preflight, deploy, verify]
+        required: true
+      confirm_namespace:
+        description: Exact pre-approved marketplace-preview namespace
+        type: string
+        required: true
+      preflight_run_id:
+        description: Separate successful preview preflight run ID (deploy only)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: azure-aks-marketplace-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    name: preview-${{ inputs.operation }}-${{ vars.PREVIEW_EVIDENCE_SHA256 }}
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: [self-hosted, Linux, X64, azure-aks-private]
+    environment: ${{ inputs.operation == 'deploy' && 'marketplace-preview-deploy' || 'marketplace-preview' }}
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    timeout-minutes: 20
+    env:
+      OPERATION: ${{ inputs.operation }}
+      CONFIRMED_NAMESPACE: ${{ inputs.confirm_namespace }}
+      PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
+      PREVIEW_EVIDENCE_SHA256: ${{ vars.PREVIEW_EVIDENCE_SHA256 }}
+      PREVIEW_SCHEMA_EVIDENCE_SHA256: ${{ vars.PREVIEW_SCHEMA_EVIDENCE_SHA256 }}
+      PREVIEW_APPROVED_SHA: ${{ vars.PREVIEW_APPROVED_SHA }}
+      PREVIEW_NAMESPACE: ${{ vars.PREVIEW_NAMESPACE }}
+      PREVIEW_AKS_ID: ${{ vars.PREVIEW_AKS_ID }}
+      PREVIEW_DATABASE_ID: ${{ vars.PREVIEW_DATABASE_ID }}
+      PREVIEW_BINDING_SHA256: ${{ vars.PREVIEW_BINDING_SHA256 }}
+      PREVIEW_REGISTRY: ${{ vars.PREVIEW_REGISTRY }}
+      PREVIEW_API_DIGEST: ${{ vars.PREVIEW_API_DIGEST }}
+      PREVIEW_WEB_DIGEST: ${{ vars.PREVIEW_WEB_DIGEST }}
+      PREVIEW_IMAGE_PUBLIC_KEY: ${{ vars.PREVIEW_IMAGE_PUBLIC_KEY }}
+      PREVIEW_CLIENT_ID: ${{ vars.PREVIEW_WORKLOAD_CLIENT_ID }}
+      PREVIEW_TENANT_ID: ${{ vars.PREVIEW_TENANT_ID }}
+      PREVIEW_VAULT: ${{ vars.PREVIEW_VAULT }}
+      PREVIEW_ARTIFACT_ACCOUNT: ${{ vars.PREVIEW_ARTIFACT_ACCOUNT }}
+      PREVIEW_INGRESS_CLASS: ${{ vars.PREVIEW_INGRESS_CLASS }}
+      PREVIEW_WEB_HOST: ${{ vars.PREVIEW_WEB_HOST }}
+      PREVIEW_API_HOST: ${{ vars.PREVIEW_API_HOST }}
+      PREVIEW_TLS_SECRET: ${{ vars.PREVIEW_TLS_SECRET }}
+      AZURE_CORE_OUTPUT: none
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm reviewed SHA and isolated target
+        shell: bash
+        run: |
+          [[ "$PREVIEW_APPROVED_SHA" =~ ^[0-9a-f]{40}$ && "$PREVIEW_APPROVED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$PREVIEW_NAMESPACE" == "$CONFIRMED_NAMESPACE" && "$PREVIEW_NAMESPACE" == marketplace-preview-* ]]
+          umask 077
+          config=$(mktemp -d "$RUNNER_TEMP/aks-preview-az.XXXXXXXX")
+          printf 'AZURE_CONFIG_DIR=%s\n' "$config" >> "$GITHUB_ENV"
+      - name: Verify the preview authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/azure/preview-deploy-evidence.py "$OPERATION"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        timeout-minutes: 2
+        with:
+          client-id: ${{ secrets.CLIENT_ID }}
+          tenant-id: ${{ secrets.TENANT_ID }}
+          subscription-id: ${{ secrets.SUBSCRIPTION_ID }}
+      - name: Run only the selected operation
+        run: bash scripts/azure/aks-marketplace-preview.sh "$OPERATION"
+      - name: Remove the isolated Azure CLI profile
+        if: always()
+        shell: bash
+        run: |
+          case "${AZURE_CONFIG_DIR:-}" in
+            "$RUNNER_TEMP"/aks-preview-az.*) rm -rf -- "$AZURE_CONFIG_DIR" ;;
+          esac

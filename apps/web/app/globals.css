@@ -192,3 +192,41 @@ h1 em,h2 em{color:var(--brand-accent)}
 .owner-new,.review-submit{border:0;border-radius:7px;padding:8px 10px;background:#20372a;color:#fff;font:inherit;font-size:10px;font-weight:700;cursor:pointer}.owner-fields{display:grid;gap:12px;margin:18px 0}.owner-fields label,.owner-upload label{display:grid;gap:6px;font-size:10px;font-weight:700}.owner-fields input,.owner-fields textarea,.owner-upload input{width:100%;border:1px solid #dce5dc;border-radius:7px;padding:10px;background:#fff;color:#17251c;font:inherit;font-size:11px}.owner-fields textarea{min-height:90px;resize:vertical}.owner-price{display:grid;grid-template-columns:1fr 100px;gap:10px}.owner-upload,.owner-releases{margin-top:24px;padding-top:18px;border-top:1px solid #e9eeea}.owner-upload h2,.owner-releases h2{font-size:14px}.owner-upload p,.owner-release p{color:#718076;font-size:10px;line-height:1.6}.owner-upload form{display:grid;gap:12px}.owner-release{display:grid;gap:10px;margin-top:12px;padding:13px;border:1px solid #edf0ed;border-radius:8px;background:#fbfcfb}.owner-release>small{overflow-wrap:anywhere;color:#647267;font-size:9px}.owner-release code{overflow-wrap:anywhere}.owner-release blockquote{margin:0;padding:10px;border-left:2px solid #d69a38;background:#f8f6f0;color:#635c4d;font-size:10px;line-height:1.6}.owner-form>.review-refresh:disabled,.owner-upload button:disabled{opacity:.5;cursor:not-allowed}
 .ai-data-catalogue select{appearance:auto;min-width:140px;max-width:220px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:10px "DM Mono",monospace}.ai-data-catalogue .portfolio-content>h2{margin:36px 0 16px}.ai-data-catalogue code{overflow-wrap:anywhere;font-size:10px}
 @media(max-width:700px){.ai-data-catalogue .area-filters{display:grid;grid-template-columns:1fr 1fr}.ai-data-catalogue select{min-width:0;width:100%}}
+
+.demo-product-diagram {
+  display: grid;
+  width: 100%;
+  min-height: 8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: .4rem;
+  padding: clamp(.5rem, 2vw, 1.25rem);
+  background: radial-gradient(ellipse at 25% 10%, #174256, #102637 70%);
+  color: #effaff;
+}
+.demo-product-diagram span {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: .6rem .35rem;
+  border: 1px solid #547e91;
+  border-radius: .35rem;
+  font-size: clamp(.69rem, 1.5vw, .9rem);
+  text-align: center;
+}
+.demo-product-diagram b { color: #8de9d5; }
+
+.package-release dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, .35fr) minmax(0, 1fr);
+  gap: .55rem 1rem;
+}
+.package-release dt { font-weight: 700; }
+.package-release dd { margin: 0; }
+.package-release pre { overflow-x: auto; }
+.package-release details code { overflow-wrap: anywhere; }
+@media (max-width: 580px) {
+  .package-release dl { grid-template-columns: 1fr; gap: .2rem; }
+  .package-release dd { margin-bottom: .55rem; }
+}

@@ -29,13 +29,12 @@ async function proxy(request: Request, context: RouteContext) {
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
-    const responseHeaders = new Headers({
-      "content-type": upstream.headers.get("content-type") || "application/json",
-      "cache-control": "no-store",
-    });
+    const responseHeaders = new Headers({ "cache-control": "no-store" });
+    const contentType = upstream.headers.get("content-type");
+    if (contentType) responseHeaders.set("content-type", contentType);
     const setCookie = upstream.headers.get("set-cookie");
     if (setCookie) responseHeaders.set("set-cookie", setCookie);
-    return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: "Identity API is unavailable." }, { status: 503, headers: { "cache-control": "no-store" } });
   }

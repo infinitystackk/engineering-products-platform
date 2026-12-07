@@ -1,0 +1,59 @@
+trigger: none
+pr: none
+parameters:
+  - name: target
+    type: string
+    default: development
+    values: [development, test, staging, production]
+  - name: approvedSha256
+    type: string
+    default: REVIEW_REQUIRED
+resources:
+  pipelines:
+    - pipeline: reviewed
+      source: AKS reviewed plan
+      trigger: none
+pool:
+  name: terraform-validation
+stages:
+  - stage: Apply
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Apply
+        environment: aks-apply-${{ parameters.target }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - download: none
+                - download: reviewed
+                  artifact: aks-reviewed-${{ parameters.target }}
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: aks-apply-${{ parameters.target }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    workingDirectory: $(Build.SourcesDirectory)/integrations/aks
+                    inlineScript: |
+                      set -euo pipefail
+                      umask 077
+                      export ARM_USE_OIDC=true ARM_CLIENT_ID="${servicePrincipalId:?}" ARM_TENANT_ID="${tenantId:?}"
+                      export ARM_OIDC_TOKEN="${idToken:?Use a federated service connection}"
+                      ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                      export ARM_SUBSCRIPTION_ID
+                      work=$(mktemp -d)
+                      trap 'rm -rf -- "$work"' EXIT
+                      export BACKEND_CONFIG="$work/backend.hcl"
+                      printf '%s' "${BACKEND_CONFIGURATION:?}" > "$BACKEND_CONFIG"
+                      bash ci/apply-selected.sh "$REVIEW_ARTIFACT" "$REVIEWED_SHA"
+                  env:
+                    BACKEND_CONFIGURATION: $(AKS_BACKEND_HCL)
+                    REVIEWED_SHA: ${{ parameters.approvedSha256 }}
+                    REVIEW_ARTIFACT: $(Pipeline.Workspace)/reviewed/aks-reviewed-${{ parameters.target }}
+                - bash: rm -rf -- "$REVIEW_ARTIFACT"
+                  condition: always()
+                  env:
+                    REVIEW_ARTIFACT: $(Pipeline.Workspace)/reviewed/aks-reviewed-${{ parameters.target }}

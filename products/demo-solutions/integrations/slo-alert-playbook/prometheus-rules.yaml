@@ -1,0 +1,46 @@
+groups:
+  - name: checkout-slo
+    rules:
+      - record: service:slo_error_budget_burn:ratio5m
+        expr: (sum by (service) (rate(http_requests_total{code=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m]))) / 0.001
+      - record: service:slo_error_budget_burn:ratio1h
+        expr: (sum by (service) (rate(http_requests_total{code=~"5.."}[1h])) / sum by (service) (rate(http_requests_total[1h]))) / 0.001
+      - alert: ServiceSLOFastBurn
+        expr: (service:slo_error_budget_burn:ratio5m > 14.4) and (service:slo_error_budget_burn:ratio1h > 14.4)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Service {{ $labels.service }} is consuming its 99.9% availability budget"
+      - record: service:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))
+      - alert: ServiceLatencyHigh
+        expr: service:http_request_duration_seconds:p95_5m > 0.5
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Service {{ $labels.service }} p95 request latency exceeds 500 ms"
+      - record: service:worker_capacity_consumed:ratio
+        expr: sum by (service) (engineering_active_workers) / sum by (service) (engineering_worker_capacity)
+      - alert: ServiceWorkerCapacityHigh
+        expr: service:worker_capacity_consumed:ratio > 0.9
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Service {{ $labels.service }} worker saturation exceeds 90%"
+      - alert: ServiceScrapeUnavailable
+        expr: max by (job) (up{job=~"engineering-service-.+"}) == 0
+        for: 3m
+        labels:
+          severity: page
+        annotations:
+          summary: "Every target in {{ $labels.job }} is unreachable"
+      - alert: WorkloadReplicasUnavailable
+        expr: kube_deployment_spec_replicas > on (namespace, deployment) kube_deployment_status_replicas_available
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.deployment }} has unavailable replicas"

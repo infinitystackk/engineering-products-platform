@@ -16,10 +16,26 @@ const previews: Record<string, { src: string; alt: string }> = {
   }
 };
 
+const demoDiagrams: Record<string, [string, string, string]> = {
+  "pipeline-release-checklist": ["Build", "Verify", "Promote"],
+  "terraform-review-kit": ["State", "Plan", "Review"],
+  "argocd-sync-runbook": ["Git", "Sync", "Health"],
+  "helm-values-workbook": ["Values", "Render", "Release"],
+  "slo-alert-playbook": ["Measure", "Alert", "Respond"],
+  "data-freshness-workbook": ["Ingest", "Check", "Publish"],
+  "model-evaluation-scorecard": ["Baseline", "Evaluate", "Compare"],
+  "kubernetes-incident-notes": ["Observe", "Diagnose", "Recover"],
+  "published-demo-0ce6b205": ["Digest", "Review", "Publish"],
+  "seller-local-f542e0d57b": ["Archive", "Inspect", "Verify"],
+};
+
 export function ProductVisual({ slug, name, compact = false }: { slug: string; name: string; compact?: boolean }) {
   const preview = previews[slug];
+  const diagram = demoDiagrams[slug] ?? ["Package", "Validate", "Release"];
   return <div className={compact ? "product-visual product-visual-compact" : "product-visual"}>
-    {preview ? <img src={preview.src} alt={preview.alt} loading={compact ? "lazy" : "eager"} /> : <div className="product-visual-placeholder" role="img" aria-label={`${name} technical preview is not available`}><span aria-hidden="true">EP</span><small>PREVIEW UNAVAILABLE</small></div>}
+    {preview ? <img src={preview.src} alt={preview.alt} loading={compact ? "lazy" : "eager"} /> : <div className="demo-product-diagram" role="img" aria-label={`${name}: ${diagram.join(", ")}`}>
+          {diagram.map((step, index) => <span key={step} aria-hidden="true"><b>0{index + 1}</b>{step}</span>)}
+        </div>}
   </div>;
 }
 

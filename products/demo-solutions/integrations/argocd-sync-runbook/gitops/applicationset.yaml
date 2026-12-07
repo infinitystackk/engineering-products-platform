@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: reviewed-workloads
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - { environment: development, revision: "REPLACE_WITH_REVIEWED_COMMIT" }
+          - { environment: test, revision: "REPLACE_WITH_REVIEWED_COMMIT" }
+          - { environment: staging, revision: "REPLACE_WITH_REVIEWED_COMMIT" }
+          - { environment: production, revision: "REPLACE_WITH_REVIEWED_COMMIT" }
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+    applicationsSync: create-update
+  template:
+    metadata:
+      name: 'workload-{{ .environment }}'
+    spec:
+      project: reviewed-workloads
+      source:
+        repoURL: https://git.example.invalid/team/workloads.git
+        targetRevision: '{{ .revision }}'
+        path: charts/workload
+        helm:
+          valueFiles:
+            - 'profiles/{{ .environment }}.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'workload-{{ .environment }}'

@@ -1,5 +1,13 @@
 # Next Task
 
+## First product launch gate
+
+Review the exact 1.0.1 candidate and move it through the existing protected PR. Prepare an authorized isolated Azure dev environment with a private runner, scoped plan and apply identities, and approved bootstrap and state bindings. Manually select **Azure infrastructure reviewed release** with `operation=plan`, `target=dev`, `stack=foundation` and blank apply fields after approving that run separately. Review its exact receipt before authorizing an Apply. Use the sandbox evidence matrix in [OPERATIONS.md](products/infrastructure-automation/OPERATIONS.md) to validate provider and service behavior before commercial listing.
+
+## Azure Infrastructure Automation release gates
+
+Review the local candidate and obtain separate authorization to update the draft PR. Before any commercial release, agree the supported Azure service scope and authorize an isolated Azure subscription or resource group, private runner connectivity, and scoped bootstrap and pipeline identities. Use the [customer pipeline runbook](products/infrastructure-automation/azure/pipelines/README.md) to validate the planned deployment and recovery paths against the sandbox. Hosted OIDC, Azure backend access, provider capacity and permissions, Azure DevOps approvals and Azure runtime behavior require live evidence. Keep actual sales disabled until the release and pricing are approved.
+
 Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
 ## Completed milestone: identity foundation
@@ -349,3 +357,47 @@ The signed publication from run 46467002574 includes an on-page DEMO label and c
 After the separate recovery and foundation approvals, use the existing private AKS runner, ingress controller, and approved DNS-01 certificate issuer. On **Azure AKS production release** at protected `main`, run `verify-aks-runner`, `verify-aks-images`, `configure-aks-tls`, and then the separately approved `migrate-aks` with the migration review checkbox checked. Deploy with `deploy-aks`, then run `verify-aks-dns-tls` and `verify-aks-preview` with the checkbox unchecked. Set `AKS_WEB_HOST` and `AKS_API_HOST` to actual approved hostnames, and `AKS_VERIFICATION_PRODUCT_SLUG` to a real approved published listing. Creating the schema does not create an approved product listing. Loading a listing into the preview database requires its own review and authorization.
 
 The preview smoke checks external TLS, live API/database readiness, a real product through both API and storefront, the demo label, and anonymous download denial. It is separate from `verify-aks-external`, which still requires the commerce account endpoints to be available. On desktop and mobile, open the home page, follow catalogue and product navigation, inspect category, description and price, and verify the preview label. Check sign-up and seller flows only on the independently approved sandbox images with isolated identity and private Azure Blob dependencies. Stripe sandbox callbacks, authenticated downloads and refunds, production migration and final release remain separate acceptance stages.
+
+### Interactive demo acceptance
+
+The interactive demo must run on an isolated loopback-only API and web instance. Start the API in Development using a password-protected local database named `marketplace_interactive_demo`. Use a new private directory containing `.interactive-marketplace-demo`, and set `ProductRegistry__ArtifactsPath` to its packages directory. Keep uploads, validated artifacts and delivery artifacts in separate directories under the same private root. Migrate only that local database. Invoke `python3 scripts/demo/seed-catalogue.py /absolute/path/to/EngineeringProducts.ProductFactory.Worker.dll` for eight deterministic, downloadable documentation-only samples. For the Next.js runtime, configure its loopback backend via `PLATFORM_API_URL`, set `MARKETPLACE_LOCAL_DEMO=true`, and leave `MARKETPLACE_SANDBOX_ENABLED=false`. Keep Stripe sandbox disabled on this instance so the existing Development simulation is used.
+
+After installing Playwright Chromium, run `node scripts/verify-interactive-demo.mjs http://127.0.0.1:<web-port> /absolute/path/to/terraform-review-kit-1.0.0.zip /private/path/new-demo-accounts.json` from `apps/web`. The test stores created credentials in a private file, verifies checkout and the ZIP digest, and exercises seller draft upload and private review submission.
+
+The read-only public gateway remains independent. If its Quick Tunnel expires, start `cloudflared tunnel --url http://127.0.0.1:60180` only for that approved gateway, then verify the public URL and blocked writes. Do not point it at the interactive Next.js or API port. A future interactive public gateway requires an explicit route policy and isolated identities. Keep the existing independent reviewer and publisher requirements, and require hash-bound ClamAV and test evidence before any seller package can be approved or published. Demo seeding publishes only the bundled authored documentation packages, never user uploads.
+
+### Interactive demo publication and temporary HTTPS
+
+Create the reviewer and publisher as separate demo accounts. Store the passwords in a private operator file and configure only their GUIDs in `Marketplace__ReviewerUserIds__0` and `Marketplace__PublisherUserIds__0`. The API verifies all privileged identities. The seller uploads a ZIP and submits a private release. An operator then runs `python3 scripts/demo/record-release-evidence.py PRIVATE_DEMO_DIRECTORY RELEASE_ID`. The runner checks the actual upload against the registered digest, bounds the ZIP, reads every documentation entry to verify CRC and UTF-8, and records real ClamAV results when current signatures are available.
+
+When ClamAV signatures are unavailable, the only alternate path is a byte-identical copy of the bundled Terraform Plan Review Kit ZIP. Use `--allow-bundled-fixture` and an API running in Development with `Marketplace__AllowDemoFixtureEvidence=true`. The result explicitly says scanner-unavailable, expires after 24 hours, and remains bound to the release hash. A scanner detection or an unrelated archive cannot use the fixture path. Production continues requiring real current ClamAV evidence. Review uses `/console/marketplace/reviews`, and the separate publisher uses `/console/marketplace/publication`.
+
+Start the interactive gateway with `node scripts/demo/interactive-gateway.cjs WEB_PORT GATEWAY_PORT APPROVED_HOST_FILE`. Keep its host file blank until the new temporary tunnel returns a hostname. Start the Quick Tunnel only against the loopback gateway port and put that exact hostname in the private file. The gateway rejects unrelated hosts and routes, requires same-origin writes, bounds upload bodies, and sets Secure on session cookies. Public self-registration stays closed; use the separately seeded accounts. Use `python3 scripts/demo/verify-publication.py https://EXACT-APPROVED-HOST PRIVATE_DEMO_DIRECTORY` with the private account fixtures to exercise HTTPS upload, independent review and publication, simulated order, download, and cross-account denial. This acceptance test creates a demo listing and order. Never point the gateway at production or expose the raw API or database. Stop public access by terminating the dedicated cloudflared process. The separate read-only tunnel stays independent.
+
+### Engineering product operational acceptance follow-up
+
+Use a disposable Kubernetes cluster with isolated kubeconfig, an Argo CD test application, and a runnable digest-pinned Helm image to exercise live readiness, failure diagnostics and rollback. Authenticated provider planning requires a separately scoped nonproduction reader. Continue using the local ZIPs for acceptance without replacing any published artifact.
+
+### Infrastructure product candidates follow-up
+
+Validate the packaged Azure-specific AKS root in a separately approved sandbox. Confirm capacity, IAM, private routing, workload identity and Helm rollout before offering the kit with live acceptance. Complete cloud-specific AWS/GCP infrastructure and hosted promotion pipelines before advertising them.
+
+### Commercial suite v1.4.0 external acceptance
+
+Use the v1.4.0 package matrix to schedule isolated CI and cluster acceptance. Validate Azure backend access, environment-scoped OIDC, saved-plan approvals, live Argo reconciliation, Kubernetes/Helm rollouts, and monitored alert delivery before assigning production-ready status.
+
+### v2.0.0 external acceptance
+
+Exercise hosted OIDC, AKS private connectivity, Argo controller sync and recovery, and live workload rollouts on separately approved disposable infrastructure. Verify external notification endpoints and customer key custody independently of local acceptance results.
+
+### v2.1.0 external acceptance
+
+Use the packaged acceptance scripts in an isolated Kubernetes runtime with two approved image digests, a disposable Argo CD project and a namespace-scoped diagnostics identity. Azure OIDC and AKS provisioning still need an authorized nonproduction subscription, isolated backend, and protected CI environments.
+
+### v3.0.0 external integration acceptance
+
+Use a real isolated Kubernetes runtime with reviewed images and disposable Argo CD credentials. Use a separately authorized Azure sandbox group, dedicated state backend and protected OIDC deployment environment to complete cloud acceptance.
+
+### Marketplace launch acceptance follow-up
+
+Reuse the v3.0.0 archives and the isolated API customer report. Remaining launch gates are browser acceptance, independent reviewer/publisher acceptance, an explicitly authorized Azure sandbox with protected OIDC and backend, and real private Kubernetes/Argo rollouts. Keep simulated checkout and the existing public preview unchanged until launch is authorized.

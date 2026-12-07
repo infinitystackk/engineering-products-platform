@@ -1,5 +1,15 @@
 # Implementation Status
 
+## Azure Infrastructure Automation 1.0.1 — release candidate
+
+The release candidate adds an optional Azure Monitor availability alert for private artifact storage, independently verifies the GitHub apply reviewer, separates Azure DevOps pull-request validation from the private deployment pool, and requires a normal zero-change plan after apply. The archived package passed fresh-extraction checks for 75 hashes, six offline Terraform root validations, 13 mocked Terraform tests, nine Python tests and the high/critical Trivy policy. Isolated Chromium and ClamAV verified independent review, rejection of changed bytes, publication, simulated purchase and exact-byte download of 1.0.1. Sandbox runtime acceptance is still required for hosted federation, scoped Azure access, logging and alert delivery, private traffic, and database restore.
+
+## Azure Infrastructure Automation package — local acceptance
+
+The Azure-only 1.0.0 candidate adds a private backend bootstrap and five Terraform stacks for foundation, App Service, AKS, managed databases and messaging. GitHub Actions and Azure DevOps examples use federated identities and separate reviewed plan and apply stages. The reproducible archive includes a manifest, checksums and a CycloneDX SBOM. Existing engineering product packages are unchanged.
+
+Fresh-extraction validation passed for six Terraform roots, 11 mocked Terraform tests and three Python deployment-guard tests. The extracted configuration had zero unexcepted high/critical Trivy findings, with two documented private-storage network bypass exceptions. Isolated Chromium and ClamAV acceptance verified submission, rejection, independent approval, denial of changed artifact bytes, publication, simulated purchase and exact SHA-256 download of the candidate. No live Azure provisioning or hosted pipeline execution was verified.
+
 ## Master mission and current work — 2026-11-07
 
 The active objective is full platform implementation plus a verified local running application, tracked in [MASTER_IMPLEMENTATION_CHECKLIST.md](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). This is a multi-milestone effort; this file and `NEXT_TASK.md` are continuation state, not completion evidence.
@@ -356,3 +366,67 @@ Publication run 46329794780 passed the standing solo guard and built both images
 Publication run 46330364960 built both images and passed the runtime smoke checks. Trivy blocked the web image with ten high-severity Node package findings. The web image now copies the Node executable and standalone application into a matching clean Alpine runtime without package managers. Trivy remains a blocking gate. The final image scan must be verified in a fresh publish run.
 
 The first authorized migration plan initialized the backend and failed during Terraform planning. Failed application plans now report sanitized error categories and safe Terraform addresses. A failed migration review also checks the existing Azure dependencies by ID. The diagnostic does not print provider payloads, change Azure configuration, or apply Terraform.
+
+The ten demo product listings now have reproducible version 1.1.0 read-only tools and package-specific acceptance fixtures. The delivery builder runs tests from fresh extracted ZIPs and records the package SHA-256. Product details display the new metadata only for an exact release digest match. The separate package preview does not modify the currently exposed 1.0.0 demo.
+
+### Engineering product packages v1.2.0
+
+- Added operational CLIs and extracted-package acceptance checks for all ten engineering packages.
+- Local acceptance exercised Terraform 1.11.4, Helm 3.19.0, SQLite and artifact integrity. Argo CD and Kubernetes use CLI fixtures. ClamAV signatures were unverified, so the seller tool withheld a clean malware verdict.
+- These ZIPs are separate from the running storefront and public preview. Live provider, monitoring, CI and current-signature acceptance remain separate.
+
+### Engineering products operational acceptance
+
+- Rebuilt and executed the v1.2.0 kits from fresh extracts. Added pinned OpenSSL approval and scan evidence, a real local release artifact and execution check, multiclass cohort scoring, a CSV-to-SQLite freshness pipeline and bounded Kubernetes log summaries.
+- Terraform 1.11.4 produced a real offline plan using signed HashiCorp AWS provider 6.28.0. Policy accepted one create and rejected the exact same operation with a zero-create limit. No state file was created. Helm 3.19.0 linted and rendered the chart and rejected an unsafe overlay.
+- ClamAV 1.5.5 fresh signatures passed daily CVD verification. The extracted seller kit passed the clean ZIP, detected EICAR and withheld a verdict without a verified signature database. Prometheus 3.16.0 fired on high burn after the full hold and kept low burn inactive. Grafana 13.3.2 provisioned the dashboard and returned both recorded series through its signed Prometheus datasource plugin.
+- Application-level cluster acceptance remains blocked by the absence of a disposable Kubernetes runtime. Argo CD and Kubernetes diagnostic acceptance stays at the CLI fixture boundary. Authenticated cloud planning and hosted CI remain unverified.
+
+### Infrastructure product candidates
+
+- Added an Azure-specific AKS Terraform starter with an isolated network, private production control plane, scoped identities and role grants, a pinned provider, and four network-checked profiles. AzureRM 4.60.0 validated locally with the backend disabled. Live Azure planning, provisioning, and private cluster integration remain unverified.
+- Added immutable saved-plan inspection, a Helm workload with Service, autoscaling and disruption budgets, and an Argo CD gate for failed operations. Only those three changed product packages were rebuilt as v1.3.0 candidates. Other products retain their previously verified v1.2.0 archives.
+
+### Commercial engineering suite v1.4.0
+
+- All ten products received operational changes and fresh versioned packages. New controls include single-use signed approvals, reviewed Terraform resource types, Argo reconciliation age, startup probes, a latency alert, partition row budgets, pinned model input digests, Kubernetes rollout diagnostics and seller member checksums.
+- Added guarded plan/apply pipeline templates and Azure OIDC contracts for both CI platforms to the downloadable AKS kit only. Hosted execution, Azure provisioning and private Kubernetes acceptance remain unverified. The public preview has not been changed.
+- Verified all ten fresh extracts, embedded checksum manifests, SBOM hashes, bundle checksums, and packaged YAML/shell syntax. The freshly extracted AKS root passed Terraform formatting and AzureRM schema validation with the backend disabled. Prometheus emitted the high-burn alert after 129 seconds, low burn remained inactive, Grafana returned both series, and the real promtool latency scenario passed.
+
+### Engineering solution suite v2.0.0
+
+- Built and tested all ten fresh packages, including content-addressed no-overwrite promotion, signed SBOM-bound dependency policy, PostgreSQL approval consumption, AKS user pools, Argo Application rendering, Helm TLS and NetworkPolicy, SLO routing, data reconciliation, model hashes and read-only node diagnostics.
+- Real acceptance covered concurrent approval exclusion on a private PostgreSQL 16 instance, local promotion, one Critical and three High findings from Trivy 0.77.0 for the test dependency, Alertmanager 0.35.1 loopback page and ticket delivery, Prometheus rules, Helm 3.19 rendering, Terraform and pinned AzureRM schema, and ClamAV clean/EICAR tests. OpenSSL signed test records do not constitute a production reviewer or external attestation.
+- Live cloud, hosted pipeline, Kubernetes rollout and Argo controller acceptance remain open.
+
+### Engineering solution suite v2.1.0
+
+- Added validated no-overwrite CSV snapshot publication, actual digest-pinned multiclass inference, full declared-PURL scanner coverage, and a scrape-loss alert. Added executable acceptance scripts for AKS workload status, Argo revision checks, Helm failure and rollback, and Kubernetes diagnostic RBAC.
+- The local host lacks a disposable Kubernetes runtime. Cluster scripts passed shell syntax and missing-argument rejection. Authenticated Azure services, cluster rollouts, and hosted CI remain external acceptance.
+
+### Engineering solution collection v3.0.0
+
+- Added signed build provenance, safe seller ZIP staging, StatefulSet rollout diagnostics, Argo resource drift detection, snapshot digests and explicit inference semantics. Added an Azure sandbox inventory guard, Helm server-side validation, and Deployment availability rules.
+- Fresh package acceptance exercises local Terraform, Helm, promtool, SQLite, numeric inference, OpenSSL, and ClamAV including staging. Release manifests separate local and unexecuted integration results. Live Azure, Kubernetes, Argo CD and hosted pipelines remain unverified in this environment.
+
+### Isolated v3.0.0 marketplace launch acceptance
+
+- Updated the isolated catalogue seeder to require a matching release manifest, accepted inventory and exact ZIP digests. Verified all ten releases against a new PostgreSQL 16 database and loopback .NET 10 API with simulated payments.
+- Verified registration, login, catalogue version/digest, order creation/history, byte-exact downloads, duplicate-order and cross-account denial. Verified seller ZIP upload and review submission, traversal rejection, tenant isolation and unpublished-draft visibility. Local API and database were stopped after testing. No production seller publication, browser acceptance, cloud deployment or workflow run was performed.
+
+### Marketplace browser launch acceptance
+
+- Fixed same-origin logout proxy handling for HTTP 204 responses and restored the sign-in view after logout.
+- Playwright Chromium passed the ten buyer journeys on isolated Next.js, .NET 10 and PostgreSQL 16. Registration, sign-out/sign-in, catalogue version and digest, simulated checkout, order history, duplicate rejection, authorized downloads and ZIP SHA-256 all passed. API seller submission and tenant isolation passed in the same environment.
+- Independent reviewer/publisher browser acceptance, live AKS and stable HTTPS remain open. Production does not expose the Development-only simulated purchase path.
+
+### Hosted marketplace preview gate
+
+- Added opt-in simulated checkout for a dedicated MarketplacePreview deployment with required Azure Blob and PostgreSQL configuration. Production keeps its existing disabled commerce behavior. Helm validates a dedicated preview namespace and renders opt-in settings only.
+- Review and publication reject the listing owner and their tenant even if allowlisted. Focused Production and preview endpoint/policy checks passed, and the marketplace review test passed against disposable PostgreSQL including self-review denial. Full independent publication UI acceptance, protected merge, cloud deployment and HTTPS acceptance remain open.
+
+### Isolated preview deployment and publication acceptance
+
+- Prepared a manual-only Azure AKS preview workflow with a dedicated GitHub environment, an exact namespace binding, signed preview image digests, and distinct preflight, deploy and verify operations. No infrastructure changes or migrations were executed.
+- Real Next.js browser, .NET API and disposable PostgreSQL acceptance passed for seller submission, independent approval and rejection, self-review denial, pre-approval and rejected publication denial, changed-byte denial, successful publication, and the buyer's SHA-256-verified download. Genuine ClamAV evidence was recorded. Fixed the scanner adapter to accept space-padded single-digit signature dates.
+- GitHub returned 404 for the preview environment and listed no eligible repository runner. Preview namespace and service bindings remain unverified.
