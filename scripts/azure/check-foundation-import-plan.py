@@ -50,15 +50,28 @@ def check(plan, expected):
             seen[address] = importing.get("id", "").casefold()
         if invalid:
             rejected.append(diagnostic(resource, "proposed_change"))
-    if any(output.get("actions") != ["no-op"] for output in plan.get("output_changes", {}).values()):
-        raise ValueError("The import plan proposes an unrelated output change")
-    if plan.get("errored") or plan.get("deferred_changes"):
-        raise ValueError("Terraform did not produce a complete import plan")
     for resource in plan.get("resource_drift", []):
         rejected.append(diagnostic(resource, "refresh_drift"))
-    if rejected or seen != expected:
+
+    changed_outputs = sum(output.get("actions") != ["no-op"]
+                          for output in plan.get("output_changes", {}).values())
+    incomplete = bool(plan.get("errored") or plan.get("deferred_changes"))
+    if rejected or seen != expected or changed_outputs or incomplete:
         for entry in rejected:
             print(json.dumps(entry))
+        if seen != expected:
+            print(json.dumps({
+                "missing_imports": sorted(expected.keys() - seen.keys()),
+                "unexpected_imports": sorted(seen.keys() - expected.keys()),
+                "mismatched_imports": sorted(
+                    address for address in seen.keys() & expected.keys()
+                    if seen[address] != expected[address]
+                ),
+            }))
+        if changed_outputs:
+            print(f"Unrelated output changes: {changed_outputs}")
+        if incomplete:
+            print("Terraform reported errors or deferred changes.")
         raise ValueError("Plan differs from the eleven exact imports or includes other actions")
     for address in expected:
         print(f"Verified import: {address}")

@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Foundation recovery evidence
+
+Run 46933977032 rejected updates across eleven distinct resource addresses. Its historic logs give addresses and actions but lack attribute names, so they do not justify changing live configuration or the reviewed mapping. The import guard now reports sanitized resource drift and import address mismatches even when the same plan also changes outputs or reports deferred changes. All 29 Azure deployment contract tests passed. The exact-snapshot, eleven-import and zero-mutation gates still apply.
+
 ## Azure Infrastructure Automation 1.0.1 — release candidate
 
 The release candidate adds an optional Azure Monitor availability alert for private artifact storage, independently verifies the GitHub apply reviewer, separates Azure DevOps pull-request validation from the private deployment pool, and requires a normal zero-change plan after apply. The archived package passed fresh-extraction checks for 75 hashes, six offline Terraform root validations, 13 mocked Terraform tests, nine Python tests and the high/critical Trivy policy. Isolated Chromium and ClamAV verified independent review, rejection of changed bytes, publication, simulated purchase and exact-byte download of 1.0.1. Sandbox runtime acceptance is still required for hosted federation, scoped Azure access, logging and alert delivery, private traffic, and database restore.

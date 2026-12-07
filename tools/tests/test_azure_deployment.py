@@ -157,8 +157,21 @@ esac
         }}
         output = io.StringIO()
         with redirect_stdout(output), self.assertRaises(ValueError):
-            guard["check"]({"resource_changes": [resource], "resource_drift": [resource]}, {})
-        entries = [json.loads(line) for line in output.getvalue().splitlines()]
+            guard["check"]({
+                "resource_changes": [resource],
+                "resource_drift": [resource],
+                "output_changes": {"sensitive_output": {"actions": ["update"], "after": "secret-output"}},
+                "deferred_changes": [{}],
+            }, {"missing": "/private/expected-id"})
+        lines = output.getvalue().splitlines()
+        entries = [json.loads(line) for line in lines[:2]]
+        self.assertEqual(json.loads(lines[2]), {
+            "missing_imports": ["missing"], "unexpected_imports": ["example"], "mismatched_imports": [],
+        })
+        self.assertIn("Unrelated output changes: 1", lines)
+        self.assertIn("Terraform reported errors or deferred changes.", lines)
+        self.assertNotIn("expected-id", output.getvalue())
+        self.assertNotIn("sensitive_output", output.getvalue())
         self.assertEqual([entry["source"] for entry in entries], ["proposed_change", "refresh_drift"])
         self.assertTrue(all(entry["changed_attributes"] == ["tags"] for entry in entries))
         self.assertNotIn("secret-", output.getvalue())
