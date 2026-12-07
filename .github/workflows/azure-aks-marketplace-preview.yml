@@ -11,10 +11,10 @@ on:
         description: Exact pre-approved marketplace-preview namespace
         type: string
         required: true
-      schema_reviewed:
-        description: Confirm the dedicated preview database is already migrated (deploy only)
-        type: boolean
-        default: false
+      preflight_run_id:
+        description: Separate successful preview preflight run ID (deploy only)
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -22,17 +22,21 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
+    name: preview-${{ inputs.operation }}-${{ vars.PREVIEW_EVIDENCE_SHA256 }}
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: [self-hosted, Linux, X64, azure-aks-private]
-    environment: marketplace-preview
+    environment: ${{ inputs.operation == 'deploy' && 'marketplace-preview-deploy' || 'marketplace-preview' }}
     permissions:
       contents: read
       id-token: write
+      actions: read
     timeout-minutes: 20
     env:
       OPERATION: ${{ inputs.operation }}
       CONFIRMED_NAMESPACE: ${{ inputs.confirm_namespace }}
-      PREVIEW_SCHEMA_REVIEWED: ${{ inputs.schema_reviewed }}
+      PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
+      PREVIEW_EVIDENCE_SHA256: ${{ vars.PREVIEW_EVIDENCE_SHA256 }}
+      PREVIEW_SCHEMA_EVIDENCE_SHA256: ${{ vars.PREVIEW_SCHEMA_EVIDENCE_SHA256 }}
       PREVIEW_APPROVED_SHA: ${{ vars.PREVIEW_APPROVED_SHA }}
       PREVIEW_NAMESPACE: ${{ vars.PREVIEW_NAMESPACE }}
       PREVIEW_AKS_ID: ${{ vars.PREVIEW_AKS_ID }}
@@ -63,6 +67,10 @@ jobs:
           umask 077
           config=$(mktemp -d "$RUNNER_TEMP/aks-preview-az.XXXXXXXX")
           printf 'AZURE_CONFIG_DIR=%s\n' "$config" >> "$GITHUB_ENV"
+      - name: Verify the preview authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/azure/preview-deploy-evidence.py "$OPERATION"
       - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
         timeout-minutes: 2
         with:
