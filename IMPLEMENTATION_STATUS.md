@@ -1,5 +1,13 @@
 # Implementation Status
 
+## Production launch recovery
+
+Read-only refresh run [47951910931](https://github.com/infinitystackk/engineering-products-platform/actions/runs/47951910931) completed under OIDC without state writes. The restricted backup matches the reviewed serial-4 SHA-256. Live ARM confirms artifact storage versioning and both 30-day soft-delete settings; anonymous access, cross-tenant replication and public network access remain disabled. A fresh guarded import plan is still required.
+
+The two Key Vault ACL changes are consistent with null-to-empty rule lists, with the live vaults still denying public access and configured with no bypass. The three DNS tag changes are consistent with null-to-empty metadata, since the live zones have no tags. The three subnet changes are consistent with empty endpoint-policy lists and empty service endpoints on apps and private endpoints; the database retains Microsoft.Storage. The VNet itself now reports the three independently managed subnet memberships where its saved inline subnet list was empty. That last structural difference needs explicit dependency review before any state persistence. The prior logs showed top-level attribute names only, so exact provider normalization for all nine entries is still provisional. The backup contains no outputs, and database_fqdn is the sole declared foundation output. The next refresh review reports output actions and presence without disclosing values.
+
+The eleven-import gate remains intact. State refresh persistence, fresh import review, AKS and PostgreSQL provisioning, runner registration, production database migration, image publication, DNS and payments remain separately controlled. Use the last verified ZIP without rebuilding it.
+
 ## Foundation recovery evidence
 
 Run 46933977032 rejected updates across eleven distinct resource addresses. Its historic logs give addresses and actions but lack attribute names, so they do not justify changing live configuration or the reviewed mapping. The import guard now reports sanitized resource drift and import address mismatches even when the same plan also changes outputs or reports deferred changes. All 29 Azure deployment contract tests passed. The exact-snapshot, eleven-import and zero-mutation gates still apply.

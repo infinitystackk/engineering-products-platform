@@ -148,6 +148,45 @@ esac
         self.assertNotIn("--migrate-database", workloads)
         self.assertNotIn("kind: Deployment", migration)
 
+    @unittest.skipUnless(shutil.which("helm"), "Helm is required for deployment chart rendering")
+    def test_aks_artifact_storage_bindings_render_and_fail_closed(self):
+        chart = REPO / "infrastructure/helm/marketplace"
+        settings = [
+            "--set-string", f"digests.api=sha256:{'a' * 64}",
+            "--set-string", f"digests.web=sha256:{'b' * 64}",
+            "--set-string", "api.clientId=client,api.tenantId=tenant,api.vaultName=vault",
+            "--set-string", "ingress.className=public,ingress.webHost=web.example.com,ingress.apiHost=api.example.com,ingress.tlsSecret=tls",
+        ]
+
+        def render(namespace, *arguments):
+            return subprocess.run(
+                ["helm", "template", "marketplace", str(chart), "-n", namespace, *settings, *arguments],
+                capture_output=True, text=True, check=False,
+            )
+
+        production = render("marketplace", "--set-string", "api.artifactStorageAccount=productionstorage")
+        self.assertEqual(production.returncode, 0, production.stderr)
+        self.assertIn("name: ProductRegistry__StorageProvider\n              value: AzureBlob", production.stdout)
+        self.assertIn('value: "productionstorage"', production.stdout)
+        self.assertNotIn("Commerce__HostedPreview__Enabled", production.stdout)
+        self.assertNotEqual(render("marketplace").returncode, 0)
+        self.assertNotEqual(render(
+            "marketplace", "--set-string", "api.artifactStorageAccount=https://invalid.example",
+        ).returncode, 0)
+
+        preview = render(
+            "marketplace-preview-isolated", "--set", "preview.enabled=true", "--set-string",
+            "preview.artifactStorageAccount=previewstorage,api.artifactStorageAccount=productionstorage",
+        )
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn('value: "previewstorage"', preview.stdout)
+        self.assertNotIn('value: "productionstorage"', preview.stdout)
+        self.assertIn("Commerce__HostedPreview__Enabled", preview.stdout)
+        self.assertNotEqual(render(
+            "marketplace-preview-isolated", "--set", "preview.enabled=true", "--set-string",
+            "api.artifactStorageAccount=productionstorage",
+        ).returncode, 0)
+
     def test_import_diagnostics_report_attributes_without_values(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
         resource = {"address": "example", "mode": "managed", "change": {
@@ -204,14 +243,21 @@ esac
             "actions": ["update"], "before": {"service_endpoints": ["old-private-value"]},
             "after": {"service_endpoints": []},
         }}
-        plan = {"complete": True, "resource_drift": [drift]}
+        plan = {"complete": True, "resource_drift": [drift], "output_changes": {
+            "database_fqdn": {"actions": ["create"], "before": None, "after": "private-host"},
+        }}
         output = io.StringIO()
         with redirect_stdout(output):
             guard["review_refresh"](plan)
         lines = output.getvalue().splitlines()
         self.assertEqual(json.loads(lines[0])["changed_attributes"], ["service_endpoints"])
         self.assertNotIn("old-private-value", output.getvalue())
-        self.assertIn("State was not written", lines[1])
+        self.assertEqual(json.loads(lines[1]), {
+            "output": "database_fqdn", "actions": ["create"], "before_set": False,
+            "after_set": True, "after_unknown": False,
+        })
+        self.assertNotIn("private-host", output.getvalue())
+        self.assertIn("State was not written", lines[2])
         for bad in ({"complete": False}, {"resource_changes": [drift]},
                     {"resource_changes": [{"change": {"actions": ["no-op"], "importing": {}}}]}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
