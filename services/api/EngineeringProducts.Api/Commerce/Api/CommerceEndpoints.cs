@@ -9,6 +9,7 @@ using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Products.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
+using Npgsql;
 
 namespace EngineeringProducts.Api.Commerce.Api;
 
@@ -131,7 +132,20 @@ public static class CommerceEndpoints
             Action = "commerce.development-purchase-simulated", Target = listing.Product.Slug,
             Outcome = "succeeded", CreatedAtUtc = now
         });
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            SchemaName: "commerce",
+            TableName: "entitlements",
+            ConstraintName: "IX_entitlements_TenantId_UserId_ProductReleaseId"
+        })
+        {
+            return Results.Conflict(new { error = "An entitlement already exists for this release." });
+        }
 
         return Results.Created($"/api/commerce/purchases/{purchase.Id}", new DevelopmentPurchaseResponse(
             purchase.Id, entitlement.Id, listing.Product.Slug, listing.Release.Version,
