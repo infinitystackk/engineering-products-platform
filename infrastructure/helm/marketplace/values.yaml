@@ -6,6 +6,7 @@ api:
   clientId: ""
   vaultName: ""
   tenantId: ""
+  artifactStorageAccount: ""
 ingress:
   className: ""
   webHost: ""

@@ -5,6 +5,13 @@
 {{- if and .Values.preview.enabled (not (hasPrefix "marketplace-preview-" .Release.Namespace)) -}}
 {{- fail "Hosted preview requires a dedicated marketplace-preview-* namespace" -}}
 {{- end -}}
+{{- $artifactAccount := .Values.api.artifactStorageAccount -}}
+{{- if .Values.preview.enabled -}}
+{{- $artifactAccount = .Values.preview.artifactStorageAccount -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]{3,24}$" $artifactAccount) -}}
+{{- fail "Set the selected environment's private artifactStorageAccount to an Azure storage account name" -}}
+{{- end -}}
 {{- range $name, $port := dict "api" 8080 "web" 3000 }}
 {{- $digest := index $root.Values.digests $name -}}
 {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) }}
@@ -77,11 +84,11 @@ spec:
               value: "true"
             - name: Commerce__StripeSandbox__Enabled
               value: "false"
+            {{- end }}
             - name: ProductRegistry__StorageProvider
               value: AzureBlob
             - name: ProductRegistry__AzureBlobAccount
-              value: {{ required "preview.artifactStorageAccount is required" $root.Values.preview.artifactStorageAccount | quote }}
-            {{- end }}
+              value: {{ $artifactAccount | quote }}
             - name: AllowedHosts
               value: {{ printf "%s;%s;%s.%s.svc" $apiHost $api $api $root.Release.Namespace | quote }}
             - name: ConnectionStrings__Postgres

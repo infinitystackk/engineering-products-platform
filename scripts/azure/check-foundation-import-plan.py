@@ -90,8 +90,18 @@ def review_refresh(plan):
     drift = plan.get("resource_drift", [])
     for resource in drift:
         print(json.dumps(diagnostic(resource, "refresh_drift")))
-    changed_outputs = sum(output.get("actions") != ["no-op"]
-                          for output in plan.get("output_changes", {}).values())
+    changed_outputs = 0
+    for name, change in sorted(plan.get("output_changes", {}).items()):
+        if change.get("actions") == ["no-op"]:
+            continue
+        changed_outputs += 1
+        print(json.dumps({
+            "output": name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) else "<unrecognized>",
+            "actions": change["actions"],
+            "before_set": change.get("before") is not None,
+            "after_set": change.get("after") is not None,
+            "after_unknown": change.get("after_unknown") is True,
+        }))
     print(f"Refresh review only: {len(drift)} resource drift entries; "
           f"{changed_outputs} output changes. State was not written.")
 

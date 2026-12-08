@@ -6,6 +6,7 @@ using System.Text.Json;
 using EngineeringProducts.Api.Catalogue.Contracts;
 using EngineeringProducts.Api.Catalogue.Domain;
 using EngineeringProducts.Api.Commerce.Api;
+using EngineeringProducts.Api.Commerce.Domain;
 using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Products.Domain;
@@ -14,9 +15,11 @@ using EngineeringProducts.Api.Products.Api;
 using EngineeringProducts.Api.Workspaces.Api;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 namespace EngineeringProducts.Api.Tests;
@@ -84,13 +87,18 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Guid otherUserId = Guid.Empty;
         Guid otherTenantId = Guid.Empty;
 
+        var concurrentPurchase = new ConcurrentEntitlementInsert();
         using var factory = _factory.WithWebHostBuilder(builder =>
+        {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["ProductRegistry:ArtifactsPath"] = root,
                     ["ProductRegistry:DeliveryArtifactsPath"] = deliveryRoot
-                })));
+                }));
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<PlatformDbContext>(
+                options => options.AddInterceptors(concurrentPurchase)));
+        });
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
         try
@@ -135,9 +143,12 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
             var cookie = registration.Headers.GetValues("Set-Cookie").Single().Split(';', 2)[0];
 
             using var purchaseRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/commerce/purchases/{slug}");
+            using var concurrentRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/commerce/purchases/{slug}");
             purchaseRequest.Headers.Add("Cookie", cookie);
-            var purchaseResponse = await client.SendAsync(purchaseRequest);
-            Assert.Equal(HttpStatusCode.Created, purchaseResponse.StatusCode);
+            concurrentRequest.Headers.Add("Cookie", cookie);
+            var responses = await Task.WhenAll(client.SendAsync(purchaseRequest), client.SendAsync(concurrentRequest));
+            using var purchaseResponse = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+            using var conflictResponse = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
             using var purchaseJson = System.Text.Json.JsonDocument.Parse(await purchaseResponse.Content.ReadAsStringAsync());
             Assert.Equal("simulation-only", purchaseJson.RootElement.GetProperty("paymentStatus").GetString());
             Assert.True(purchaseJson.RootElement.GetProperty("isSimulation").GetBoolean());
@@ -1101,4 +1112,26 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
     private sealed record CsrfTokenResponse(string RequestToken);
 
     private sealed record ServiceInfo(string Name, string Status);
+    private sealed class ConcurrentEntitlementInsert : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _bothRequests = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _inserts;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context?.ChangeTracker.Entries<CommerceEntitlement>()
+                .Any(entry => entry.State == EntityState.Added) == true)
+            {
+                if (Interlocked.Increment(ref _inserts) == 2)
+                    _bothRequests.TrySetResult();
+                await _bothRequests.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
 }

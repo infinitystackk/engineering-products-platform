@@ -16,6 +16,16 @@ kubelogin convert-kubeconfig -l azurecli
 kube=(kubectl --request-timeout=12s --namespace "$namespace")
 "${kube[@]}" get services -o name >/dev/null
 
+artifact_storage_account() {
+  local expected="${TF_VAR_name_prefix}artifacts"
+  [[ "$expected" =~ ^[a-z0-9]{3,24}$ ]] || return 1
+  az storage account show -g "$TF_VAR_resource_group" -n "$expected" --only-show-errors -o json |
+    jq -er --arg expected "$expected" '
+      select(.name == $expected and .publicNetworkAccess == "Disabled"
+        and .allowBlobPublicAccess == false and .allowSharedKeyAccess == false)
+      | .name'
+}
+
 case "$PUBLISH_OPERATION" in
   verify-aks-runner)
     dns_private() {
@@ -48,7 +58,15 @@ PYTHON
     timeout 12 openssl s_client -starttls postgres -connect "$postgres:5432" \
       -servername "$postgres" -verify_hostname "$postgres" -verify_return_error -brief \
       </dev/null >/dev/null 2>&1
-    echo 'Private AKS API, Entra namespace access, ACR HTTPS, private Key Vault DNS/HTTPS and PostgreSQL TLS verified from the runner.'
+    storage="$(artifact_storage_account)"
+    host="$storage.blob.core.windows.net"
+    dns_private "$host"
+    case "$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+      "https://$host/?comp=list")" in
+      401|403) ;;
+      *) echo 'Private artifact storage did not reject an anonymous request.' >&2; exit 1 ;;
+    esac
+    echo 'Private AKS API, Entra namespace access, ACR HTTPS, private Key Vault and Blob HTTPS, and PostgreSQL TLS verified from the runner.'
     exit 0 ;;
   configure-aks-tls)
     [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
@@ -147,8 +165,9 @@ for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_INGRESS_CLASS" "$AKS_TLS_SECR
   [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
 done
 api_identity="$(identity api)"
+artifact_account="$(artifact_storage_account)" || { echo 'Expected an existing private artifact account with Shared Key disabled.' >&2; exit 1; }
 helm upgrade --install marketplace infrastructure/helm/marketplace -n "$namespace" \
   --set-string "registry=$registry,digests.api=$api,digests.web=$web" \
-  --set-string "api.clientId=$api_identity,api.vaultName=$TF_VAR_name_prefix-api-kv,api.tenantId=$tenant" \
+  --set-string "api.clientId=$api_identity,api.vaultName=$TF_VAR_name_prefix-api-kv,api.tenantId=$tenant,api.artifactStorageAccount=$artifact_account" \
   --set-string "ingress.className=$AKS_INGRESS_CLASS,ingress.webHost=$AKS_WEB_HOST,ingress.apiHost=$AKS_API_HOST,ingress.tlsSecret=$AKS_TLS_SECRET" \
   --atomic --timeout 10m

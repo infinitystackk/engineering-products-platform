@@ -2,7 +2,7 @@
 
 ## Foundation recovery
 
-Repair the existing artifact Blob service in place after approval. Enable versioning and both 30-day delete retention policies. Leave the Terraform backend and import mappings intact. Independently review drift with the existing **Azure production application deployment** workflow on protected main. Use `operation=plan-foundation-refresh`, leave all other inputs blank, and bind `AZURE_FOUNDATION_RECOVERY_SHA` to the specifically approved main commit. The operation checks the exact serial-4 snapshot before and after the read-only plan, uses a temporary local state copy, and prints only Terraform addresses, actions and changed attribute names. It never persists a refresh. Review that evidence before authorizing a separate state operation or a fresh eleven-import plan. Provisioning AKS and PostgreSQL, database migration and public DNS remain separate.
+The existing artifact Blob service now has all three required protections in Azure. Do not reapply them. Preserve the backend and reviewed mappings. Use the existing **Azure production application deployment** workflow on protected main. Set `AZURE_FOUNDATION_RECOVERY_SHA` to the specifically approved main commit, choose `operation=plan-foundation-imports`, and leave all other inputs blank or at defaults. Its exact-snapshot check, eleven-import allowlist and zero-mutation conditions still apply. If drift still blocks the import-only plan, use `operation=plan-foundation-refresh` with separate workflow approval to review the state differences and output action without persisting them. Then review any proposed refresh persistence against the exact serial-4 baseline. Provisioning, database migration and public DNS remain separate.
 
 ## First product launch gate
 
