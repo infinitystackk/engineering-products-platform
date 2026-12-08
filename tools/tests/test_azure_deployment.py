@@ -198,6 +198,34 @@ esac
             with self.assertRaises(ValueError):
                 guard["check"]({"resource_changes": changes[:-1]}, expected)
 
+    def test_refresh_review_reports_drift_but_rejects_mutating_plans(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        drift = {"address": "azurerm_subnet.workload", "change": {
+            "actions": ["update"], "before": {"service_endpoints": ["old-private-value"]},
+            "after": {"service_endpoints": []},
+        }}
+        plan = {"complete": True, "resource_drift": [drift]}
+        output = io.StringIO()
+        with redirect_stdout(output):
+            guard["review_refresh"](plan)
+        lines = output.getvalue().splitlines()
+        self.assertEqual(json.loads(lines[0])["changed_attributes"], ["service_endpoints"])
+        self.assertNotIn("old-private-value", output.getvalue())
+        self.assertIn("State was not written", lines[1])
+        for bad in ({"complete": False}, {"resource_changes": [drift]},
+                    {"resource_changes": [{"change": {"actions": ["no-op"], "importing": {}}}]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                guard["review_refresh"](plan | bad)
+
+    def test_refresh_review_routes_only_to_the_isolated_recovery_job(self):
+        workflow = (REPO / ".github/workflows/azure-production-deploy.yml").read_text()
+        self.assertIn("inputs.operation != 'plan-foundation-refresh'", workflow)
+        self.assertIn("inputs.operation == 'plan-foundation-refresh'", workflow)
+        script = (REPO / "scripts/azure/plan-foundation-imports.sh").read_text()
+        self.assertIn("plan_options=(-refresh-only)", script)
+        self.assertIn('review-refresh "$work/plan.json"\n  exit 0', script)
+        self.assertIn('[[ "$operation" == persist-foundation-imports ]] || exit 0', script)
+
     def test_snapshot_version_is_optional_but_must_agree_when_reported(self):
         verifier = runpy.run_path(str(REPO / "scripts/azure/verify-foundation-snapshot.py"))
         version = verifier["observed_version"]

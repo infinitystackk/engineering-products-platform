@@ -1,5 +1,9 @@
 # Next Task
 
+## Foundation recovery
+
+Repair the existing artifact Blob service in place after approval. Enable versioning and both 30-day delete retention policies. Leave the Terraform backend and import mappings intact. Independently review drift with the existing **Azure production application deployment** workflow on protected main. Use `operation=plan-foundation-refresh`, leave all other inputs blank, and bind `AZURE_FOUNDATION_RECOVERY_SHA` to the specifically approved main commit. The operation checks the exact serial-4 snapshot before and after the read-only plan, uses a temporary local state copy, and prints only Terraform addresses, actions and changed attribute names. It never persists a refresh. Review that evidence before authorizing a separate state operation or a fresh eleven-import plan. Provisioning AKS and PostgreSQL, database migration and public DNS remain separate.
+
 ## First product launch gate
 
 Review the exact 1.0.1 candidate and move it through the existing protected PR. Prepare an authorized isolated Azure dev environment with a private runner, scoped plan and apply identities, and approved bootstrap and state bindings. Manually select **Azure infrastructure reviewed release** with `operation=plan`, `target=dev`, `stack=foundation` and blank apply fields after approving that run separately. Review its exact receipt before authorizing an Apply. Use the sandbox evidence matrix in [OPERATIONS.md](products/infrastructure-automation/OPERATIONS.md) to validate provider and service behavior before commercial listing.

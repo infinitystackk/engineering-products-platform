@@ -4,7 +4,7 @@ umask 077
 
 operation="${PUBLISH_OPERATION:-plan-foundation-imports}"
 case "$operation" in
-  plan-foundation-imports) ;;
+  plan-foundation-imports|plan-foundation-refresh) ;;
   persist-foundation-imports)
     [[ "${REVIEWED_PLAN_SHA256:-}" =~ ^[a-f0-9]{64}$ &&
        "${APPROVED_IMPORT_PLAN_SHA256:-}" == "$REVIEWED_PLAN_SHA256" &&
@@ -32,8 +32,10 @@ verify_snapshot
 source_root=infrastructure/terraform/azure
 cp -R "$source_root/foundation" "$source_root/modules" "$work/"
 root="$work/foundation"
-cp -- "$review" "$root/reviewed-imports.tf"
-printf '%s\n' 'locals { recovery_resource_group_id = data.azurerm_resource_group.deployment.id }' >> "$root/reviewed-imports.tf"
+if [[ "$operation" != plan-foundation-refresh ]]; then
+  cp -- "$review" "$root/reviewed-imports.tf"
+  printf '%s\n' 'locals { recovery_resource_group_id = data.azurerm_resource_group.deployment.id }' >> "$root/reviewed-imports.tf"
+fi
 backend=()
 if [[ "$operation" == persist-foundation-imports ]]; then
   unset ARM_ACCESS_KEY ARM_SAS_TOKEN
@@ -61,14 +63,23 @@ if ! terraform -chdir="$root" init -input=false -lockfile=readonly ${backend[@]+
   echo 'Could not initialize the isolated Terraform copy. Raw diagnostics withheld.'
   exit 1
 fi
-targets=()
-while IFS= read -r address; do targets+=("-target=$address"); done < <(sed -n 's/^  to = //p' "$review")
-[[ "${#targets[@]}" == 11 ]]
-if ! terraform -chdir="$root" plan -input=false -lock-timeout=30s -out="$work/plan" "${targets[@]}" >"$work/plan.log" 2>&1; then
-  echo 'Terraform could not generate an import plan. Raw diagnostics withheld.'
+plan_options=()
+if [[ "$operation" == plan-foundation-refresh ]]; then
+  plan_options=(-refresh-only)
+else
+  while IFS= read -r address; do plan_options+=("-target=$address"); done < <(sed -n 's/^  to = //p' "$review")
+  [[ "${#plan_options[@]}" == 11 ]]
+fi
+if ! terraform -chdir="$root" plan -input=false -lock-timeout=30s -out="$work/plan" "${plan_options[@]}" >"$work/plan.log" 2>&1; then
+  echo 'Terraform could not generate the foundation review plan. Raw diagnostics withheld.'
   exit 1
 fi
 terraform -chdir="$root" show -json "$work/plan" >"$work/plan.json" 2>"$work/show.log"
+if [[ "$operation" == plan-foundation-refresh ]]; then
+  verify_snapshot
+  python3 scripts/azure/check-foundation-import-plan.py review-refresh "$work/plan.json"
+  exit 0
+fi
 scope="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$TF_VAR_resource_group"
 python3 scripts/azure/check-foundation-import-plan.py "$work/plan.json" "$review" "$scope"
 verify_snapshot
