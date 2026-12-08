@@ -77,6 +77,25 @@ def check(plan, expected):
         print(f"Verified import: {address}")
 
 
+def review_refresh(plan):
+    """Report state drift without exposing before/after values or permitting mutations."""
+    if plan.get("errored") or plan.get("deferred_changes") or plan.get("complete") is not True:
+        raise ValueError("Terraform did not produce a complete refresh-only plan")
+    for resource in plan.get("resource_changes", []):
+        change = resource["change"]
+        if (change.get("importing") is not None or resource.get("previous_address")
+                or resource.get("deposed") or (change["actions"] != ["no-op"]
+                and not (change["actions"] == ["read"] and resource["mode"] == "data"))):
+            raise ValueError("Refresh review contains an unexpected planned resource action")
+    drift = plan.get("resource_drift", [])
+    for resource in drift:
+        print(json.dumps(diagnostic(resource, "refresh_drift")))
+    changed_outputs = sum(output.get("actions") != ["no-op"]
+                          for output in plan.get("output_changes", {}).values())
+    print(f"Refresh review only: {len(drift)} resource drift entries; "
+          f"{changed_outputs} output changes. State was not written.")
+
+
 def verify_state(state, expected):
     if state["lineage"] != "823bcc64-360c-83fd-a5ed-08788892e450" or state["serial"] <= 4:
         raise ValueError("Post-import state has unexpected lineage or serial")
@@ -99,6 +118,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "verify-state":
             verify_state(json.loads(Path(sys.argv[2]).read_text()), mappings(Path(sys.argv[3]), sys.argv[4]))
+        elif sys.argv[1] == "review-refresh":
+            review_refresh(json.loads(Path(sys.argv[2]).read_text()))
         else:
             check(json.loads(Path(sys.argv[1]).read_text()), mappings(Path(sys.argv[2]), sys.argv[3]))
     except ValueError as error:

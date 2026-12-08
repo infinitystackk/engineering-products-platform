@@ -7,7 +7,7 @@ on:
       operation:
         description: Publish images, inspect foundation recovery, or review/apply one application stack
         type: choice
-        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery, plan-foundation-imports, persist-foundation-imports, plan-aks-foundation, apply-aks-foundation]
+        options: [publish, plan-migration, apply-migration, plan-release, apply-release, inspect-foundation-recovery, plan-foundation-refresh, plan-foundation-imports, persist-foundation-imports, plan-aks-foundation, apply-aks-foundation]
         required: true
       candidate_run:
         description: Successful image publication run ID for this exact main commit
@@ -108,7 +108,7 @@ jobs:
           retention-days: 2
 
   production:
-    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-imports' && inputs.operation != 'persist-foundation-imports' && inputs.operation != 'plan-aks-foundation' && inputs.operation != 'apply-aks-foundation' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-refresh' && inputs.operation != 'plan-foundation-imports' && inputs.operation != 'persist-foundation-imports' && inputs.operation != 'plan-aks-foundation' && inputs.operation != 'apply-aks-foundation' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
@@ -218,7 +218,7 @@ jobs:
         run: bash scripts/azure/publish-images.sh record
 
   foundation-recovery:
-    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports' || inputs.operation == 'plan-aks-foundation' || inputs.operation == 'apply-aks-foundation')
+    if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-refresh' || inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports' || inputs.operation == 'plan-aks-foundation' || inputs.operation == 'apply-aks-foundation')
     runs-on: [self-hosted, macOS, azure-terraform]
     environment: production
     timeout-minutes: 10
@@ -340,8 +340,8 @@ jobs:
         with:
           terraform_version: 1.11.4
           terraform_wrapper: false
-      - name: Review or persist the eleven exact imports
-        if: inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports'
+      - name: Review foundation refresh or reconcile exact imports
+        if: inputs.operation == 'plan-foundation-refresh' || inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports'
         env:
           APPROVED_IMPORT_PLAN_SHA256: ${{ vars.AZURE_APPROVED_IMPORT_PLAN_SHA256 }}
           REVIEWED_PLAN_SHA256: ${{ inputs.reviewed_plan_sha256 }}
