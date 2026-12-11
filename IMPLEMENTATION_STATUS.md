@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Configurable production OIDC — 2026-12-11
+
+The API now has an opt-in generic OpenID Connect authorization-code flow with PKCE, fixed HTTPS callback configuration, issuer and audience validation, state/nonce handling from the OIDC middleware, and a short-lived protected external cookie. Account provisioning requires a verified email and stable issuer/subject; it does not link an existing local account by email. The callback issues the existing short-lived local JWT session cookie and clears the temporary cookie. The identity endpoints retain backend authorization and local return paths are validated. Configuration and IdP registration requirements are documented in `docs/security/IDENTITY_OIDC_RBAC.md`; no provider or tenant was selected and no secrets are committed.
+
+Settings and callback tests now cover session issuance from an authenticated temporary identity, secure session-cookie attributes, open-redirect rejection, malformed/expired temporary cookies, and the disabled route. API build/test execution remains unverified because this clean worktree lacks restored NuGet assets and the available .NET 11 SDK cannot target the repository's .NET 10 projects. No real IdP token-signature/callback exchange or production session lifecycle has been exercised. Provider-specific logout, recovery, MFA, session revocation, and the owner-supplied IdP registration remain follow-up work.
+
 ## Sandbox payment protocol coverage — 2026-12-11
 
 The existing Stripe Checkout integration remains test-mode-only and already validates signed webhooks, event idempotency, async checkout results, refund reconciliation, entitlement changes, and the 1% listing / 5% platform fee defaults. This change adds focused regression coverage for integer minor-unit half-up fee rounding, invalid fee inputs, rejection of correctly signed live-mode webhook events, and the five-minute signature window. `docs/commerce/SANDBOX_PAYMENT_OPERATIONS.md` records safe test-mode setup and external provider onboarding requirements; `README.md` now distinguishes the working test-mode path from live commerce and production launch readiness.

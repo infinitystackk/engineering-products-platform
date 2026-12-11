@@ -112,7 +112,7 @@ public static partial class IdentityEndpoints
     private static async Task<IResult> CompleteOidcSignInAsync(
         string? returnUrl,
         HttpContext context,
-        OidcAccountService accounts,
+        IOidcAccountService accounts,
         JwtSessionIssuer sessions,
         CancellationToken cancellationToken)
     {

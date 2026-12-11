@@ -6,7 +6,12 @@ using Npgsql;
 
 namespace EngineeringProducts.Api.Identity.Application;
 
-public sealed class OidcAccountService(PlatformDbContext db)
+public interface IOidcAccountService
+{
+    Task<PlatformUser> FindOrProvisionAsync(ClaimsPrincipal principal, CancellationToken cancellationToken);
+}
+
+public sealed class OidcAccountService(PlatformDbContext db) : IOidcAccountService
 {
     public async Task<PlatformUser> FindOrProvisionAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {

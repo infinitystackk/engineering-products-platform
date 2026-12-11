@@ -98,7 +98,7 @@ builder.Services.AddSingleton<ProductPackageInspectionOptions>();
 builder.Services.AddSingleton<ProductPackageInspector>();
 builder.Services.AddSingleton<IClamAvScanner, ClamAvScanner>();
 builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
-builder.Services.AddScoped<OidcAccountService>();
+builder.Services.AddScoped<IOidcAccountService, OidcAccountService>();
 var jwtSessionIssuer = new JwtSessionIssuer(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(jwtSessionIssuer);
 var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
