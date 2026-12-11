@@ -2,6 +2,7 @@ using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Catalogue.Api;
 using EngineeringProducts.Api.Catalogue.Application;
 using EngineeringProducts.Api.Products.Factory;
+using EngineeringProducts.Api.Products.Application;
 using EngineeringProducts.Api.Products.Api;
 using EngineeringProducts.Api.Health;
 using EngineeringProducts.Api.DevOps.Api;
@@ -14,6 +15,8 @@ using EngineeringProducts.Api.ProductFactory.Api;
 using EngineeringProducts.Api.ProductFactory.Application;
 using EngineeringProducts.Api.Commerce.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +47,7 @@ if (args is ["--migrate-database"])
 var builder = WebApplication.CreateBuilder(args);
 var hostedPreview = HostedMarketplacePreview.Enabled(builder.Environment, builder.Configuration);
 var sandboxCommerce = SandboxCommerceEndpoints.Enabled(builder.Environment, builder.Configuration);
+var oidcIdentitySettings = OidcIdentitySettings.Read(builder.Configuration);
 if (sandboxCommerce)
 {
     if (builder.Environment.IsEnvironment("MarketplaceSandbox") &&
@@ -92,10 +96,12 @@ builder.Services.AddHttpClient<IPublicIssueResearchSource, GitHubIssueResearchSo
     client.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddSingleton<ProductPackageInspectionOptions>();
 builder.Services.AddSingleton<ProductPackageInspector>();
+builder.Services.AddSingleton<IClamAvScanner, ClamAvScanner>();
 builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
+builder.Services.AddScoped<IOidcAccountService, OidcAccountService>();
 var jwtSessionIssuer = new JwtSessionIssuer(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(jwtSessionIssuer);
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
@@ -110,6 +116,54 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             }
         };
     });
+if (oidcIdentitySettings is not null)
+{
+    authentication
+        .AddCookie(OidcIdentitySettings.ExternalCookieScheme, options =>
+        {
+            options.Cookie.Name = "engineering_platform_oidc";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.Path = "/api/identity/oidc";
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+            options.SlidingExpiration = false;
+        })
+        .AddOpenIdConnect(OidcIdentitySettings.Scheme, options =>
+        {
+            options.SignInScheme = OidcIdentitySettings.ExternalCookieScheme;
+            options.Authority = oidcIdentitySettings.Authority;
+            options.ClientId = oidcIdentitySettings.ClientId;
+            options.ClientSecret = oidcIdentitySettings.ClientSecret;
+            options.CallbackPath = oidcIdentitySettings.CallbackPath;
+            options.RequireHttpsMetadata = true;
+            options.ResponseType = "code";
+            options.UsePkce = true;
+            options.SaveTokens = false;
+            options.GetClaimsFromUserInfoEndpoint = true;
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters.ValidateIssuer = true;
+            options.TokenValidationParameters.ValidateAudience = true;
+            options.TokenValidationParameters.NameClaimType = "name";
+            options.Events.OnRedirectToIdentityProvider = context =>
+            {
+                context.ProtocolMessage.RedirectUri = oidcIdentitySettings.RedirectUri;
+                return Task.CompletedTask;
+            };
+            options.Scope.Clear();
+            options.Scope.Add("openid");
+            options.Scope.Add("profile");
+            options.Scope.Add("email");
+            options.Events.OnTokenValidated = context =>
+            {
+                if (context.Principal?.Identity is System.Security.Claims.ClaimsIdentity identity && !string.IsNullOrWhiteSpace(context.SecurityToken.Issuer))
+                    identity.AddClaim(new System.Security.Claims.Claim("epp_oidc_issuer", context.SecurityToken.Issuer));
+                else
+                    context.Fail("The validated identity did not include an issuer.");
+                return Task.CompletedTask;
+            };
+        });
+}
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("TenantAdmin", policy => policy.RequireRole("tenant-admin")));
 builder.Services.AddRateLimiter(options =>
@@ -234,7 +288,7 @@ app.MapProductFactoryEndpoints();
 app.MapProductFactoryWorkflowEndpoints();
 app.MapDevOpsEndpoints();
 app.MapInfrastructureEndpoints();
-app.MapIdentityEndpoints(builder.Environment, sandboxCommerce || hostedPreview);
+app.MapIdentityEndpoints(builder.Environment, sandboxCommerce || hostedPreview, oidcIdentitySettings is not null);
 app.MapWorkspaceEndpoints();
 
 app.Run();

@@ -1,16 +1,48 @@
 # Next Task
 
+## Production launch execution update — 2026-12-11
+
+### Latest execution state — 2026-12-12
+
+Protected `origin/main` is `514e3166cffd123f1b698e97085d24d0f1411111`. Continue in the existing `codex/marketplace-production-e2e` worktree; do not create another branch. The local branch contains sandbox payment, OIDC, and ClamAV work that is not present in the protected-main tree, plus uncommitted changes adapting production and AKS workflows to the existing Mac runner. The changes are local and uncommitted. Do not push, open/update a PR, or dispatch workflows until the owner explicitly authorizes the exact operation and its workflow triggers.
+
+Use only `engineering-products-mac`; do not create or provision any additional runner or VM and do not use `azure-aks-private`. The existing Mac registration must be migrated manually to this repository before it can accept jobs. Its current tool inventory lacks Docker/Buildx and a running engine, which blocks image build/test/push/rollback. Azure currently has no AKS cluster, so private AKS and PostgreSQL reachability are not available. Blob protections are already verified and resolved; do not repeat the repair. Approved DuckDNS names are `engineering-products.duckdns.org` and `api-engineering-products.duckdns.org`.
+
+Existing focused browser, ClamAV harness, Terraform validation, and package evidence is recorded in `IMPLEMENTATION_STATUS.md`; reuse it. Full .NET API verification remains blocked by NuGet delivery and a .NET 10 SDK/runtime environment. Do not claim a production launch without a deployed application and external HTTPS buyer/seller acceptance. No GitHub Actions, Terraform/state, migration, infrastructure deployment, DNS, or payment operation has been started.
+
+Local workflow YAML and shell parsing, diff whitespace, Helm chart lint/render, and a stubbed short-lived ACR login helper check passed for the prepared changes. These checks do not prove runner registration, Docker availability, private AKS access, an Azure deployment, or public buyer/seller acceptance.
+
+## Previous execution notes
+
+The following prior notes are historical context; latest constraints and state above take precedence.
+
+The local ClamAV protocol fix and updated execution evidence are currently uncommitted. Focused browser fixture tests and a real local ClamAV daemon harness passed; full .NET API tests remain blocked by NuGet CDN timeouts. Azure Terraform roots validated locally without a backend or state access, while the legacy AWS marketplace root has validation errors. Current exact evidence and limits are recorded in `IMPLEMENTATION_STATUS.md` and `docs/PRODUCTION_LAUNCH_PREREQUISITES.md`.
+
+Next: restore working NuGet package delivery, run the .NET 10 API suite and integrated PostgreSQL-backed seller-to-publication/payment tests, then inspect the full diff and commit the local changes. Do not push/open a PR or trigger Actions until explicit authorization. Production deployment remains blocked on online production runners, confirmed hostnames/DNS, provider OIDC registration, approved infrastructure plans/applies, and separate migration/DNS/payment approvals. Never describe the site as live without external HTTPS acceptance evidence.
+
+## OIDC provider configuration and acceptance
+
+After selecting an identity provider and public API hostname, register the exact HTTPS callback URL from `docs/security/IDENTITY_OIDC_RBAC.md`, then configure `Authentication__Oidc__Authority`, `ClientId`, `ClientSecret`, `RedirectUri`, and `CallbackPath` through the production secret/configuration store. Run the OIDC settings and callback tests in a .NET 10 environment, then perform provider-backed token-validation/sign-in/logout and authorization acceptance. Do not put client secrets in Git or chat. Provider-wide logout, recovery, MFA, and session revocation are not implemented.
+
+## Browser and API acceptance
+
+Restore the Playwright Chromium runtime, then rerun `npm run test:e2e` and the existing isolated seller-publication browser acceptance. Run the full API test project in a .NET 10 environment with its PostgreSQL test service. Capture results for seller upload/scan, independent approval, unauthorized publication/download, sandbox checkout/webhook idempotency, entitlement, and package SHA-256. Do not substitute a live production payment or publish malware fixtures.
+
+## Sandbox payment regression validation
+
+Run `dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --filter FullyQualifiedName~SandboxPaymentProtocolTests` in a .NET 10 environment after NuGet restore. The local SDK is .NET 11 and NuGet restore stalled before package output; no result is claimed. Keep Stripe test keys only in a sandbox secret store, and do not enable live payment mode without separate owner approval.
+
 ## Foundation recovery
 
-The existing artifact Blob service now has all three required protections. The latest guarded import plan no longer proposed a storage update, but still rejected refresh drift. Restore the repository-scoped `engineering-products-mac` runner for the active repository with label `azure-terraform`. Approve the exact protected-main `AZURE_FOUNDATION_RECOVERY_SHA` binding, then manually choose `operation=plan-foundation-refresh` in **Azure production application deployment** and leave all other inputs at their defaults. Review the drift classifications, output status and exact snapshot-bound fingerprint before proposing any state write. Keep the exact eleven-import and zero-mutation checks. Provisioning, database migration and public DNS remain separate.
+The existing artifact Blob service has versioning and both required 30-day soft-delete protections; this is resolved and must not be repeated. Any future refresh or import review remains read-only until separately authorized. Restore the existing repository-scoped `engineering-products-mac` registration first; do not provision another runner. Preserve the exact eleven-import and zero-mutation checks. State persistence, provisioning, database migration and public DNS remain separately gated.
 
 ## First product launch gate
 
-Review the exact 1.0.1 candidate and move it through the existing protected PR. Prepare an authorized isolated Azure dev environment with a private runner, scoped plan and apply identities, and approved bootstrap and state bindings. Manually select **Azure infrastructure reviewed release** with `operation=plan`, `target=dev`, `stack=foundation` and blank apply fields after approving that run separately. Review its exact receipt before authorizing an Apply. Use the sandbox evidence matrix in [OPERATIONS.md](products/infrastructure-automation/OPERATIONS.md) to validate provider and service behavior before commercial listing.
+Review the exact 1.0.1 candidate through its existing protected PR. For any authorized isolated Azure dev environment, use the existing Mac runner only if its approved network route and identity are suitable; do not provision another runner. Keep plan/apply identities, bootstrap and state bindings scoped. A plan or Apply run still needs the exact separate authorization and receipt review. Use the sandbox evidence matrix in [OPERATIONS.md](products/infrastructure-automation/OPERATIONS.md) before commercial listing.
 
 ## Azure Infrastructure Automation release gates
 
-Review the local candidate and obtain separate authorization to update the draft PR. Before any commercial release, agree the supported Azure service scope and authorize an isolated Azure subscription or resource group, private runner connectivity, and scoped bootstrap and pipeline identities. Use the [customer pipeline runbook](products/infrastructure-automation/azure/pipelines/README.md) to validate the planned deployment and recovery paths against the sandbox. Hosted OIDC, Azure backend access, provider capacity and permissions, Azure DevOps approvals and Azure runtime behavior require live evidence. Keep actual sales disabled until the release and pricing are approved.
+Review the local candidate through its protected PR. Before any commercial release, agree the supported Azure service scope and authorize an isolated Azure subscription or resource group, existing-Mac runner connectivity where supported, and scoped bootstrap and pipeline identities. Use the [customer pipeline runbook](products/infrastructure-automation/azure/pipelines/README.md) to validate the planned deployment and recovery paths against the sandbox. Hosted OIDC, Azure backend access, provider capacity and permissions, Azure DevOps approvals and Azure runtime behavior require live evidence. Keep actual sales disabled until the release and pricing are approved.
 
 Active mission: build the complete Engineering Products Platform per the master prompt and [implementation checklist](docs/MASTER_IMPLEMENTATION_CHECKLIST.md). Maintain working local behavior across milestones; a sample UI or roadmap is not a completed product.
 
@@ -233,7 +265,7 @@ The Mac runner is working. Azure Login reached subscription discovery and return
 
 For a retry use **Actions → Azure infrastructure only → Run workflow** on `main`, with `preflight` and `foundation` selected and all optional inputs empty. Re-run jobs reuses the existing dispatch and is rejected.
 
-The fresh preflight verified OIDC, the enabled subscription, and the Contributor assignee. The existing backend blocks planning because Blob versioning is disabled. In Azure Portal, open **Storage accounts → tfstaterk → Data management → Data protection** and review enabling Blob versioning. Configure the twelve approved repository variables before the first foundation plan.
+Historical note: an earlier preflight reported Blob versioning disabled on the existing state backend. A later preflight reported it enabled. Do not repeat this storage operation without a fresh, separately authorized read-only finding. Configure or verify any missing repository variables only through authorized repository settings.
 
 Blob versioning is now enabled. Correct `AZURE_DATABASE_SKU` to the approved AzureRM tier-prefixed SKU and `AZURE_MONTHLY_BUDGET` to a positive number in the subscription billing currency. Review the current West India provider evidence before planning. Keep the approved CIDRs, backend and OIDC configuration in place.
 
@@ -267,12 +299,12 @@ Before planning, verify node SKU availability and quota, and review the node sub
 
 Plan, review and apply foundation separately. Verify PostgreSQL and its private DNS from the cluster, seed the scoped Key Vault references through the existing approved process, and verify the two pinned image signatures, provenance and executable platform before migration. Deploy the migration chart and record Job completion before deploying the application chart. Then verify rolled-out replicas and external TLS, frontend content, and API readiness. The charts and foundation configuration are prepared; approved AKS workflow operations and live tests still need implementation.
 
-### AKS workflow inputs and private runner
+### AKS workflow inputs and existing Mac runner
 
 - **Azure production application deployment**, protected `main`, `operation=plan-foundation-imports`, every other field blank and migration review unchecked. Keep the commit-specific recovery pin. Expect exactly 11 imports and zero mutations. Any changed attributes stop the process. The AKS root variables remain optional for this isolated targeted plan.
-- **Azure AKS production release**, protected `main`. Its private stages require a dedicated self-hosted Linux x64 runner labeled `azure-aks-private` inside the VNet or on a routed private network with private DNS resolution. Install Azure CLI, kubectl, kubelogin, Helm, Docker and OpenSSL. The runner must obtain only Entra user kubeconfig and use the cluster private FQDN. Provision the `marketplace` namespace and narrowly scoped deploy permissions through an approved administrative path; do not use admin kubeconfig. The private workflow requires the standard production guard and an exact protected-main pin in `AKS_RELEASE_APPROVED_SHA`.
+- **Azure AKS production release**, protected `main`. All jobs use the existing `engineering-products-mac` runner. The repository currently has no AKS cluster, so no private connection can be tested. If a future cluster's private endpoint is unreachable from the existing Mac, inspect existing approved network paths and propose the smallest secure change; do not add a runner or VM. Keep Entra user kubeconfig, private FQDN, namespace-scoped deployment access, the production guard, and exact protected-main pin in `AKS_RELEASE_APPROVED_SHA`.
 - `verify-aks-network` reads the VNet, subnet ranges and peerings. Set `AKS_NODE_CIDR`, `AKS_SERVICE_CIDR`, `AKS_POD_CIDR`, and reviewed `AKS_CONNECTED_CIDRS` (JSON array of connected networks outside the reported peerings). The node SKU is `Standard_D4s_v5`, the minimum four vCPUs per system node. Do not schedule zonal nodes in Central India zones 1 or 3 under the current subscription restriction. Confirm CPU quota and actual capacity before Apply. Azure listed USD 0.202 per Linux node-hour, about USD 295/month for two nodes at 730 hours, before cluster management, storage, logging, networking and PostgreSQL.
-- After separately approved infrastructure provisioning, run `verify-aks-runner` and `verify-aks-images`, leaving migration review unchecked. They check the private endpoint and the publication run's signed Linux amd64 images. The release pins run `46467002574` and verifies its source commit and both exact digests.
+- After separately approved infrastructure provisioning, run `verify-aks-runner` from the existing Mac runner and `verify-aks-images`, leaving migration review unchecked. These checks verify the private endpoint and the approved publication's signed Linux amd64 images. Run `46467002574` predates the ClamAV source and is not a production candidate; publish a new candidate from the integrated protected-main commit before any release.
 - Run `migrate-aks` with migration review checked only after private PostgreSQL, recovery evidence, scoped credentials and database compatibility have been verified. The Helm Job waits for completion, fails with zero automatic retries, and retains failure evidence. Investigate a failed Job before approving another migration.
 - With migration complete, deploy using `deploy-aks`. The workflow verifies Job completion and the exact API image, then waits for the Helm release. Set reviewed `AKS_WEB_HOST`, `AKS_API_HOST`, `AKS_INGRESS_CLASS`, and `AKS_TLS_SECRET`. The approved cluster operator must install the ingress controller, provision the public DNS records after its IP is allocated, and issue the matching certificate using the accepted certificate integration.
 - Run `verify-aks-dns-tls` and `verify-aks-external` with migration review unchecked. The former checks DNS resolution and the configured certificate. The latter verifies TLS using standard trust, the public API readiness response, and real storefront catalogue data through the frontend proxy.
@@ -296,27 +328,15 @@ For Helm rollback, review the prior Helm revision and the current database schem
 
 Azure reports that the existing `apps` subnet is delegated to Container Apps and has no NSG attachment. AKS uses its own subnet. The legacy apps NSG is preserved with a new standalone Terraform address, `azurerm_network_security_group.legacy_apps`, pointing to exactly the same Azure ID. The other ten import addresses are unchanged. The guard still rejects changes to any existing association.
 
-Azure reported that `engprodartifacts` has blob soft delete disabled, with no container retention or enabled versioning reported. Terraform requires versioning and 30 days of blob and container retention. This is a real configuration mismatch. Obtain separate approval for an in-place hardening operation targeting only the artifact storage account before attempting the import again. Do not lower Terraform protections, change the state storage account, or combine hardening with imports. The diagnostic plan must still identify any other remaining drift. The Key Vault role assignments retain the explicit ServicePrincipal type. A redundant create-time provider option that is not returned on import has been removed.
+Historical note: an earlier refresh reported missing artifact Blob protections. Later read-only ARM verification confirmed versioning and 30-day blob/container soft-delete retention, and the guarded import plan no longer proposed a storage update. Do not rerun or repeat the storage repair. The Key Vault role assignments retain the explicit ServicePrincipal type. A redundant create-time provider option that is not returned on import has been removed.
 
 The AKS control-plane identity `engprod-aks-control` needs Network Contributor only on `/subscriptions/<subscription-id>/resourceGroups/engineerings-product-platform-rg/providers/Microsoft.Network/virtualNetworks/engprod-vnet/subnets/aks`. The deployment identity's existing conditional delegation excludes Network Contributor. An authorized administrator must establish a narrowly conditioned delegation for that role and target scope before Terraform can create the assignment, or approve an independently reviewed bootstrap that creates the subnet and identity and grants the assignment at that exact subnet scope. Keep the cluster API private.
 
-The private runner stage now checks private AKS DNS and authenticated namespace access, ACR HTTPS, private Key Vault DNS and HTTPS, and verified PostgreSQL TLS. The migration and app probes remain necessary to establish pod identity and database authentication.
+The existing-Mac runner stage checks private AKS DNS and authenticated namespace access, ACR HTTPS, private Key Vault DNS and HTTPS, and verified PostgreSQL TLS. The migration and app probes remain necessary to establish pod identity and database authentication.
 
 For TLS, install the reviewed ingress controller and cert-manager, then establish a Ready ACME DNS-01 ClusterIssuer using scoped DNS credentials or workload identity. Set `AKS_TLS_CLUSTER_ISSUER` to its name. Manually run `configure-aks-tls` under the production gate before `deploy-aks`, migration review unchecked. It creates a certificate request for exactly the approved API and storefront names and waits for readiness. Configure public DNS records to the actual ingress address through the authorized DNS owner. Verify DNS/TLS and then external HTTPS after the release. No unauthenticated DNS or certificate mutation is performed by this repository.
 
-After separate approval, an Azure operator can apply the reviewed artifact-only protection change:
-
-```bash
-az storage account blob-service-properties update \
-  --resource-group engineerings-product-platform-rg \
-  --account-name engprodartifacts \
-  --enable-versioning true \
-  --enable-delete-retention true --delete-retention-days 30 \
-  --enable-container-delete-retention true --container-delete-retention-days 30 \
-  --only-show-errors --output none
-```
-
-Read the same account's blob service properties afterwards and verify all three controls. Then run the import-only diagnostic plan using the approved protected SHA. The earlier logs identify eight additional refreshed resources (two vaults, three private DNS zones, two subnets, and the VNet), but those logs predate attribute-level diagnostics. Do not classify those differences as provider normalization or suppress them without a new plan.
+The earlier logs identify eight additional refreshed resources (two vaults, three private DNS zones, two subnets, and the VNet), but those logs predate attribute-level diagnostics. Do not classify those differences as provider normalization or suppress them without a newly approved read-only review.
 
 ### Customer acceptance on the signed release
 
@@ -405,3 +425,7 @@ Use a real isolated Kubernetes runtime with reviewed images and disposable Argo 
 ### Marketplace launch acceptance follow-up
 
 Reuse the v3.0.0 archives and the isolated API customer report. Remaining launch gates are browser acceptance, independent reviewer/publisher acceptance, an explicitly authorized Azure sandbox with protected OIDC and backend, and real private Kubernetes/Argo rollouts. Keep simulated checkout and the existing public preview unchanged until launch is authorized.
+
+### ClamAV production validation follow-up
+
+Install the marketplace chart with an owner-approved immutable ClamAV image digest in an authorized cluster with at least 4 GiB scanner memory and an enforcing NetworkPolicy CNI. Verify signature updates, scan a harmless known-clean package and a controlled EICAR test package, and confirm upload rejection before storage on detection or scanner outage. Then exercise independent review, publication, and authorized download with the recorded hash-bound evidence. No live scanner or production rollout has yet been performed.

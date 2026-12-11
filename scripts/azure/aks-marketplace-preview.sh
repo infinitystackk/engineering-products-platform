@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+export DOCKER_CONFIG="${DOCKER_CONFIG:-$AZURE_CONFIG_DIR/docker}"
+mkdir -p "$DOCKER_CONFIG"
 operation=${1:-}
 case "$operation" in preflight|deploy|verify) ;; *) exit 2 ;; esac
 : "${PREVIEW_NAMESPACE:?}" "${PREVIEW_AKS_ID:?}" "${PREVIEW_BINDING_SHA256:?}" "${PREVIEW_DATABASE_ID:?}"
@@ -20,7 +22,7 @@ done
 [[ $PREVIEW_WEB_HOST == *.* && $PREVIEW_API_HOST == *.* && $PREVIEW_WEB_HOST != "$PREVIEW_API_HOST" ]]
 binding=$(printf '%s\n' "$PREVIEW_AKS_ID" "$PREVIEW_NAMESPACE" "$PREVIEW_DATABASE_ID" "$PREVIEW_REGISTRY" \
     "$PREVIEW_CLIENT_ID" "$PREVIEW_TENANT_ID" "$PREVIEW_VAULT" "$PREVIEW_ARTIFACT_ACCOUNT" \
-    "$PREVIEW_INGRESS_CLASS" "$PREVIEW_WEB_HOST" "$PREVIEW_API_HOST" "$PREVIEW_TLS_SECRET" | sha256sum | cut -d' ' -f1)
+    "$PREVIEW_INGRESS_CLASS" "$PREVIEW_WEB_HOST" "$PREVIEW_API_HOST" "$PREVIEW_TLS_SECRET" | shasum -a 256 | cut -d' ' -f1)
 [[ $binding == "$PREVIEW_BINDING_SHA256" ]] || { echo 'Preview binding differs from the operator-reviewed target.'; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -33,7 +35,7 @@ kubelogin convert-kubeconfig -l azurecli
 kube=(kubectl -n "$PREVIEW_NAMESPACE" --request-timeout=15s)
 actual=$("${kube[@]}" get namespace "$PREVIEW_NAMESPACE" -o jsonpath='{.metadata.annotations.engineering-products\.io/preview-binding-sha256}')
 [[ $actual == "$binding" ]] || { echo 'Namespace lacks the reviewed preview binding.'; exit 1; }
-az acr login --name "${PREVIEW_REGISTRY%.azurecr.io}" --only-show-errors >/dev/null
+bash scripts/azure/acr-login-expose-token.sh "$PREVIEW_REGISTRY"
 for image in "api@$PREVIEW_API_DIGEST" "web@$PREVIEW_WEB_DIGEST"; do
     cosign verify --key "$work/image.pub" "$PREVIEW_REGISTRY/marketplace-preview/$image" >/dev/null
 done

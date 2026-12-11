@@ -6,7 +6,9 @@ A modular-monolith marketplace for downloadable engineering products, supported 
 
 Product areas include Cloud Engineering, Infrastructure as Code, DevOps/CI/CD, Docker/Kubernetes, GitOps/Platform Engineering, and one AI & Data engineering product containing AIOps, MLOps, LLMOps, and DataOps solution domains.
 
-Products are versioned packages containing source, documentation, configuration, tests, examples, licensing, and release metadata. The platform currently provides a published read-only catalogue, development-only local account registration, tenant-scoped projects/environments, deterministic package generation, and offline IaC package generation. Checkout, payment, customer entitlements, and customer downloads are not implemented.
+Products are versioned packages containing source, documentation, configuration, tests, examples, licensing, and release metadata. The platform provides a published catalogue, development-only local account registration, tenant-scoped projects/environments, deterministic package generation, and offline IaC package generation. A Stripe **test-mode-only** checkout path, signed test webhooks, purchase entitlements, and hash-verified authorized downloads are implemented behind explicit sandbox configuration. Live payment processing is not enabled, and production identity, upload scanning, review, and publication are not yet launch-ready.
+
+For sandbox checkout configuration and event setup, see [Sandbox Payment Operations](docs/commerce/SANDBOX_PAYMENT_OPERATIONS.md). Never use live Stripe credentials in this integration.
 
 ## Architecture direction
 

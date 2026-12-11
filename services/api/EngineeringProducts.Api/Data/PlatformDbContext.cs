@@ -116,6 +116,11 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             entity.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
             entity.Property(x => x.PasswordHash).HasMaxLength(512).IsRequired();
             entity.Property(x => x.TenantRole).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ExternalIssuer).HasMaxLength(512);
+            entity.Property(x => x.ExternalSubject).HasMaxLength(256);
+            entity.HasIndex(x => new { x.ExternalIssuer, x.ExternalSubject })
+                .IsUnique()
+                .HasFilter("\"ExternalIssuer\" IS NOT NULL AND \"ExternalSubject\" IS NOT NULL");
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.Property(x => x.UpdatedAtUtc).IsRequired();
             entity.HasIndex(x => x.NormalizedEmail).IsUnique();

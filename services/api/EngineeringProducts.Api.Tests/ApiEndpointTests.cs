@@ -12,6 +12,7 @@ using EngineeringProducts.Api.Identity.Api;
 using EngineeringProducts.Api.Products.Domain;
 using EngineeringProducts.Api.Products.Contracts;
 using EngineeringProducts.Api.Products.Api;
+using EngineeringProducts.Api.Products.Application;
 using EngineeringProducts.Api.Workspaces.Api;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
@@ -541,6 +542,8 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
 
         var response = await productionClient.PostAsJsonAsync("/api/identity/login", new { email = "user@example.test", password = "not-used" });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await productionClient.GetAsync("/api/identity/oidc/login")).StatusCode);
     }
 
     [Fact]
@@ -987,8 +990,11 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Guid otherUserId = Guid.Empty;
         Guid otherTenantId = Guid.Empty;
         using var factory = _factory.WithWebHostBuilder(builder =>
+        {
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ProductRegistry:UploadArtifactsPath"] = root })));
+                new Dictionary<string, string?> { ["ProductRegistry:UploadArtifactsPath"] = root }));
+            builder.ConfigureTestServices(services => services.AddSingleton<IClamAvScanner, TestClamAvScanner>());
+        });
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
         string ownerCookie = string.Empty;
@@ -1050,7 +1056,7 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
             var uploaded = await uploadResponse.Content.ReadFromJsonAsync<UploadedReleaseResponse>();
             releaseId = uploaded!.ReleaseId;
             Assert.Equal("draft", uploaded.Status);
-            Assert.Equal("not-configured", uploaded.MalwareScanStatus);
+            Assert.Equal("passed", uploaded.MalwareScanStatus);
             Assert.Equal(sha256, uploaded.ArtifactSha256);
 
             using var submitRequest = new HttpRequestMessage(HttpMethod.Post,
@@ -1109,6 +1115,16 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
 
     private sealed record UploadedReleaseResponse(Guid ReleaseId, string Version, string Status,
         string ArtifactSha256, string ArchiveValidation, string MalwareScanStatus);
+    private sealed class TestClamAvScanner : IClamAvScanner
+    {
+        public async Task<MalwareScanEvidence> ScanAsync(Stream package, CancellationToken cancellationToken)
+        {
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(package, cancellationToken)).ToLowerInvariant();
+            package.Position = 0;
+            var now = DateTimeOffset.UtcNow;
+            return new(MalwareScanStatus.Clean, hash, hash, "ClamAV 1.5.5", now.AddDays(-1), now, null);
+        }
+    }
     private sealed record CsrfTokenResponse(string RequestToken);
 
     private sealed record ServiceInfo(string Name, string Status);

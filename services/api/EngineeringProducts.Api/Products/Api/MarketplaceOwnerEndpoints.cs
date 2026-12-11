@@ -148,7 +148,7 @@ public static partial class MarketplaceOwnerEndpoints
     private static async Task<IResult> UploadReleaseAsync(Guid productId, [FromForm] string manifestJson,
         [FromForm] IFormFile package,
         ClaimsPrincipal principal, IConfiguration configuration, IWebHostEnvironment environment,
-        ProductPackageInspector inspector, PlatformDbContext db, CancellationToken token)
+        ProductPackageInspector inspector, IClamAvScanner malwareScanner, PlatformDbContext db, CancellationToken token)
     {
         var owner = await GetOwnerAsync(principal, db, token);
         if (owner is null) return Results.Forbid();
@@ -173,6 +173,18 @@ public static partial class MarketplaceOwnerEndpoints
         if (!inspection.IsValid)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["package"] = inspection.Errors.ToArray() });
 
+        MalwareScanEvidence scan;
+        await using (var input = package.OpenReadStream())
+            scan = await malwareScanner.ScanAsync(input, token);
+        if (scan.Status == MalwareScanStatus.Infected)
+            return Results.UnprocessableEntity(new { error = "ClamAV detected malware; the package was rejected and not stored." });
+        if (scan.Status != MalwareScanStatus.Clean || scan.Sha256 is null || scan.Sha256AfterScan is null ||
+            !string.Equals(scan.Sha256, inspection.ActualSha256, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(scan.Sha256AfterScan, inspection.ActualSha256, StringComparison.OrdinalIgnoreCase) ||
+            scan.Version is null || scan.SignatureDateUtc is null || scan.ScanTimestampUtc is null)
+            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "A fresh, checksum-bound ClamAV scan is unavailable.");
+
         string relativePath;
         try
         {
@@ -195,7 +207,20 @@ public static partial class MarketplaceOwnerEndpoints
                 ManifestJson = JsonSerializer.Serialize(new
                 {
                     product = manifest,
-                    security = new { archiveValidation = "passed", malwareScanStatus = "not-configured" },
+                    security = new
+                    {
+                        archiveValidation = "passed", malwareScanStatus = "passed",
+                        malwareScanEvidence = new
+                        {
+                            scanner = "ClamAV",
+                            results = new[] { new { status = "PASSED", evidence = new
+                            {
+                                sha256 = scan.Sha256, sha256AfterScan = scan.Sha256AfterScan,
+                                version = scan.Version, signatureDateUtc = scan.SignatureDateUtc,
+                                scanTimestampUtc = scan.ScanTimestampUtc
+                            } } }
+                        }
+                    },
                     testEvidence = new { status = "not-recorded" }
                 }, JsonOptions),
                 ArtifactSha256 = inspection.ActualSha256, ArtifactRelativePath = relativePath,
@@ -207,7 +232,7 @@ public static partial class MarketplaceOwnerEndpoints
             await db.SaveChangesAsync(token);
             return Results.Created($"/api/marketplace/owner/products/{productId}/releases/{release.Id}",
                 new { releaseId = release.Id, release.Version, release.Status, release.ArtifactSha256,
-                    archiveValidation = "passed", malwareScanStatus = "not-configured" });
+                    archiveValidation = "passed", malwareScanStatus = "passed", malwareScanEvidence = scan });
         }
         catch
         {
