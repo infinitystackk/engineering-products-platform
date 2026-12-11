@@ -71,6 +71,7 @@ public static partial class IdentityEndpoints
 
             group.MapGet("/oidc/complete", CompleteOidcSignInAsync)
                 .AllowAnonymous()
+                .RequireRateLimiting("identity-auth")
                 .WithName("OidcComplete");
         }
         else
