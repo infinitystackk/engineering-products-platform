@@ -4,6 +4,10 @@
 
 After selecting an identity provider and public API hostname, register the exact HTTPS callback URL from `docs/security/IDENTITY_OIDC_RBAC.md`, then configure `Authentication__Oidc__Authority`, `ClientId`, `ClientSecret`, `RedirectUri`, and `CallbackPath` through the production secret/configuration store. Run the OIDC settings and callback tests in a .NET 10 environment, then perform provider-backed token-validation/sign-in/logout and authorization acceptance. Do not put client secrets in Git or chat. Provider-wide logout, recovery, MFA, and session revocation are not implemented.
 
+## Browser and API acceptance
+
+Restore the Playwright Chromium runtime, then rerun `npm run test:e2e` and the existing isolated seller-publication browser acceptance. Run the full API test project in a .NET 10 environment with its PostgreSQL test service. Capture results for seller upload/scan, independent approval, unauthorized publication/download, sandbox checkout/webhook idempotency, entitlement, and package SHA-256. Do not substitute a live production payment or publish malware fixtures.
+
 ## Sandbox payment regression validation
 
 Run `dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --filter FullyQualifiedName~SandboxPaymentProtocolTests` in a .NET 10 environment after NuGet restore. The local SDK is .NET 11 and NuGet restore stalled before package output; no result is claimed. Keep Stripe test keys only in a sandbox secret store, and do not enable live payment mode without separate owner approval.
