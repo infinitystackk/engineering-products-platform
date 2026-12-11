@@ -36,6 +36,9 @@ def diagnostic(resource, source):
 def check(plan, expected):
     seen = {}
     rejected = []
+    rejected_outputs = 0
+    accepted_drift = []
+    accepted_outputs = []
     for resource in plan["resource_changes"]:
         address = resource["address"]
         change = resource["change"]
@@ -51,12 +54,33 @@ def check(plan, expected):
         if invalid:
             rejected.append(diagnostic(resource, "proposed_change"))
     for resource in plan.get("resource_drift", []):
-        rejected.append(diagnostic(resource, "refresh_drift"))
+        entry = refresh_diagnostic(resource)
+        if entry["classification"] != "empty_collection_normalization":
+            rejected.append(entry)
+        else:
+            accepted_drift.append(entry)
 
-    changed_outputs = sum(output.get("actions") != ["no-op"]
-                          for output in plan.get("output_changes", {}).values())
+    for name, output in sorted(plan.get("output_changes", {}).items()):
+        if output.get("actions") == ["no-op"]:
+            continue
+        permitted_database_fqdn = (
+            name == "database_fqdn" and output.get("actions") == ["create"]
+            and output.get("before") is None and output.get("after") is not None
+            and output.get("after_unknown") is not True
+        )
+        entry = {
+            "output": "database_fqdn" if permitted_database_fqdn else "<unreviewed>",
+            "actions": output.get("actions", []),
+            "before_set": output.get("before") is not None,
+            "after_set": output.get("after") is not None,
+            "after_unknown": output.get("after_unknown") is True,
+        }
+        if not permitted_database_fqdn:
+            rejected_outputs += 1
+        else:
+            accepted_outputs.append(entry)
     incomplete = bool(plan.get("errored") or plan.get("deferred_changes"))
-    if rejected or seen != expected or changed_outputs or incomplete:
+    if rejected or seen != expected or rejected_outputs or incomplete:
         for entry in rejected:
             print(json.dumps(entry))
         if seen != expected:
@@ -68,11 +92,13 @@ def check(plan, expected):
                     if seen[address] != expected[address]
                 ),
             }))
-        if changed_outputs:
-            print(f"Unrelated output changes: {changed_outputs}")
+        if rejected_outputs:
+            print(f"Unreviewed output changes: {rejected_outputs}")
         if incomplete:
             print("Terraform reported errors or deferred changes.")
         raise ValueError("Plan differs from the eleven exact imports or includes other actions")
+    for entry in accepted_drift + accepted_outputs:
+        print(json.dumps(entry))
     for address in expected:
         print(f"Verified import: {address}")
 

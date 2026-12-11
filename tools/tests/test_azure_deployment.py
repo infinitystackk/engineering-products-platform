@@ -24,6 +24,19 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_public_build_and_external_smoke_use_github_hosted_runners(self):
+        production = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        build = production.split("  build:\n", 1)[1].split("\n  production:\n", 1)[0]
+        private_production = production.split("  production:\n", 1)[1].split("\n  foundation-recovery:\n", 1)[0]
+        self.assertIn("runs-on: ubuntu-24.04", build)
+        self.assertIn("runs-on: [self-hosted, macOS, ARM64, azure-terraform]", private_production)
+
+        aks = (WORKFLOWS / "azure-aks-release.yml").read_text()
+        private_release = aks.split("  private-release:\n", 1)[1].split("\n  external-verification:\n", 1)[0]
+        external_verification = aks.split("  external-verification:\n", 1)[1]
+        self.assertIn("runs-on: [self-hosted, macOS, ARM64, azure-terraform]", private_release)
+        self.assertIn("runs-on: ubuntu-24.04", external_verification)
+
     def test_foundation_writing_operations_fail_before_terraform_without_fingerprints(self):
         scripts = REPO / "scripts/azure"
         for operation, script, message in (
@@ -207,7 +220,7 @@ esac
         self.assertEqual(json.loads(lines[2]), {
             "missing_imports": ["missing"], "unexpected_imports": ["example"], "mismatched_imports": [],
         })
-        self.assertIn("Unrelated output changes: 1", lines)
+        self.assertIn("Unreviewed output changes: 1", lines)
         self.assertIn("Terraform reported errors or deferred changes.", lines)
         self.assertNotIn("expected-id", output.getvalue())
         self.assertNotIn("sensitive_output", output.getvalue())
@@ -236,6 +249,43 @@ esac
                 guard["check"]({"resource_changes": [bad, *changes[1:]]}, expected)
             with self.assertRaises(ValueError):
                 guard["check"]({"resource_changes": changes[:-1]}, expected)
+
+    def test_foundation_import_plan_allows_only_reviewed_state_normalizations(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        expected = guard["mappings"](AZURE / "foundation-import-review.tf.txt", "/scope")
+        changes = [
+            {"address": address, "mode": "managed",
+             "change": {"actions": ["no-op"], "importing": {"id": resource_id}}}
+            for address, resource_id in expected.items()
+        ]
+        empty_normalization = {"address": "azurerm_key_vault.marketplace", "change": {
+            "actions": ["update"], "before": {"network_acls": [{"ip_rules": None}]},
+            "after": {"network_acls": [{"ip_rules": []}]},
+        }}
+        database_output = {"actions": ["create"], "before": None, "after": "private-host"}
+        plan = {"resource_changes": changes, "resource_drift": [empty_normalization],
+                "output_changes": {"database_fqdn": database_output}}
+        output = io.StringIO()
+        with redirect_stdout(output):
+            guard["check"](plan, expected)
+        self.assertIn('"classification": "empty_collection_normalization"', output.getvalue())
+        self.assertIn('"output": "database_fqdn"', output.getvalue())
+        self.assertNotIn("private-host", output.getvalue())
+
+        subnet_membership = {"address": "azurerm_virtual_network.marketplace", "change": {
+            "actions": ["update"], "before": {"subnet": []},
+            "after": {"subnet": [{"id": "private-subnet-id"}]},
+        }}
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"resource_drift": [subnet_membership]}, expected)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"output_changes": {
+                "other_output": database_output,
+            }}, expected)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"output_changes": {
+                "database_fqdn": database_output | {"after_unknown": True},
+            }}, expected)
 
     def test_refresh_review_reports_drift_but_rejects_mutating_plans(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
