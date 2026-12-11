@@ -24,7 +24,7 @@ jobs:
   preview:
     name: preview-${{ inputs.operation }}-${{ vars.PREVIEW_EVIDENCE_SHA256 }}
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected
-    runs-on: [self-hosted, Linux, X64, azure-aks-private]
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     environment: ${{ inputs.operation == 'deploy' && 'marketplace-preview-deploy' || 'marketplace-preview' }}
     permissions:
       contents: read
@@ -59,6 +59,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Add the existing Mac CLI tools to PATH
+        shell: bash
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - name: Confirm reviewed SHA and isolated target
         shell: bash
         run: |
@@ -77,6 +80,25 @@ jobs:
           client-id: ${{ secrets.CLIENT_ID }}
           tenant-id: ${{ secrets.TENANT_ID }}
           subscription-id: ${{ secrets.SUBSCRIPTION_ID }}
+      - name: Read the preview AKS Kubernetes version
+        id: aks-version
+        shell: bash
+        run: |
+          version="$(az aks show --ids "$PREVIEW_AKS_ID" --query kubernetesVersion \
+            --output tsv --only-show-errors)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'version=v%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e
+        with:
+          version: ${{ steps.aks-version.outputs.version }}
+      - uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          kubelogin-version: v0.2.22
+      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22
+        with:
+          cosign-release: v3.1.6
       - name: Run only the selected operation
         run: bash scripts/azure/aks-marketplace-preview.sh "$OPERATION"
       - name: Remove the isolated Azure CLI profile

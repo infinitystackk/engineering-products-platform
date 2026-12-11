@@ -39,7 +39,7 @@ concurrency:
 jobs:
   build:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation == 'publish'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -50,6 +50,16 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Add the existing Mac CLI tools to PATH
+        shell: bash
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
+      - name: Verify the existing Mac runner and Docker build engine
+        shell: bash
+        run: |
+          [[ "$RUNNER_NAME" == engineering-products-mac && "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
+          command -v docker
+          docker version
+          docker buildx version
       - name: Reuse an existing successful publication for this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,9 +81,9 @@ jobs:
         run: python3 -m unittest discover -s tools/tests -p test_azure_deployment.py
       - name: Build API and web images
         run: |
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag marketplace/api:build services/api/EngineeringProducts.Api
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag marketplace/web:build --file apps/web/Dockerfile .
       - name: Verify migrations, readiness and runtime configuration in built images
         run: bash scripts/azure/test-images.sh
@@ -98,8 +108,8 @@ jobs:
           cd "$RUNNER_TEMP/azure-images"
           docker save --output images.tar marketplace/api:build marketplace/web:build
           printf '%s\n' "$GITHUB_SHA" > source-sha
-          sha256sum images.tar source-sha api.cdx.json web.cdx.json > images.sha256
-          printf 'archive_sha256=%s\n' "$(sha256sum images.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          shasum -a 256 images.tar source-sha api.cdx.json web.cdx.json > images.sha256
+          printf 'archive_sha256=%s\n' "$(shasum -a 256 images.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: azure-images-${{ github.run_attempt }}
@@ -109,7 +119,7 @@ jobs:
 
   production:
     if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-refresh' && inputs.operation != 'plan-foundation-imports' && inputs.operation != 'persist-foundation-imports' && inputs.operation != 'plan-aks-foundation' && inputs.operation != 'apply-aks-foundation' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     environment: production
     timeout-minutes: 90
     needs: build
@@ -130,6 +140,7 @@ jobs:
       ARM_USE_AZUREAD: "true"
       TF_IN_AUTOMATION: "true"
       AZURE_CORE_OUTPUT: none
+      DOCKER_CONFIG: ${{ runner.temp }}/epp-acr-auth
       AZURE_STATE_ACCOUNT: tfstaterk
       AZURE_STATE_CONTAINER: tfstate
       TF_VAR_resource_group: engineerings-product-platform-rg
@@ -140,6 +151,16 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Add the existing Mac CLI tools to PATH
+        shell: bash
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
+      - name: Verify Docker for image publication or rollback tagging
+        if: inputs.operation == 'publish' || inputs.operation == 'apply-release'
+        shell: bash
+        run: |
+          [[ "$RUNNER_NAME" == engineering-products-mac && "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
+          command -v docker
+          docker version
       - uses: ./.github/actions/azure-production
       - name: Verify candidate and migration run provenance
         if: inputs.operation != 'publish'
@@ -216,10 +237,17 @@ jobs:
         env:
           TF_VAR_image_digests: '{"api":"${{ steps.images.outputs.api }}","web":"${{ steps.images.outputs.web }}"}'
         run: bash scripts/azure/publish-images.sh record
+      - name: Remove this job's ACR credentials
+        if: always()
+        shell: bash
+        run: |
+          case "${DOCKER_CONFIG:-}" in
+            "$RUNNER_TEMP"/epp-acr-auth) rm -rf -- "$DOCKER_CONFIG" ;;
+          esac
 
   foundation-recovery:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && (inputs.operation == 'inspect-foundation-recovery' || inputs.operation == 'plan-foundation-refresh' || inputs.operation == 'plan-foundation-imports' || inputs.operation == 'persist-foundation-imports' || inputs.operation == 'plan-aks-foundation' || inputs.operation == 'apply-aks-foundation')
-    runs-on: [self-hosted, macOS, azure-terraform]
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     environment: production
     timeout-minutes: 10
     permissions:

@@ -21,8 +21,8 @@ case "$operation" in
     cd "${2:?artifact directory required}"
     printf '%s\n' "$GITHUB_SHA" | cmp - source-sha
     [[ "$EXPECTED_ARCHIVE_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 1
-    printf '%s  images.tar\n' "$EXPECTED_ARCHIVE_SHA256" | sha256sum --strict --check
-    sha256sum --strict --check images.sha256
+    printf '%s  images.tar\n' "$EXPECTED_ARCHIVE_SHA256" | shasum -a 256 --strict --check
+    shasum -a 256 --strict --check images.sha256
     for image in api web; do
       jq -e '.bomFormat == "CycloneDX" and (.components | type == "array")' "$image.cdx.json" >/dev/null
     done
@@ -51,7 +51,7 @@ case "$operation" in
     run="${2:?candidate publication run required}"
     [[ "$run" =~ ^[0-9]+$ ]]
     tag="build-$GITHUB_SHA-$run-1"
-    az acr login --name "$registry_name" --only-show-errors
+    bash scripts/azure/acr-login-expose-token.sh "$registry"
     verified=()
     for image in api web; do
       digest="$(az acr repository show --name "$registry_name" --image "marketplace/$image:$tag" \
@@ -71,7 +71,7 @@ case "$operation" in
       *) exit 2 ;;
     esac
     source_sha="$(jq -er --arg run "$run" 'select(.run == $run) | .commit | select(test("^[0-9a-f]{40}$"))' "$candidate")"
-    az acr login --name "$registry_name" --only-show-errors
+    bash scripts/azure/acr-login-expose-token.sh "$registry"
     verified=()
     for image in api web; do
       digest="$(jq -er --arg image "$image" '.[$image] | select(test("^sha256:[0-9a-f]{64}$"))' "$candidate")"

@@ -22,7 +22,7 @@ concurrency:
 jobs:
   private-release:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'verify-aks-external' && inputs.operation != 'verify-aks-preview'
-    runs-on: [self-hosted, Linux, X64, azure-aks-private]
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     environment: production
     timeout-minutes: 25
     permissions:
@@ -57,6 +57,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Add the existing Mac CLI tools to PATH
+        shell: bash
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - name: Verify production protection and prepare a private CLI profile
         shell: bash
         run: |
@@ -76,6 +79,26 @@ jobs:
           client-id: ${{ env.ARM_CLIENT_ID }}
           tenant-id: ${{ env.ARM_TENANT_ID }}
           subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+      - name: Read the AKS Kubernetes version
+        if: inputs.operation != 'verify-aks-network'
+        id: aks-version
+        shell: bash
+        run: |
+          version="$(az aks show --resource-group "$TF_VAR_resource_group" \
+            --name "${TF_VAR_name_prefix}-aks" --query kubernetesVersion \
+            --output tsv --only-show-errors)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'version=v%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e
+        if: inputs.operation != 'verify-aks-network'
+        with:
+          version: ${{ steps.aks-version.outputs.version }}
+      - uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29
+        if: inputs.operation != 'verify-aks-network'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          kubelogin-version: v0.2.22
       - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22
         if: inputs.operation == 'verify-aks-images' || inputs.operation == 'migrate-aks' || inputs.operation == 'deploy-aks'
         with:
@@ -96,7 +119,7 @@ jobs:
 
   external-verification:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected && (inputs.operation == 'verify-aks-external' || inputs.operation == 'verify-aks-preview')
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

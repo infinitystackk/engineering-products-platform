@@ -73,9 +73,22 @@ PYTHON
       -n "$TF_VAR_name_prefix-pg" --query fullyQualifiedDomainName -o tsv --only-show-errors)"
     [[ "$postgres" =~ ^[a-z0-9.-]+\.postgres\.database\.azure\.com$ ]]
     dns_private "$postgres"
-    timeout 12 openssl s_client -starttls postgres -connect "$postgres:5432" \
-      -servername "$postgres" -verify_hostname "$postgres" -verify_return_error -brief \
-      </dev/null >/dev/null 2>&1
+    python3 - "$postgres" <<'PYTHON'
+import subprocess
+import sys
+
+host = sys.argv[1]
+try:
+    result = subprocess.run(
+        ["openssl", "s_client", "-starttls", "postgres", "-connect", f"{host}:5432",
+         "-servername", host, "-verify_hostname", host, "-verify_return_error", "-brief"],
+        input=b"", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12, check=False,
+    )
+except subprocess.TimeoutExpired:
+    sys.exit("PostgreSQL TLS verification timed out")
+if result.returncode != 0:
+    sys.exit("PostgreSQL TLS verification failed")
+PYTHON
     storage="$(artifact_storage_account)"
     host="$storage.blob.core.windows.net"
     dns_private "$host"
@@ -144,8 +157,9 @@ registry="$(az acr show --name "${TF_VAR_name_prefix}acr" -g "$TF_VAR_resource_g
 if [[ "$PUBLISH_OPERATION" == verify-aks-images ]]; then
   for spec in "api:$api" "web:$web"; do
     ref="$registry/marketplace/${spec%%:*}@${spec#*:}"
-    docker pull --platform linux/amd64 "$ref" >/dev/null
-    [[ "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" == linux/amd64 ]]
+    metadata="$(az acr manifest show-metadata --registry "${registry%.azurecr.io}" \
+      --name "marketplace/${spec%%:*}@${spec#*:}" --only-show-errors --output json)"
+    jq -e '.os == "linux" and .architecture == "amd64"' <<< "$metadata" >/dev/null
   done
   echo 'Both verified signed digests are executable as Linux amd64 images.'
   exit 0
