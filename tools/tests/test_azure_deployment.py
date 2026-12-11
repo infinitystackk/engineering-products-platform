@@ -29,7 +29,13 @@ class DeploymentContracts(unittest.TestCase):
         build = production.split("  build:\n", 1)[1].split("\n  production:\n", 1)[0]
         private_production = production.split("  production:\n", 1)[1].split("\n  foundation-recovery:\n", 1)[0]
         self.assertIn("runs-on: ubuntu-24.04", build)
-        self.assertIn("runs-on: [self-hosted, macOS, ARM64, azure-terraform]", private_production)
+        self.assertIn("fromJSON(inputs.operation == 'publish'", private_production)
+        self.assertIn("[\"ubuntu-24.04\"]", private_production)
+        self.assertIn("[\"self-hosted\",\"macOS\",\"ARM64\",\"azure-terraform\"]", private_production)
+        self.assertIn("id: publish-images", private_production)
+        self.assertIn("Runtime-test the exact digests pulled back from ACR", private_production)
+        self.assertLess(private_production.index("publish-images.sh push"),
+                        private_production.index("Runtime-test the exact digests pulled back from ACR"))
 
         aks = (WORKFLOWS / "azure-aks-release.yml").read_text()
         private_release = aks.split("  private-release:\n", 1)[1].split("\n  external-verification:\n", 1)[0]
@@ -611,18 +617,77 @@ esac
         self.assertIn("Review or apply the selected application stack\n        if: inputs.operation != 'publish'", deploy)
         self.assertNotRegex(deploy, r"terraform-stack\.sh (?:migration|release) apply(?:\s|$)")
         self.assertLess(deploy.index("test-images.sh"), deploy.index("publish-images.sh push"))
+        self.assertGreater(deploy.rindex("test-images.sh"), deploy.index("publish-images.sh push"))
         self.assertIn("inputs.migration_reviewed", deploy)
         self.assertIn("--severity HIGH,CRITICAL --exit-code 1", deploy)
         self.assertIn("api.cdx.json web.cdx.json", deploy)
         images = (REPO / "scripts/azure/publish-images.sh").read_text()
         self.assertLess(images.index("cosign sign"), images.index('verify_signature "$reference" "$GITHUB_SHA"'))
         self.assertLess(images.index('verify_signature "$reference" "$GITHUB_SHA"'), images.index('>> "$GITHUB_OUTPUT"'))
+        self.assertIn('printf \'%s_ref=%s\\n\' "$image" "$reference"', images)
         self.assertLess(deploy.index("run-migration.sh"), deploy.index("release apply-reviewed"))
         self.assertLess(deploy.index("smoke-release.sh"), deploy.index("publish-images.sh record"))
 
 
 @unittest.skipUnless(shutil.which("jq"), "production gate requires jq")
 class ProductionGate(unittest.TestCase):
+    def test_publisher_rejects_an_acr_endpoint_unreachable_from_hosted_runner(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifacts = root / "images"
+            artifacts.mkdir()
+            (artifacts / "source-sha").write_text("a" * 40 + "\n")
+            (artifacts / "images.tar").write_bytes(b"fixture image archive")
+            for image in ("api", "web"):
+                (artifacts / f"{image}.cdx.json").write_text(
+                    '{"bomFormat":"CycloneDX","components":[]}'
+                )
+            subprocess.run(
+                ["shasum", "-a", "256", "images.tar", "source-sha", "api.cdx.json", "web.cdx.json"],
+                cwd=artifacts, check=True, capture_output=True, text=True,
+            )
+            (artifacts / "images.sha256").write_text(
+                subprocess.run(
+                    ["shasum", "-a", "256", "images.tar", "source-sha", "api.cdx.json", "web.cdx.json"],
+                    cwd=artifacts, check=True, capture_output=True, text=True,
+                ).stdout
+            )
+            fake_az = root / "az"
+            fake_az.write_text('''#!/bin/bash
+if [[ "$*" == *"--query loginServer"* ]]; then
+  echo example.azurecr.io
+else
+  printf '{"publicNetworkAccess":"Disabled","defaultAction":"Allow"}'
+fi
+''')
+            fake_az.chmod(0o700)
+            archive_sha = subprocess.run(
+                ["shasum", "-a", "256", "images.tar"], cwd=artifacts,
+                check=True, capture_output=True, text=True,
+            ).stdout.split()[0]
+            result = subprocess.run(
+                ["bash", "scripts/azure/publish-images.sh", "push", str(artifacts)], cwd=REPO,
+                env=os.environ | {
+                    "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": "a" * 40,
+                    "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
+                    "GITHUB_OUTPUT": str(root / "output"), "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    "EXPECTED_ARCHIVE_SHA256": archive_sha, "TF_VAR_name_prefix": "fixture",
+                    "TF_VAR_resource_group": "fixture",
+                }, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("public endpoint to allow the runner", result.stderr)
+
+    def test_registry_runtime_smoke_rejects_unverified_image_references(self):
+        for variable, value in (("API_IMAGE_REF", "attacker.example/api:latest"),
+                                ("WEB_IMAGE_REF", "example.azurecr.io/marketplace/api@sha256:" + "a" * 64)):
+            with self.subTest(variable=variable):
+                result = subprocess.run(
+                    ["bash", "scripts/azure/test-images.sh"], cwd=REPO,
+                    env=os.environ | {variable: value}, capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+
     def test_candidate_and_migration_run_provenance(self):
         sha = "1" * 40
         repo = "infinitystackk/engineering-products-platform"

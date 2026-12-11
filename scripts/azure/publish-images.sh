@@ -26,6 +26,14 @@ case "$operation" in
     for image in api web; do
       jq -e '.bomFormat == "CycloneDX" and (.components | type == "array")' "$image.cdx.json" >/dev/null
     done
+    network_policy="$(az acr show --name "$registry_name" --resource-group "$TF_VAR_resource_group" \
+      --query '{publicNetworkAccess:publicNetworkAccess,defaultAction:networkRuleSet.defaultAction}' \
+      --output json --only-show-errors)"
+    jq -e '(.publicNetworkAccess == null or .publicNetworkAccess == "Enabled") and
+      (.defaultAction == null or .defaultAction == "Allow")' <<< "$network_policy" >/dev/null || {
+      echo 'GitHub-hosted publication requires the existing ACR public endpoint to allow the runner.' >&2
+      exit 1
+    }
     docker load --input images.tar
     az acr login --name "$registry_name" --only-show-errors
     build_tag="build-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -44,6 +52,7 @@ case "$operation" in
       cosign sign --yes -a "source_sha=$GITHUB_SHA" -a "source_run=$GITHUB_RUN_ID" "$reference"
       verify_signature "$reference" "$GITHUB_SHA" -a "source_run=$GITHUB_RUN_ID"
       printf '%s=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+      printf '%s_ref=%s\n' "$image" "$reference" >> "$GITHUB_OUTPUT"
       printf -- '- Candidate `%s` · `%s`\n' "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
     done
     ;;

@@ -115,7 +115,7 @@ jobs:
 
   production:
     if: ${{ !cancelled() && github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'inspect-foundation-recovery' && inputs.operation != 'plan-foundation-refresh' && inputs.operation != 'plan-foundation-imports' && inputs.operation != 'persist-foundation-imports' && inputs.operation != 'plan-aks-foundation' && inputs.operation != 'apply-aks-foundation' && (inputs.operation != 'publish' || needs.build.result == 'success') }}
-    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
+    runs-on: ${{ fromJSON(inputs.operation == 'publish' && '["ubuntu-24.04"]' || '["self-hosted","macOS","ARM64","azure-terraform"]') }}
     environment: production
     timeout-minutes: 90
     needs: build
@@ -148,13 +148,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Add the existing Mac CLI tools to PATH
+        if: inputs.operation != 'publish'
         shell: bash
         run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - name: Verify Docker for image publication or rollback tagging
         if: inputs.operation == 'publish' || inputs.operation == 'apply-release'
         shell: bash
         run: |
-          [[ "$RUNNER_NAME" == engineering-products-mac && "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
           command -v docker
           docker version
       - uses: ./.github/actions/azure-production
@@ -181,10 +181,17 @@ jobs:
         with:
           cosign-release: v3.1.6
       - name: Push candidates, sign and verify their immutable digests
+        id: publish-images
         if: inputs.operation == 'publish'
         env:
           EXPECTED_ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
         run: bash scripts/azure/publish-images.sh push "$RUNNER_TEMP/azure-images"
+      - name: Runtime-test the exact digests pulled back from ACR
+        if: inputs.operation == 'publish'
+        env:
+          API_IMAGE_REF: ${{ steps.publish-images.outputs.api_ref }}
+          WEB_IMAGE_REF: ${{ steps.publish-images.outputs.web_ref }}
+        run: bash scripts/azure/test-images.sh
       - name: Resolve and verify both previously published digests
         if: inputs.operation != 'publish'
         id: images
