@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Production launch checkpoints
+
+The [post-repair import plan](https://github.com/infinitystackk/engineering-products-platform/actions/runs/47953742179) passed OIDC. It no longer showed an artifact-storage update or a mapping mismatch. Eight refresh differences still caused rejection. The separate, earlier full refresh had also observed the private-endpoints subnet and one output change. Neither operation persisted state. The read-only review now distinguishes null/empty collection differences from substantive or unknown changes and fingerprints the observed drift and output changes against the reviewed snapshot and source commit. The import gate is unchanged.
+
+The existing protected-main recovery runner `engineering-products-mac` is offline. The Mac's remaining on-disk registration points to the legacy repository, and cannot be used for the active repository without a correct registration. The private AKS runner still requires a separate connected Linux x64 host labeled `azure-aks-private`. The AKS release now checks both ingress hostnames and certificate lifetime separately before Helm deployment. Its existing DNS-01 certificate provisioning and approval path remains separate.
+
 ## Production launch recovery
 
 Read-only refresh run [47951910931](https://github.com/infinitystackk/engineering-products-platform/actions/runs/47951910931) completed under OIDC without state writes. The restricted backup matches the reviewed serial-4 SHA-256. Live ARM confirms artifact storage versioning and both 30-day soft-delete settings; anonymous access, cross-tenant replication and public network access remain disabled. A fresh guarded import plan is still required.
