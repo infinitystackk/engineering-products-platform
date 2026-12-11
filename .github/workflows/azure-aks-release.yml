@@ -22,7 +22,9 @@ concurrency:
 jobs:
   private-release:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && inputs.operation != 'verify-aks-external' && inputs.operation != 'verify-aks-preview'
-    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
+    runs-on:
+      group: epp-azure-private
+      labels: ubuntu-24.04-2core
     environment: production
     timeout-minutes: 25
     permissions:
@@ -57,9 +59,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Add the existing Mac CLI tools to PATH
-        shell: bash
-        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - name: Verify production protection and prepare a private CLI profile
         shell: bash
         run: |

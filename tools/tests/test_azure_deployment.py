@@ -29,9 +29,10 @@ class DeploymentContracts(unittest.TestCase):
         build = production.split("  build:\n", 1)[1].split("\n  production:\n", 1)[0]
         private_production = production.split("  production:\n", 1)[1].split("\n  foundation-recovery:\n", 1)[0]
         self.assertIn("runs-on: ubuntu-24.04", build)
-        self.assertIn("fromJSON(inputs.operation == 'publish'", private_production)
-        self.assertIn("[\"ubuntu-24.04\"]", private_production)
-        self.assertIn("[\"self-hosted\",\"macOS\",\"ARM64\",\"azure-terraform\"]", private_production)
+        self.assertIn("group: epp-azure-private", private_production)
+        self.assertIn("labels: ubuntu-24.04-2core", private_production)
+        self.assertNotIn("self-hosted", private_production)
+        self.assertNotIn("/opt/homebrew/bin", private_production)
         self.assertIn("id: publish-images", private_production)
         self.assertIn("Runtime-test the exact digests pulled back from ACR", private_production)
         self.assertLess(private_production.index("publish-images.sh push"),
@@ -40,8 +41,15 @@ class DeploymentContracts(unittest.TestCase):
         aks = (WORKFLOWS / "azure-aks-release.yml").read_text()
         private_release = aks.split("  private-release:\n", 1)[1].split("\n  external-verification:\n", 1)[0]
         external_verification = aks.split("  external-verification:\n", 1)[1]
-        self.assertIn("runs-on: [self-hosted, macOS, ARM64, azure-terraform]", private_release)
+        self.assertIn("group: epp-azure-private", private_release)
+        self.assertIn("labels: ubuntu-24.04-2core", private_release)
+        self.assertNotIn("self-hosted", private_release)
         self.assertIn("runs-on: ubuntu-24.04", external_verification)
+
+        recovery = production.split("  foundation-recovery:\n", 1)[1]
+        self.assertIn("fromJSON('{\"group\":\"epp-azure-private\",\"labels\":\"ubuntu-24.04-2core\"}')", recovery)
+        self.assertIn("inputs.operation == 'inspect-foundation-recovery'", recovery)
+        self.assertIn('"$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64', recovery)
 
     def test_foundation_writing_operations_fail_before_terraform_without_fingerprints(self):
         scripts = REPO / "scripts/azure"
