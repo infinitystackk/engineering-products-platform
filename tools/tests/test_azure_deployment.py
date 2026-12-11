@@ -24,6 +24,32 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_publication_registry_credentials_use_step_context(self):
+        workflow = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        job = workflow.split("  production:\n", 1)[1]
+        env, steps = job.split("    steps:\n", 1)
+        self.assertNotIn("runner.temp", env)
+        self.assertLess(steps.index("DOCKER_CONFIG=%s"), steps.index("uses: ./.github/actions/azure-production"))
+
+    def test_aks_uses_current_successful_publication(self):
+        workflow = (WORKFLOWS / "azure-aks-release.yml").read_text()
+        self.assertIn("CANDIDATE_RUN: ${{ inputs.candidate_run }}", workflow)
+        release = (REPO / "scripts/azure/aks-release.sh").read_text()
+        self.assertLess(release.index("check-application-run.sh published"), release.index('publish-images.sh candidate "$run"'))
+        self.assertNotIn("aks-launch-candidate.json", release)
+
+    def test_acme_issuer_renders_with_and_without_contact(self):
+        for email in ("", "ops@example.org"):
+            with self.subTest(email=email):
+                result = subprocess.check_output(
+                    ["jq", "-n", "--arg", "name", "test-issuer", "--arg", "email", email,
+                     "--arg", "class", "epp-public", "-f", "scripts/azure/acme-issuer.jq"], cwd=REPO)
+                issuer = json.loads(result)
+                self.assertEqual(issuer["metadata"]["name"], "test-issuer")
+                acme = issuer["spec"]["acme"]
+                self.assertEqual(acme["solvers"], [{"http01": {"ingress": {"ingressClassName": "epp-public"}}}])
+                self.assertEqual(acme.get("email"), email or None)
+
     def test_public_build_and_external_smoke_use_github_hosted_runners(self):
         production = (WORKFLOWS / "azure-production-deploy.yml").read_text()
         build = production.split("  build:\n", 1)[1].split("\n  production:\n", 1)[0]

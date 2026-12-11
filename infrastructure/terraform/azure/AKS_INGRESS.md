@@ -9,7 +9,7 @@ The single ingress path is:
 ```text
 Internet :80/:443
     -> Standard Azure Load Balancer (AKS-managed)
-    -> Terraform-managed static Standard IPv4 in the AKS node resource group
+    -> Terraform-managed static Standard IPv4 in the existing deployment resource group
     -> F5 NGINX Ingress Controller Service (LoadBalancer, externalTrafficPolicy=Local)
     -> marketplace Ingress (epp-public class)
     -> Next.js / .NET ClusterIP Services
@@ -45,7 +45,7 @@ The DuckDNS A records must be pointed to the Terraform output IP before Let's En
 2. After the reviewed foundation apply, read `aks_ingress_public_ip` from Terraform output and confirm the private-cluster property and node resource group from Azure.
 3. Dispatch `Azure AKS production release` with `operation=install-aks-ingress` only after explicit production-operation approval. It checks that the API is private, that the Standard static IP exists, and that no other public `LoadBalancer` Service is present; then it installs the pinned ingress and cert-manager charts, creates the production HTTP-01 issuer, waits for ready controller replicas, and checks that only ports 80/443 expose the expected IP.
 4. Update both approved DuckDNS A records to that IP under separate DNS-cutover approval.
-5. Run the already controlled database migration and `deploy-aks` operations under their existing approvals. The production Helm values attach the two hosts, certificate issuer, size/timeouts and secure headers; application Services remain `ClusterIP`.
+5. Supply the same successful protected-main image publication run as `candidate_run` for `verify-aks-images`, `migrate-aks`, and `deploy-aks`. Complete the private database compatibility and recovery gate before migration. The production Helm values attach the two hosts, certificate issuer, size/timeouts and secure headers; application Services remain `ClusterIP`.
 6. Run `configure-aks-tls`, `verify-aks-dns-tls`, and external HTTPS smoke checks after propagation. These verify certificate SANs/expiry, DNS-to-ingress address, HTTP redirects, health routes, response security headers, API hostname access, and anonymous authentication/download denial.
 
 The workflow is protected for `main`, OIDC-authenticated and connects to the private API from the approved private runner group. This implementation does not make the API endpoint public and does not dispatch any workflow by itself.
@@ -60,4 +60,4 @@ This avoids a second managed gateway. The Standard static public IPv4 is a billa
 
 ## Verification status
 
-Local Helm rendering confirms both hosts map to the intended Services, the application Services remain `ClusterIP`, and the production TLS/redirect/header/size/timeouts render. Focused Python contract tests, ingress certificate checker tests, `bash -n`, Helm lint and `git diff --check` are run from the source worktree. The environment cannot resolve the public Helm chart host, has no Terraform CLI, and has no production AKS API or DNS access for this work. Therefore the F5 chart package has not been rendered locally, Terraform has not been validated/planned, and no cloud, DNS, TLS issuance, routing, or external health check is claimed as completed. No cloud resource, state, Kubernetes object, workflow, DNS record, or production app was changed.
+Local Helm rendering confirms both hosts map to the intended Services, the application Services remain `ClusterIP`, and the production TLS/redirect/header/size/timeouts render. Focused Python contract tests, ingress certificate checker tests, `bash -n`, Helm lint and `git diff --check` are run from the source worktree. The F5 and cert-manager charts rendered locally. Terraform validated with the backend disabled. Live plan, DNS, TLS issuance, routing and external acceptance still require deployment evidence.

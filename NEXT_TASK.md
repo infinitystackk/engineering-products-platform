@@ -1,5 +1,9 @@
 # Next Task
 
+## Production execution from PR #58
+
+The deployment workflow in `1b46f112` failed GitHub validation. Review the workflow repair and select the resulting protected-main release SHA. Use the production OIDC identity to read the current backend snapshot and verify the required imports before planning AKS. Supply the successful publication run for that same SHA to image verification, migration and deployment. The independent production approval and migration recovery checks still apply.
+
 ## Latest task — consolidate and launch production
 
 The launch branch `codex/hosted-build-and-smoke` starts at protected `main` commit `758f7898f997d136cfc2eadf617cc64ec17ce49b` and contains hosted Ubuntu image publishing, private release runner configuration, and the F5 NGINX + AKS Standard Load Balancer ingress implementation. Consolidate it through the normal protected-main PR path. After verifying the merge, use that resulting `main` as the sole production source, inspect the live Azure state, and proceed with the intended launch operations. Review Terraform plans before Apply; stop only for unexpected destructive/replacement changes, production-data risk, unrelated infrastructure, or material unplanned cost. Keep payment processing in test mode.
