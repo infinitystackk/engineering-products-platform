@@ -26,6 +26,24 @@ artifact_storage_account() {
       | .name'
 }
 
+verify_ingress_prerequisites() {
+  [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]] || {
+    echo 'The marketplace web and API hostnames must be distinct.' >&2
+    return 1
+  }
+  local input
+  for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_INGRESS_CLASS" "$AKS_TLS_SECRET"; do
+    [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || {
+      echo 'Expected approved marketplace host, ingress class, and TLS secret names.' >&2
+      return 1
+    }
+  done
+  "${kube[@]}" get ingressclass "$AKS_INGRESS_CLASS" -o name >/dev/null || return 1
+  "${kube[@]}" get secret "$AKS_TLS_SECRET" -o jsonpath='{.data.tls\.crt}' |
+    openssl base64 -d -A |
+    bash scripts/azure/check-aks-ingress-certificate.sh "$AKS_WEB_HOST" "$AKS_API_HOST"
+}
+
 case "$PUBLISH_OPERATION" in
   verify-aks-runner)
     dns_private() {
@@ -88,16 +106,10 @@ PYTHON
     echo 'The approved DNS-01 issuer has provisioned the marketplace TLS certificate.'
     exit 0 ;;
   verify-aks-dns-tls)
-    [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
-    "${kube[@]}" get ingressclass "$AKS_INGRESS_CLASS" -o name >/dev/null
+    verify_ingress_prerequisites
     expected="$( "${kube[@]}" get ingress marketplace -o json |
       jq -ce '[.status.loadBalancer.ingress[]? | (.ip // .hostname)] | select(length > 0)')"
     for host in "$AKS_WEB_HOST" "$AKS_API_HOST"; do
-      [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
-      "${kube[@]}" get secret "$AKS_TLS_SECRET" -o jsonpath='{.data.tls\.crt}' |
-        openssl base64 -d -A |
-        openssl x509 -noout -checkend 86400 -checkhost "$host" |
-        grep -F 'does match certificate' >/dev/null
       python3 - "$host" "$expected" <<'PYTHON'
 import json
 import socket
@@ -160,10 +172,7 @@ fi
   any(.status.conditions[]?; .type == "Complete" and .status == "True")
   and .spec.template.spec.containers[0].image == $image
 ' >/dev/null
-[[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
-for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_INGRESS_CLASS" "$AKS_TLS_SECRET"; do
-  [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
-done
+verify_ingress_prerequisites
 api_identity="$(identity api)"
 artifact_account="$(artifact_storage_account)" || { echo 'Expected an existing private artifact account with Shared Key disabled.' >&2; exit 1; }
 helm upgrade --install marketplace infrastructure/helm/marketplace -n "$namespace" \

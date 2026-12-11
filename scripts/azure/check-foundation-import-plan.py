@@ -77,6 +77,43 @@ def check(plan, expected):
         print(f"Verified import: {address}")
 
 
+def equivalent_empty_collections(before, after):
+    """Only collapse null/empty collections; preserve every populated value."""
+    if type(before) is type(after):
+        if isinstance(before, dict):
+            return before.keys() == after.keys() and all(
+                equivalent_empty_collections(before[key], after[key]) for key in before
+            )
+        if isinstance(before, list):
+            return len(before) == len(after) and all(
+                equivalent_empty_collections(left, right) for left, right in zip(before, after)
+            )
+        return before == after
+    return ((before is None and after in ([], {}))
+            or (after is None and before in ([], {})))
+
+
+def refresh_diagnostic(resource):
+    entry = diagnostic(resource, "refresh_drift")
+    change = resource["change"]
+    before = change.get("before")
+    after = change.get("after")
+    comparable = (change["actions"] == ["update"] and isinstance(before, dict)
+                  and isinstance(after, dict) and not change.get("after_unknown"))
+    entry["classification"] = (
+        "empty_collection_normalization"
+        if comparable and equivalent_empty_collections(before, after)
+        else "requires_review"
+    )
+    if (resource["address"] == "azurerm_virtual_network.marketplace" and comparable
+            and "subnet" in entry["changed_attributes"]
+            and isinstance(before.get("subnet"), list)
+            and isinstance(after.get("subnet"), list)):
+        entry["subnet_count_before"] = len(before["subnet"])
+        entry["subnet_count_after"] = len(after["subnet"])
+    return entry
+
+
 def review_refresh(plan):
     """Report state drift without exposing before/after values or permitting mutations."""
     if plan.get("errored") or plan.get("deferred_changes") or plan.get("complete") is not True:
@@ -89,7 +126,7 @@ def review_refresh(plan):
             raise ValueError("Refresh review contains an unexpected planned resource action")
     drift = plan.get("resource_drift", [])
     for resource in drift:
-        print(json.dumps(diagnostic(resource, "refresh_drift")))
+        print(json.dumps(refresh_diagnostic(resource)))
     changed_outputs = 0
     for name, change in sorted(plan.get("output_changes", {}).items()):
         if change.get("actions") == ["no-op"]:

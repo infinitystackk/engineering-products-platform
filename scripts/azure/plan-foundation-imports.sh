@@ -78,6 +78,14 @@ terraform -chdir="$root" show -json "$work/plan" >"$work/plan.json" 2>"$work/sho
 if [[ "$operation" == plan-foundation-refresh ]]; then
   verify_snapshot
   python3 scripts/azure/check-foundation-import-plan.py review-refresh "$work/plan.json"
+  refresh_fingerprint="$(
+    {
+      printf '%s\n' "$GITHUB_SHA"
+      jq -cS '{etag,lineage,serial,sha256}' "$work/snapshot.json"
+      jq -cS '{resource_drift: (.resource_drift // [] | sort_by(.address)), output_changes: (.output_changes // {})}' "$work/plan.json"
+    } | shasum -a 256 | cut -d ' ' -f 1
+  )"
+  printf 'Read-only refresh evidence SHA-256: %s\n' "$refresh_fingerprint"
   exit 0
 fi
 scope="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$TF_VAR_resource_group"

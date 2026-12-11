@@ -263,13 +263,35 @@ esac
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 guard["review_refresh"](plan | bad)
 
+    def test_refresh_reports_empty_normalization_without_hiding_populated_changes(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        report = guard["refresh_diagnostic"]
+        def change(before, after, **metadata):
+            return report({"address": "azurerm_virtual_network.marketplace", "change": {
+                "actions": ["update"], "before": before, "after": after, **metadata,
+            }})
+        acl_before = {"network_acls": [{"default_action": "Deny", "ip_rules": None}]}
+        acl_after = {"network_acls": [{"default_action": "Deny", "ip_rules": []}]}
+        self.assertEqual(change(acl_before, acl_after)["classification"], "empty_collection_normalization")
+        weaker = {"network_acls": [{"default_action": "Allow", "ip_rules": []}]}
+        self.assertEqual(change(acl_before, weaker)["classification"], "requires_review")
+        self.assertEqual(change(acl_before, acl_after, after_unknown={"network_acls": True})[
+            "classification"], "requires_review")
+        membership = change({"subnet": []}, {"subnet": [{"id": "private-id"}]})
+        self.assertEqual(membership["classification"], "requires_review")
+        self.assertEqual((membership["subnet_count_before"], membership["subnet_count_after"]), (0, 1))
+        self.assertNotIn("private-id", json.dumps(membership))
+
     def test_refresh_review_routes_only_to_the_isolated_recovery_job(self):
         workflow = (REPO / ".github/workflows/azure-production-deploy.yml").read_text()
         self.assertIn("inputs.operation != 'plan-foundation-refresh'", workflow)
         self.assertIn("inputs.operation == 'plan-foundation-refresh'", workflow)
         script = (REPO / "scripts/azure/plan-foundation-imports.sh").read_text()
         self.assertIn("plan_options=(-refresh-only)", script)
-        self.assertIn('review-refresh "$work/plan.json"\n  exit 0', script)
+        refresh_branch = script.split('review-refresh "$work/plan.json"', 1)[1].split("  exit 0", 1)[0]
+        self.assertIn("Read-only refresh evidence SHA-256", refresh_branch)
+        self.assertIn('{etag,lineage,serial,sha256}', refresh_branch)
+        self.assertNotIn(" apply ", refresh_branch)
         self.assertIn('[[ "$operation" == persist-foundation-imports ]] || exit 0', script)
 
     def test_snapshot_version_is_optional_but_must_agree_when_reported(self):

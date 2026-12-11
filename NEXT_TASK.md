@@ -2,7 +2,7 @@
 
 ## Foundation recovery
 
-The existing artifact Blob service now has all three required protections in Azure. Do not reapply them. Preserve the backend and reviewed mappings. Use the existing **Azure production application deployment** workflow on protected main. Set `AZURE_FOUNDATION_RECOVERY_SHA` to the specifically approved main commit, choose `operation=plan-foundation-imports`, and leave all other inputs blank or at defaults. Its exact-snapshot check, eleven-import allowlist and zero-mutation conditions still apply. If drift still blocks the import-only plan, use `operation=plan-foundation-refresh` with separate workflow approval to review the state differences and output action without persisting them. Then review any proposed refresh persistence against the exact serial-4 baseline. Provisioning, database migration and public DNS remain separate.
+The existing artifact Blob service now has all three required protections. The latest guarded import plan no longer proposed a storage update, but still rejected refresh drift. Restore the repository-scoped `engineering-products-mac` runner for the active repository with label `azure-terraform`. Approve the exact protected-main `AZURE_FOUNDATION_RECOVERY_SHA` binding, then manually choose `operation=plan-foundation-refresh` in **Azure production application deployment** and leave all other inputs at their defaults. Review the drift classifications, output status and exact snapshot-bound fingerprint before proposing any state write. Keep the exact eleven-import and zero-mutation checks. Provisioning, database migration and public DNS remain separate.
 
 ## First product launch gate
 
