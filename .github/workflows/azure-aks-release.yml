@@ -119,7 +119,7 @@ jobs:
 
   external-verification:
     if: github.repository == 'infinitystackk/engineering-products-platform' && github.ref == 'refs/heads/main' && github.ref_protected && (inputs.operation == 'verify-aks-external' || inputs.operation == 'verify-aks-preview')
-    runs-on: [self-hosted, macOS, ARM64, azure-terraform]
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

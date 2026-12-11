@@ -839,7 +839,13 @@ class ProductionGate(unittest.TestCase):
                 "az": f"""#!/bin/bash
 case "$1:$2" in
   acr:show) echo example.azurecr.io ;;
-  acr:login) exit 0 ;;
+  acr:login)
+    if [[ "$*" == *--expose-token* ]]; then
+      printf '{{"loginServer":"example.azurecr.io","accessToken":"fixture-token"}}'
+    else
+      exit 0
+    fi
+    ;;
   acr:repository) [[ "$*" == *":build-{sha}-123-1 "* ]] && echo {digest} ;;
   *) exit 3 ;;
 esac
@@ -878,7 +884,19 @@ esac
         with TemporaryDirectory() as directory:
             root = Path(directory)
             commands = {
-                "az": '#!/bin/bash\ncase "$1:$2" in acr:show) echo example.azurecr.io;; acr:login) exit 0;; *) exit 3;; esac\n',
+                "az": '''#!/bin/bash
+case "$1:$2" in
+  acr:show) echo example.azurecr.io ;;
+  acr:login)
+    if [[ "$*" == *--expose-token* ]]; then
+      printf '{"loginServer":"example.azurecr.io","accessToken":"fixture-token"}'
+    else
+      exit 0
+    fi
+    ;;
+  *) exit 3 ;;
+esac
+''',
                 "cosign": f"""#!/bin/bash
 [[ "$1" == verify && "$*" == *"source_sha={pin['commit']}"* && "$*" == *"source_run={pin['run']}"* ]] || exit 3
 case "${{!#}}" in
