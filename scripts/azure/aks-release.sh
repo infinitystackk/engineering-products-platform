@@ -109,12 +109,7 @@ install_public_ingress() {
     --version v1.21.3 --namespace cert-manager --create-namespace \
     --set crds.enabled=true --atomic --wait --timeout 10m
   jq -n --arg name "$AKS_TLS_CLUSTER_ISSUER" --arg email "$acme_email" \
-    --arg class "$AKS_INGRESS_CLASS" '
-    {apiVersion:"cert-manager.io/v1", kind:"ClusterIssuer", metadata:{name:$name},
-     spec:{acme:{email:$email, server:"https://acme-v02.api.letsencrypt.org/directory",
-       privateKeySecretRef:{name:"letsencrypt-production-account"},
-       solvers:[{http01:{ingress:{ingressClassName:$class}}}]}}
-     | if $email == "" then del(.spec.acme.email) else . end' |
+    --arg class "$AKS_INGRESS_CLASS" -f scripts/azure/acme-issuer.jq |
     kubectl apply --server-side --field-manager=epp-acme-issuer -f -
   kubectl wait --for=condition=Ready "clusterissuer/$AKS_TLS_CLUSTER_ISSUER" --timeout=3m
   kubectl --namespace ingress-nginx wait --for=condition=Ready pod \
@@ -220,12 +215,12 @@ PYTHON
   *) exit 2 ;;
 esac
 
-candidate=scripts/azure/aks-launch-candidate.json
-run="$(jq -er .run "$candidate")"
+run="${CANDIDATE_RUN:?A successful image publication run is required}"
+bash scripts/azure/check-application-run.sh published
 export GITHUB_OUTPUT="$AZURE_CONFIG_DIR/image-digests"
 export DOCKER_CONFIG="$AZURE_CONFIG_DIR/docker"
 mkdir -p "$DOCKER_CONFIG"
-bash scripts/azure/publish-images.sh aks-launch-candidate "$run"
+bash scripts/azure/publish-images.sh candidate "$run"
 api="$(sed -n 's/^api=//p' "$GITHUB_OUTPUT")"
 web="$(sed -n 's/^web=//p' "$GITHUB_OUTPUT")"
 registry="$(az acr show --name "${TF_VAR_name_prefix}acr" -g "$TF_VAR_resource_group" \

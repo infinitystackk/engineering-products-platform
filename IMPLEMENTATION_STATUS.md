@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Production preflight on 2026-12-12
+
+GitHub rejected job-level `runner.temp` on protected main `1b46f112` (run 48886294844, zero jobs). The repair initializes registry credentials in a job step, validates the current publication for AKS, and renders a valid ACME ClusterIssuer. The 53 deployment, safety and certificate checks passed locally. Backend-free validation with Terraform 1.11.4 passed. The official F5 chart 2.9.1 and cert-manager chart v1.21.3 rendered locally.
+
+Live inventory found the existing Central India VNet, Basic ACR, artifact storage, vaults and identities. No cluster, PostgreSQL server or ingress IP was listed. Both approved DNS names returned NXDOMAIN. The local identity was denied access to the foundation state blob, and no plan or deployment was run. The production Entra federation matched the expected repository and environment. GitHub production restricts deployments to main and currently has no required reviewer.
+
 ## AKS public ingress implementation — 2026-12-12
 
 The launch branch adds a single public application ingress path to the existing `e5179f4` AKS implementation: the AKS API remains private; Terraform declares one static Standard IPv4 in the existing deployment resource group and grants the AKS control-plane identity `Network Contributor` only on that IP; one F5 NGINX Ingress Controller backs the two-host marketplace Ingress; app and ClamAV Services are explicitly `ClusterIP`. Production-only Helm values route the approved storefront/API hosts, issue/renew TLS through cert-manager HTTP-01, redirect HTTP with 308, apply HSTS and security headers, cap requests at 110 MiB, and set 10/180-second proxy timeouts plus a five-minute Azure TCP idle timeout. The guarded `install-aks-ingress` operation verifies the API is private, checks for any other public LoadBalancer Service, uses the expected static IP, and checks that only the controller service exposes ports 80/443.

@@ -7,6 +7,9 @@ on:
         type: choice
         options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, install-aks-ingress, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external, verify-aks-preview]
         required: true
+      candidate_run:
+        description: Successful image publication run for this main commit (verify images, migrate, deploy)
+        type: string
       migration_reviewed:
         description: Confirm private database readiness, migration compatibility, and recovery evidence
         type: boolean
@@ -35,6 +38,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       AKS_RELEASE_APPROVED_SHA: ${{ vars.AKS_RELEASE_APPROVED_SHA }}
       PUBLISH_OPERATION: ${{ inputs.operation }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
       MIGRATION_REVIEWED: ${{ inputs.migration_reviewed }}
       EXPECTED_AZURE_OIDC_SUBJECT: repo:infinitystackk@359810055/engineering-products-platform@1448161197:environment:production
       ARM_CLIENT_ID: ${{ secrets.CLIENT_ID }}
