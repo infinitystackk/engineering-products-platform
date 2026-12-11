@@ -1,8 +1,14 @@
 # Next Task
 
+## Latest task — consolidate and launch production
+
+The launch branch `codex/hosted-build-and-smoke` starts at protected `main` commit `758f7898f997d136cfc2eadf617cc64ec17ce49b` and contains hosted Ubuntu image publishing, private release runner configuration, and the F5 NGINX + AKS Standard Load Balancer ingress implementation. Consolidate it through the normal protected-main PR path. After verifying the merge, use that resulting `main` as the sole production source, inspect the live Azure state, and proceed with the intended launch operations. Review Terraform plans before Apply; stop only for unexpected destructive/replacement changes, production-data risk, unrelated infrastructure, or material unplanned cost. Keep payment processing in test mode.
+
+Latest local checks: 39 Azure deployment tests, 11 infrastructure safety/certificate tests, marketplace Helm lint/render, and Bash syntax passed. The local workflow YAML parser check needs Ruby/Psych because PyYAML is not installed. Terraform CLI is unavailable and shell DNS cannot resolve GitHub or the F5 Helm repository, so no Terraform plan or upstream chart fetch is verified. Last recorded read-only Azure inventory found no AKS cluster; private connectivity, live IP, DNS/TLS, public routing, and buyer/seller HTTPS acceptance remain unverified. The implementation has not yet been activated in Azure.
+
 ## Production launch execution update — 2026-12-11
 
-### Latest execution state — 2026-12-12
+### Previous execution state before consolidation — 2026-12-12
 
 Protected `origin/main` is `514e3166cffd123f1b698e97085d24d0f1411111`. Continue in the existing `codex/marketplace-production-e2e` worktree; do not create another branch. The local branch contains sandbox payment, OIDC, and ClamAV work that is not present in the protected-main tree, plus uncommitted changes adapting production and AKS workflows to the existing Mac runner. The changes are local and uncommitted. Do not push, open/update a PR, or dispatch workflows until the owner explicitly authorizes the exact operation and its workflow triggers.
 

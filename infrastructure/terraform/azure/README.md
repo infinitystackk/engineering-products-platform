@@ -1,5 +1,7 @@
 # Azure production deployment
 
+> **AKS public application path:** the current AKS launch uses the private API and the ingress in [AKS_INGRESS.md](AKS_INGRESS.md). The Container Apps release instructions below describe the separate legacy ACA path; they do not configure the AKS ingress.
+
 Terraform owns Azure infrastructure and role assignments. GitHub Actions uses Microsoft Entra federation to deploy and run the migration job. Next.js serves the public storefront and proxies browser API calls on the same origin. The ASP.NET API has internal Container Apps ingress, and PostgreSQL uses a delegated private subnet and private DNS.
 
 | Root | Resources and state |

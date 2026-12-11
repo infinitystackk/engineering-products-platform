@@ -5,7 +5,7 @@ on:
       operation:
         description: Run one independently controlled AKS release stage
         type: choice
-        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external, verify-aks-preview]
+        options: [verify-aks-network, verify-aks-runner, verify-aks-images, migrate-aks, install-aks-ingress, deploy-aks, configure-aks-tls, verify-aks-dns-tls, verify-aks-external, verify-aks-preview]
         required: true
       migration_reviewed:
         description: Confirm private database readiness, migration compatibility, and recovery evidence
@@ -46,11 +46,12 @@ jobs:
       AZURE_LOGIN_POST_CLEANUP: "false"
       TF_VAR_resource_group: engineerings-product-platform-rg
       TF_VAR_name_prefix: ${{ vars.AZURE_NAME_PREFIX }}
-      AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST }}
-      AKS_API_HOST: ${{ vars.AKS_API_HOST }}
-      AKS_INGRESS_CLASS: ${{ vars.AKS_INGRESS_CLASS }}
-      AKS_TLS_CLUSTER_ISSUER: ${{ vars.AKS_TLS_CLUSTER_ISSUER }}
-      AKS_TLS_SECRET: ${{ vars.AKS_TLS_SECRET }}
+      AKS_WEB_HOST: ${{ vars.AKS_WEB_HOST || 'engineering-products.duckdns.org' }}
+      AKS_API_HOST: ${{ vars.AKS_API_HOST || 'api-engineering-products.duckdns.org' }}
+      AKS_INGRESS_CLASS: ${{ vars.AKS_INGRESS_CLASS || 'epp-public' }}
+      AKS_TLS_CLUSTER_ISSUER: ${{ vars.AKS_TLS_CLUSTER_ISSUER || 'letsencrypt-production' }}
+      AKS_TLS_SECRET: ${{ vars.AKS_TLS_SECRET || 'marketplace-ingress' }}
+      AKS_ACME_EMAIL: ${{ vars.AKS_ACME_EMAIL }}
       TF_VAR_aks_node_cidr: ${{ vars.AKS_NODE_CIDR }}
       TF_VAR_aks_service_cidr: ${{ vars.AKS_SERVICE_CIDR }}
       TF_VAR_aks_pod_cidr: ${{ vars.AKS_POD_CIDR }}

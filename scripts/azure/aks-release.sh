@@ -14,7 +14,9 @@ az aks get-credentials -g "$TF_VAR_resource_group" -n "$cluster" --file "$KUBECO
    "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" == "https://$private_fqdn" ]]
 kubelogin convert-kubeconfig -l azurecli
 kube=(kubectl --request-timeout=12s --namespace "$namespace")
-"${kube[@]}" get services -o name >/dev/null
+if [[ "$PUBLISH_OPERATION" != install-aks-ingress ]]; then
+  "${kube[@]}" get services -o name >/dev/null
+fi
 
 artifact_storage_account() {
   local expected="${TF_VAR_name_prefix}artifacts"
@@ -26,25 +28,112 @@ artifact_storage_account() {
       | .name'
 }
 
-verify_ingress_prerequisites() {
+validate_ingress_config() {
   [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]] || {
     echo 'The marketplace web and API hostnames must be distinct.' >&2
     return 1
   }
   local input
-  for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_INGRESS_CLASS" "$AKS_TLS_SECRET"; do
+  for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_INGRESS_CLASS" "$AKS_TLS_SECRET" "$AKS_TLS_CLUSTER_ISSUER"; do
     [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || {
       echo 'Expected approved marketplace host, ingress class, and TLS secret names.' >&2
       return 1
     }
   done
+}
+
+verify_ingress_controller() {
+  validate_ingress_config
   "${kube[@]}" get ingressclass "$AKS_INGRESS_CLASS" -o name >/dev/null || return 1
+}
+
+verify_tls_secret() {
+  validate_ingress_config
   "${kube[@]}" get secret "$AKS_TLS_SECRET" -o jsonpath='{.data.tls\.crt}' |
     openssl base64 -d -A |
     bash scripts/azure/check-aks-ingress-certificate.sh "$AKS_WEB_HOST" "$AKS_API_HOST"
 }
 
+verify_http01_issuer() {
+  "${kube[@]}" get clusterissuer "$AKS_TLS_CLUSTER_ISSUER" -o json | jq -e \
+    --arg class "$AKS_INGRESS_CLASS" '
+      any(.status.conditions[]?; .type == "Ready" and .status == "True")
+      and any(.spec.acme.solvers[]?; .http01.ingress.ingressClassName == $class)
+    ' >/dev/null
+}
+
+install_public_ingress() {
+  local private_cluster pip_name pip_address current_public_services acme_email
+  validate_ingress_config
+  acme_email="${AKS_ACME_EMAIL:-}"
+  if [[ -n "$acme_email" ]]; then
+    [[ "$acme_email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || {
+      echo 'AKS_ACME_EMAIL must be a valid non-secret certificate contact address.' >&2
+      return 1
+    }
+  fi
+  private_cluster="$(az aks show -g "$TF_VAR_resource_group" -n "$cluster" \
+    --query 'apiServerAccessProfile.enablePrivateCluster' --only-show-errors -o tsv)"
+  [[ "$private_cluster" == true ]] || {
+    echo 'Refusing ingress installation because the AKS Kubernetes API is not private.' >&2
+    return 1
+  }
+  pip_name="${TF_VAR_name_prefix}-ingress-pip"
+  pip_address="$(az network public-ip show -g "$TF_VAR_resource_group" -n "$pip_name" --only-show-errors -o json | jq -er '
+    select(.sku.name == "Standard" and .publicIPAllocationMethod == "Static")
+    | .ipAddress | select(type == "string" and length > 0)')"
+  [[ "$pip_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  current_public_services="$(kubectl get services --all-namespaces -o json | jq -er --arg pip "$pip_name" '
+    [.items[] | select(.spec.type == "LoadBalancer")
+      | select(.metadata.namespace != "ingress-nginx"
+        or .metadata.labels["app.kubernetes.io/instance"] != "nginx-ingress"
+        or .metadata.annotations["service.beta.kubernetes.io/azure-pip-name"] != $pip)]
+    | length')"
+  [[ "$current_public_services" == 0 ]] || {
+    echo 'A different public LoadBalancer Service already exists; review it before exposing another endpoint.' >&2
+    return 1
+  }
+
+  kubectl get namespace "$namespace" >/dev/null 2>&1 || kubectl create namespace "$namespace"
+
+  helm repo add nginx-stable https://helm.nginx.com/stable --force-update
+  helm upgrade --install nginx-ingress nginx-stable/nginx-ingress --version 2.9.1 \
+    --namespace ingress-nginx --create-namespace \
+    --values infrastructure/helm/aks-ingress/values.yaml \
+    --set-string "controller.ingressClass.name=$AKS_INGRESS_CLASS" \
+    --set-string "controller.service.annotations.service\\.beta\\.kubernetes\\.io/azure-pip-name=$pip_name" \
+    --set-string "controller.service.annotations.service\\.beta\\.kubernetes\\.io/azure-load-balancer-resource-group=$TF_VAR_resource_group" \
+    --atomic --wait --timeout 10m
+
+  helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager \
+    --version v1.21.3 --namespace cert-manager --create-namespace \
+    --set crds.enabled=true --atomic --wait --timeout 10m
+  jq -n --arg name "$AKS_TLS_CLUSTER_ISSUER" --arg email "$acme_email" \
+    --arg class "$AKS_INGRESS_CLASS" '
+    {apiVersion:"cert-manager.io/v1", kind:"ClusterIssuer", metadata:{name:$name},
+     spec:{acme:{email:$email, server:"https://acme-v02.api.letsencrypt.org/directory",
+       privateKeySecretRef:{name:"letsencrypt-production-account"},
+       solvers:[{http01:{ingress:{ingressClassName:$class}}}]}}
+     | if $email == "" then del(.spec.acme.email) else . end' |
+    kubectl apply --server-side --field-manager=epp-acme-issuer -f -
+  kubectl wait --for=condition=Ready "clusterissuer/$AKS_TLS_CLUSTER_ISSUER" --timeout=3m
+  kubectl --namespace ingress-nginx wait --for=condition=Ready pod \
+    -l app.kubernetes.io/instance=nginx-ingress --timeout=10m
+  kubectl get services --all-namespaces -o json | jq -e --arg ip "$pip_address" '
+    [.items[] | select(.spec.type == "LoadBalancer")] as $public
+    | ($public | length) == 1
+      and $public[0].metadata.namespace == "ingress-nginx"
+      and $public[0].metadata.labels["app.kubernetes.io/instance"] == "nginx-ingress"
+      and ([$public[0].spec.ports[].port] | sort == [80,443])
+      and $public[0].spec.externalTrafficPolicy == "Local"
+      and any($public[0].status.loadBalancer.ingress[]?; .ip == $ip)' >/dev/null
+  echo "Public ingress is healthy on the expected static IPv4 address $pip_address; AKS API remains private."
+}
+
 case "$PUBLISH_OPERATION" in
+  install-aks-ingress)
+    install_public_ingress
+    exit 0 ;;
   verify-aks-runner)
     dns_private() {
       python3 - "$1" <<'PYTHON'
@@ -100,26 +189,14 @@ PYTHON
     echo 'Private AKS API, Entra namespace access, ACR HTTPS, private Key Vault and Blob HTTPS, and PostgreSQL TLS verified from the runner.'
     exit 0 ;;
   configure-aks-tls)
-    [[ "$AKS_WEB_HOST" != "$AKS_API_HOST" ]]
-    for input in "$AKS_WEB_HOST" "$AKS_API_HOST" "$AKS_TLS_SECRET" "$AKS_TLS_CLUSTER_ISSUER"; do
-      [[ "$input" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]
-    done
-    "${kube[@]}" get clusterissuer "$AKS_TLS_CLUSTER_ISSUER" -o json | jq -e '
-      any(.status.conditions[]?; .type == "Ready" and .status == "True")
-      and (.spec.acme.solvers | length > 0)
-      and all(.spec.acme.solvers[]; .dns01 != null)
-    ' >/dev/null
-    jq -n --arg secret "$AKS_TLS_SECRET" --arg issuer "$AKS_TLS_CLUSTER_ISSUER" \
-      --arg web "$AKS_WEB_HOST" --arg api "$AKS_API_HOST" '
-      {apiVersion:"cert-manager.io/v1", kind:"Certificate", metadata:{name:"marketplace-ingress"},
-       spec:{secretName:$secret, issuerRef:{name:$issuer,kind:"ClusterIssuer",group:"cert-manager.io"},
-             dnsNames:[$web,$api]}}' |
-      "${kube[@]}" apply --server-side --field-manager=epp-ingress-tls -f -
+    verify_ingress_controller
+    verify_http01_issuer
     "${kube[@]}" wait --for=condition=Ready certificate/marketplace-ingress --timeout=10m
-    echo 'The approved DNS-01 issuer has provisioned the marketplace TLS certificate.'
+    verify_tls_secret
+    echo 'The HTTP-01 issuer has provisioned a valid certificate for both marketplace hosts.'
     exit 0 ;;
   verify-aks-dns-tls)
-    verify_ingress_prerequisites
+    verify_tls_secret
     expected="$( "${kube[@]}" get ingress marketplace -o json |
       jq -ce '[.status.loadBalancer.ingress[]? | (.ip // .hostname)] | select(length > 0)')"
     for host in "$AKS_WEB_HOST" "$AKS_API_HOST"; do
@@ -186,11 +263,13 @@ fi
   any(.status.conditions[]?; .type == "Complete" and .status == "True")
   and .spec.template.spec.containers[0].image == $image
 ' >/dev/null
-verify_ingress_prerequisites
+verify_ingress_controller
+verify_http01_issuer
 api_identity="$(identity api)"
 artifact_account="$(artifact_storage_account)" || { echo 'Expected an existing private artifact account with Shared Key disabled.' >&2; exit 1; }
 helm upgrade --install marketplace infrastructure/helm/marketplace -n "$namespace" \
+  --values infrastructure/helm/marketplace/values-aks-production.yaml \
   --set-string "registry=$registry,digests.api=$api,digests.web=$web" \
   --set-string "api.clientId=$api_identity,api.vaultName=$TF_VAR_name_prefix-api-kv,api.tenantId=$tenant,api.artifactStorageAccount=$artifact_account" \
-  --set-string "ingress.className=$AKS_INGRESS_CLASS,ingress.webHost=$AKS_WEB_HOST,ingress.apiHost=$AKS_API_HOST,ingress.tlsSecret=$AKS_TLS_SECRET" \
+  --set-string "ingress.className=$AKS_INGRESS_CLASS,ingress.webHost=$AKS_WEB_HOST,ingress.apiHost=$AKS_API_HOST,ingress.tlsSecret=$AKS_TLS_SECRET,ingress.clusterIssuer=$AKS_TLS_CLUSTER_ISSUER" \
   --atomic --timeout 10m

@@ -90,6 +90,19 @@ class DeploymentContracts(unittest.TestCase):
             curl = Path(directory) / "curl"
             curl.write_text("""#!/usr/bin/env bash
 case "${@: -1}" in
+  http://*)
+    host="${@: -1}"
+    host="${host#http://}"
+    host="${host%/}"
+    printf 'HTTP/1.1 308 Permanent Redirect\\r\\nLocation: https://%s/\\r\\n\\r\\n' "$host" ;;
+  https://web.example.test/)
+    if [[ "$*" == *--dump-header* ]]; then
+      printf 'HTTP/1.1 200 OK\\r\\nx-content-type-options: nosniff\\r\\nx-frame-options: DENY\\r\\nreferrer-policy: strict-origin-when-cross-origin\\r\\ncross-origin-opener-policy: same-origin-allow-popups\\r\\nx-permitted-cross-domain-policies: none\\r\\nstrict-transport-security: max-age=31536000; includeSubDomains\\r\\n\\r\\n'
+    else
+      echo '<span class="demo-pill">DEMO</span>'
+    fi ;;
+  https://api.example.test/)
+    printf 'HTTP/1.1 200 OK\\r\\nx-content-type-options: nosniff\\r\\nx-frame-options: DENY\\r\\nreferrer-policy: strict-origin-when-cross-origin\\r\\ncross-origin-opener-policy: same-origin-allow-popups\\r\\nx-permitted-cross-domain-policies: none\\r\\nstrict-transport-security: max-age=31536000; includeSubDomains\\r\\n\\r\\n' ;;
   */health/live|*/health/ready) printf 200 ;;
   */api/platform/status)
     echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":1}' ;;
@@ -213,6 +226,47 @@ esac
             "marketplace-preview-isolated", "--set", "preview.enabled=true", "--set-string",
             "api.artifactStorageAccount=productionstorage",
         ).returncode, 0)
+
+    @unittest.skipUnless(shutil.which("helm"), "Helm is required for deployment chart rendering")
+    def test_production_aks_ingress_keeps_services_private_and_adds_managed_tls(self):
+        chart = REPO / "infrastructure/helm/marketplace"
+        rendered = subprocess.run(
+            ["helm", "template", "marketplace", str(chart), "-n", "marketplace",
+             "--values", str(chart / "values-aks-production.yaml"),
+             "--set-string", f"digests.api=sha256:{'a' * 64},digests.web=sha256:{'b' * 64}",
+             "--set-string", "api.clientId=client,api.tenantId=tenant,api.vaultName=vault,api.artifactStorageAccount=productionstorage",
+             "--set-string", "ingress.className=epp-public,ingress.webHost=engineering-products.duckdns.org,ingress.apiHost=api-engineering-products.duckdns.org,ingress.tlsSecret=marketplace-ingress,ingress.clusterIssuer=letsencrypt-production"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        self.assertEqual(rendered.stdout.count("type: ClusterIP"), 3)
+        self.assertIn('ingressClassName: "epp-public"', rendered.stdout)
+        self.assertIn('cert-manager.io/cluster-issuer: letsencrypt-production', rendered.stdout)
+        self.assertIn('acme.cert-manager.io/http01-edit-in-place: "true"', rendered.stdout)
+        self.assertIn('nginx.org/client-max-body-size: 110m', rendered.stdout)
+        self.assertIn("engineering-products.duckdns.org", rendered.stdout)
+        self.assertIn("api-engineering-products.duckdns.org", rendered.stdout)
+        self.assertIn("nginx.org/ssl-redirect: \"true\"", rendered.stdout)
+        self.assertIn("nginx.org/hsts: \"true\"", rendered.stdout)
+
+    def test_aks_public_ingress_is_a_single_guarded_controller_on_a_private_cluster(self):
+        aks = (AZURE / "foundation/aks.tf").read_text()
+        values = (REPO / "infrastructure/helm/aks-ingress/values.yaml").read_text()
+        release = (REPO / "scripts/azure/aks-release.sh").read_text()
+        workflow = (WORKFLOWS / "azure-aks-release.yml").read_text()
+        self.assertRegex(aks, r"private_cluster_enabled\s+= true")
+        self.assertRegex(aks, r"load_balancer_sku\s+= \"standard\"")
+        self.assertIn('resource "azurerm_public_ip" "aks_ingress"', aks)
+        self.assertIn('sku                 = "Standard"', aks)
+        self.assertIn('allocation_method   = "Static"', aks)
+        self.assertIn("chart 2.9.1 / controller 5.8.1", values)
+        self.assertIn("digest: sha256:30cbbd0ec95ce3f2e74b1069a1897cccdc4499f02a8c6d628d60c63491d2bb0a", values)
+        self.assertIn("externalTrafficPolicy: Local", values)
+        self.assertIn("azure-load-balancer-health-probe-request-path: /healthz", values)
+        self.assertIn("azure-load-balancer-tcp-idle-timeout", values)
+        self.assertIn("apiServerAccessProfile.enablePrivateCluster", release)
+        self.assertIn("A different public LoadBalancer Service already exists", release)
+        self.assertIn("install-aks-ingress", workflow)
 
     def test_import_diagnostics_report_attributes_without_values(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
@@ -991,7 +1045,8 @@ esac
                             "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": sha,
                             "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
                             "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture",
-                            "GITHUB_OUTPUT": str(output), "WEB_SIGNATURE": web_valid,
+                            "GITHUB_OUTPUT": str(output), "DOCKER_CONFIG": str(fixtures / "docker"),
+                            "WEB_SIGNATURE": web_valid,
                         },
                         capture_output=True, text=True,
                     )
@@ -1038,6 +1093,7 @@ esac
                 "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_REPOSITORY": repo,
                 "GITHUB_SHA": "9" * 40, "PUBLISH_OPERATION": "plan-migration", "VERIFY_WEB": "yes",
                 "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture", "GITHUB_OUTPUT": str(output),
+                "DOCKER_CONFIG": str(root / "docker"),
             }
             args = ["bash", "scripts/azure/publish-images.sh", "migration-plan-candidate"]
             for run, overrides in ((pin["run"], {"VERIFY_WEB": "no"}),

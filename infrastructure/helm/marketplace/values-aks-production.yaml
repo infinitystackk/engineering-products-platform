@@ -1,0 +1,20 @@
+# Production-only controls for the F5 NGINX Ingress Controller. Preview charts
+# intentionally do not inherit these controller-specific annotations.
+ingress:
+  annotations:
+    nginx.org/ssl-redirect: "true"
+    nginx.org/http-redirect-code: "308"
+    nginx.org/client-max-body-size: "110m"
+    nginx.org/proxy-connect-timeout: "10s"
+    nginx.org/proxy-read-timeout: "180s"
+    nginx.org/proxy-send-timeout: "180s"
+    nginx.org/hsts: "true"
+    nginx.org/hsts-max-age: "31536000"
+    nginx.org/hsts-include-subdomains: "true"
+    nginx.org/add-header-inherit: "merge"
+    nginx.org/add-header: >-
+      X-Content-Type-Options: nosniff:always,
+      X-Frame-Options: DENY:always,
+      Referrer-Policy: strict-origin-when-cross-origin:always,
+      Cross-Origin-Opener-Policy: same-origin-allow-popups:always,
+      X-Permitted-Cross-Domain-Policies: none:always

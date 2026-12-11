@@ -2,4 +2,4 @@ apiVersion: v2
 name: marketplace
 description: Engineering Products Platform application workloads
 type: application
-version: 0.1.0
+version: 0.2.0

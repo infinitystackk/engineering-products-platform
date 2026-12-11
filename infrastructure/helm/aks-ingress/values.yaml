@@ -1,0 +1,60 @@
+# F5 NGINX Ingress Controller OSS Helm chart 2.9.1 / controller 5.8.1.
+# The AKS Standard Load Balancer is L4; this single controller terminates TLS
+# and routes only resources with the epp-public class in the marketplace ns.
+controller:
+  image:
+    repository: nginx/nginx-ingress
+    tag: 5.8.1
+    digest: sha256:30cbbd0ec95ce3f2e74b1069a1897cccdc4499f02a8c6d628d60c63491d2bb0a
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  watchNamespace: marketplace
+  watchSecretNamespace: marketplace
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: nginx-ingress
+  enableCustomResources: false
+  enableSnippets: false
+  healthStatus: true
+  healthStatusURI: /nginx-health
+  ingressClass:
+    name: epp-public
+    create: true
+    setAsDefaultIngress: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  service:
+    create: true
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+    annotations:
+      service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path: /healthz
+      service.beta.kubernetes.io/azure-load-balancer-health-probe-interval: "5"
+      service.beta.kubernetes.io/azure-load-balancer-health-probe-num-of-probe: "2"
+      service.beta.kubernetes.io/azure-load-balancer-tcp-idle-timeout: "5"
+  config:
+    entries:
+      ssl-protocols: "TLSv1.2 TLSv1.3"
+      ssl-redirect: "true"
+      http-redirect-code: "308"
+      hsts: "true"
+      hsts-max-age: "31536000"
+      hsts-include-subdomains: "true"
+      server-tokens: "false"
+      proxy-connect-timeout: "10s"
+      proxy-read-timeout: "180s"
+      proxy-send-timeout: "180s"
