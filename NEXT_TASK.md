@@ -1,5 +1,11 @@
 # Next Task
 
+## Production launch execution update — 2026-12-11
+
+Continue from `codex/marketplace-production-e2e`; the seven local commits are based on protected `main` at `4fbaf190a1b6dbe84c7075a3da934fc25a0d87c2`. This checkout has not been pushed and PR #55 is already merged, so do not reopen or duplicate it. The local ClamAV protocol fix and updated execution evidence are currently uncommitted. Focused browser fixture tests and a real local ClamAV daemon harness passed; full .NET API tests remain blocked by NuGet CDN timeouts. Azure Terraform roots validated locally without a backend or state access, while the legacy AWS marketplace root has validation errors. Current exact evidence and limits are recorded in `IMPLEMENTATION_STATUS.md` and `docs/PRODUCTION_LAUNCH_PREREQUISITES.md`.
+
+Next: restore working NuGet package delivery, run the .NET 10 API suite and integrated PostgreSQL-backed seller-to-publication/payment tests, then inspect the full diff and commit the local changes. Do not push/open a PR or trigger Actions until explicit authorization. Production deployment remains blocked on online production runners, confirmed hostnames/DNS, provider OIDC registration, approved infrastructure plans/applies, and separate migration/DNS/payment approvals. Never describe the site as live without external HTTPS acceptance evidence.
+
 ## OIDC provider configuration and acceptance
 
 After selecting an identity provider and public API hostname, register the exact HTTPS callback URL from `docs/security/IDENTITY_OIDC_RBAC.md`, then configure `Authentication__Oidc__Authority`, `ClientId`, `ClientSecret`, `RedirectUri`, and `CallbackPath` through the production secret/configuration store. Run the OIDC settings and callback tests in a .NET 10 environment, then perform provider-backed token-validation/sign-in/logout and authorization acceptance. Do not put client secrets in Git or chat. Provider-wide logout, recovery, MFA, and session revocation are not implemented.

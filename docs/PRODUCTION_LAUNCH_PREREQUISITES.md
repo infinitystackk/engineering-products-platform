@@ -2,6 +2,14 @@
 
 This runbook records the external setup needed to operate the existing Azure production workflows. It contains no credentials. Generate one-time runner tokens in GitHub and enter them only on the intended host.
 
+## Local launch execution evidence — 2026-12-11
+
+- The actual `ClamAvScanner.cs` compiled in a temporary .NET 10 harness and completed clean and in-memory EICAR scans against ClamAV 1.5.5/database 28208. Both returned matching pre-scan and post-scan SHA-256 evidence. The EICAR fixture was never written to disk or uploaded. This validates the scanner protocol locally, not the API upload/publish path or an AKS deployment.
+- The one-shot ClamD protocol closes a command connection after its response. The API scanner now requests `VERSION` and `INSTREAM` on separate TCP connections; its test fake was updated to model that behavior. Full API tests remain unverified because NuGet package downloads time out in this environment.
+- Playwright fixture tests completed: 19 passed, 1 skipped by the default offline-API condition; the offline-API case then passed separately with `PLAYWRIGHT_OFFLINE_API=1`. These do not establish API-backed buyer/seller acceptance.
+- `terraform validate` succeeded for the Azure bootstrap, foundation, migration, release, and Azure network-baseline roots, and for the AWS network-baseline root, using backend-disabled initialization in a temporary copy. No state backend, plan, state write, or apply was used. GCP network-baseline validation was not confirmed. AWS marketplace validation found an unsupported S3 lifecycle `tag` block and a CloudWatch alarm reference to an undeclared `aws_lambda_function.frontend`; these need correction before that legacy root can validate. A later retry could not reach `registry.terraform.io` because shell DNS was unavailable.
+- No GitHub Actions workflow, Azure resource, Terraform state, migration, DNS record, or live payment operation was started by this execution.
+
 ## Restore the Terraform runner
 
 The existing `engineering-products-mac` runner is offline and its local registration targets the legacy repository. Register it at `https://github.com/infinitystackk/engineering-products-platform` with the additional label `azure-terraform`; GitHub supplies the default `self-hosted`, `macOS`, and `ARM64` labels.

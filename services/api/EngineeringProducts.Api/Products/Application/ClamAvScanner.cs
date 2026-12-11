@@ -57,8 +57,8 @@ public sealed class ClamAvScanner(IConfiguration configuration, TimeProvider tim
                 package.Position = start;
                 var shaAfter = Convert.ToHexString(after).ToLowerInvariant();
                 if (!CryptographicOperations.FixedTimeEquals(before, after))
-                    return new(MalwareScanStatus.Unavailable, shaBefore, shaAfter, result.Version, result.SignatureDate,
-                        result.ScanAt, "Package changed while scanning.");
+                    return new(MalwareScanStatus.Unavailable, shaBefore, shaAfter, result.Version, result.SignatureDateUtc,
+                        result.ScanTimestampUtc, "Package changed while scanning.");
                 if (result.Status == MalwareScanStatus.Unavailable) continue;
                 return result with { Sha256 = shaBefore, Sha256AfterScan = shaAfter };
             }
@@ -74,11 +74,14 @@ public sealed class ClamAvScanner(IConfiguration configuration, TimeProvider tim
     private async Task<MalwareScanEvidence> ScanAttemptAsync(string host, int port, Stream package, long length,
         CancellationToken cancellationToken)
     {
-        using var client = new TcpClient();
-        await client.ConnectAsync(host, port, cancellationToken);
-        await using var stream = client.GetStream();
-        await SendCommandAsync(stream, "VERSION", cancellationToken);
-        var versionResponse = await ReadResponseAsync(stream, cancellationToken);
+        string versionResponse;
+        using (var versionClient = new TcpClient())
+        {
+            await versionClient.ConnectAsync(host, port, cancellationToken);
+            await using var versionStream = versionClient.GetStream();
+            await SendCommandAsync(versionStream, "VERSION", cancellationToken);
+            versionResponse = await ReadResponseAsync(versionStream, cancellationToken);
+        }
         var match = VersionPattern.Match(versionResponse);
         if (!match.Success) return Unavailable("ClamAV returned an unsupported VERSION response.");
         var signatureText = Regex.Replace(match.Groups["date"].Value, @"\s+", " ").Trim();
@@ -91,7 +94,10 @@ public sealed class ClamAvScanner(IConfiguration configuration, TimeProvider tim
         if (signatureDate > now.AddMinutes(10) || signatureDate < now.AddDays(-7))
             return Unavailable("ClamAV signature database is stale or future-dated.");
 
-        await SendCommandAsync(stream, "INSTREAM", cancellationToken);
+        using var scanClient = new TcpClient();
+        await scanClient.ConnectAsync(host, port, cancellationToken);
+        await using var scanStream = scanClient.GetStream();
+        await SendCommandAsync(scanStream, "INSTREAM", cancellationToken);
         var buffer = new byte[BufferSize];
         long sent = 0;
         while (sent < length)
@@ -100,12 +106,12 @@ public sealed class ClamAvScanner(IConfiguration configuration, TimeProvider tim
             if (read == 0) throw new IOException("Package stream ended before expected length.");
             var frame = new byte[4];
             BinaryPrimitives.WriteInt32BigEndian(frame, read);
-            await stream.WriteAsync(frame, cancellationToken);
-            await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            await scanStream.WriteAsync(frame, cancellationToken);
+            await scanStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             sent += read;
         }
-        await stream.WriteAsync(new byte[4], cancellationToken);
-        var scanResponse = await ReadResponseAsync(stream, cancellationToken);
+        await scanStream.WriteAsync(new byte[4], cancellationToken);
+        var scanResponse = await ReadResponseAsync(scanStream, cancellationToken);
         var timestamp = timeProvider.GetUtcNow();
         var version = $"ClamAV {match.Groups["version"].Value}";
         if (scanResponse == "stream: OK")

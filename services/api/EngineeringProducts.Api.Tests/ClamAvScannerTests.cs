@@ -24,7 +24,7 @@ public sealed class ClamAvScannerTests
         Assert.Equal(evidence.Sha256, evidence.Sha256AfterScan);
         Assert.StartsWith("ClamAV 1.5.5", evidence.Version);
         Assert.InRange(evidence.SignatureDateUtc!.Value, DateTimeOffset.UtcNow.AddDays(-7), DateTimeOffset.UtcNow.AddMinutes(10));
-        Assert.Equal(1, server.AcceptedConnections);
+        Assert.Equal(2, server.AcceptedConnections);
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class ClamAvScannerTests
         var evidence = await Scanner(server.Port).ScanAsync(stream, CancellationToken.None);
         Assert.Equal(MalwareScanStatus.Infected, evidence.Status);
         Assert.Equal("Malware signature detected.", evidence.Detail);
-        Assert.Equal(1, server.AcceptedConnections);
+        Assert.Equal(2, server.AcceptedConnections);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class ClamAvScannerTests
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("harmless test package"));
         var evidence = await Scanner(server.Port).ScanAsync(stream, CancellationToken.None);
         Assert.Equal(MalwareScanStatus.Unavailable, evidence.Status);
-        Assert.Equal(2, server.AcceptedConnections);
+        Assert.Equal(4, server.AcceptedConnections);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ClamAvScannerTests
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("harmless test package"));
         var evidence = await Scanner(server.Port).ScanAsync(stream, CancellationToken.None);
         Assert.Equal(MalwareScanStatus.Clean, evidence.Status);
-        Assert.Equal(2, server.AcceptedConnections);
+        Assert.Equal(4, server.AcceptedConnections);
     }
 
     [Fact]
@@ -120,17 +120,25 @@ public sealed class ClamAvScannerTests
 
         private async Task ServeAsync()
         {
-            for (var i = 0; i < 2; i++)
+            var currentAttempt = -1;
+            var responses = new Dictionary<int, (string Version, string Scan)>();
+            for (var i = 0; i < 4; i++)
             {
                 using var client = await _listener.AcceptTcpClientAsync();
                 Interlocked.Increment(ref _accepted);
                 await using var stream = client.GetStream();
-                var response = _responses(i);
-                Assert.Equal("VERSION", await ReadCommandAsync(stream));
-                await WriteResponseAsync(stream, response.Version);
-                var nextCommand = await ReadCommandAsync(stream);
-                if (nextCommand is null) continue;
-                Assert.Equal("INSTREAM", nextCommand);
+                var command = await ReadCommandAsync(stream);
+                if (command == "VERSION")
+                {
+                    currentAttempt++;
+                    var versionResponse = _responses(currentAttempt);
+                    responses[currentAttempt] = versionResponse;
+                    await WriteResponseAsync(stream, versionResponse.Version);
+                    continue;
+                }
+
+                Assert.Equal("INSTREAM", command);
+                var response = responses[currentAttempt];
                 while (true)
                 {
                     var size = await ReadInt32Async(stream);
