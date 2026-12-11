@@ -1,5 +1,9 @@
 # Next Task
 
+## Sandbox payment regression validation
+
+Run `dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --filter FullyQualifiedName~SandboxPaymentProtocolTests` in a .NET 10 environment after NuGet restore. The local SDK is .NET 11 and NuGet restore stalled before package output; no result is claimed. Keep Stripe test keys only in a sandbox secret store, and do not enable live payment mode without separate owner approval.
+
 ## Foundation recovery
 
 The existing artifact Blob service now has all three required protections. The latest guarded import plan no longer proposed a storage update, but still rejected refresh drift. Restore the repository-scoped `engineering-products-mac` runner for the active repository with label `azure-terraform`. Approve the exact protected-main `AZURE_FOUNDATION_RECOVERY_SHA` binding, then manually choose `operation=plan-foundation-refresh` in **Azure production application deployment** and leave all other inputs at their defaults. Review the drift classifications, output status and exact snapshot-bound fingerprint before proposing any state write. Keep the exact eleven-import and zero-mutation checks. Provisioning, database migration and public DNS remain separate.

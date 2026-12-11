@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Sandbox payment protocol coverage — 2026-12-11
+
+The existing Stripe Checkout integration remains test-mode-only and already validates signed webhooks, event idempotency, async checkout results, refund reconciliation, entitlement changes, and the 1% listing / 5% platform fee defaults. This change adds focused regression coverage for integer minor-unit half-up fee rounding, invalid fee inputs, rejection of correctly signed live-mode webhook events, and the five-minute signature window. `docs/commerce/SANDBOX_PAYMENT_OPERATIONS.md` records safe test-mode setup and external provider onboarding requirements; `README.md` now distinguishes the working test-mode path from live commerce and production launch readiness.
+
+Verification is pending: the host has .NET SDK 11, while the project targets .NET 10. `dotnet test --no-restore` could not run because this clean worktree has no NuGet assets. Restore attempts stalled before emitting package progress; a direct HTTPS HEAD to `api.nuget.org` succeeded, but no test result is claimed. No live payment credentials or provider activation were added. Run `dotnet test services/api/EngineeringProducts.Api.Tests/EngineeringProducts.Api.Tests.csproj --filter FullyQualifiedName~SandboxPaymentProtocolTests` after dependency restore in CI or a .NET 10 environment.
+
 ## Production launch checkpoints
 
 The [post-repair import plan](https://github.com/infinitystackk/engineering-products-platform/actions/runs/47953742179) passed OIDC. It no longer showed an artifact-storage update or a mapping mismatch. Eight refresh differences still caused rejection. The separate, earlier full refresh had also observed the private-endpoints subnet and one output change. Neither operation persisted state. The read-only review now distinguishes null/empty collection differences from substantive or unknown changes and fingerprints the observed drift and output changes against the reviewed snapshot and source commit. The import gate is unchanged.
