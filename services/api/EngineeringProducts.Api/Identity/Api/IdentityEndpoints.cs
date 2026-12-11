@@ -7,6 +7,7 @@ using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Identity.Application;
 using EngineeringProducts.Api.Identity.Domain;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed record SessionResponse(AccountResponse User, DateTimeOffset Expire
 
 public static partial class IdentityEndpoints
 {
-    public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false)
+    public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder endpoints, IHostEnvironment environment, bool sandboxEnabled = false, bool oidcEnabled = false)
     {
         var group = endpoints.MapGroup("/api/identity");
 
@@ -53,9 +54,39 @@ public static partial class IdentityEndpoints
                 .WithName("LoginAccountUnavailable");
         }
 
-        group.MapPost("/logout", (HttpContext context) =>
+        if (oidcEnabled)
+        {
+            group.MapGet("/oidc/login", (string? returnUrl) =>
+            {
+                var destination = ValidLocalReturnUrl(returnUrl) ? returnUrl! : "/account";
+                var properties = new AuthenticationProperties
+                {
+                    RedirectUri = $"/api/identity/oidc/complete?returnUrl={Uri.EscapeDataString(destination)}"
+                };
+                return Results.Challenge(properties, [OidcIdentitySettings.Scheme]);
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting("identity-auth")
+            .WithName("OidcLogin");
+
+            group.MapGet("/oidc/complete", CompleteOidcSignInAsync)
+                .AllowAnonymous()
+                .WithName("OidcComplete");
+        }
+        else
+        {
+            group.MapGet("/oidc/login", () => Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Production identity provider is not configured."))
+                .AllowAnonymous()
+                .WithName("OidcLoginUnavailable");
+        }
+
+        group.MapPost("/logout", async (HttpContext context) =>
         {
             context.Response.Cookies.Delete(JwtSessionIssuer.CookieName, CookieOptions(context, DateTimeOffset.UtcNow));
+            if (oidcEnabled)
+                await context.SignOutAsync(OidcIdentitySettings.ExternalCookieScheme);
             return Results.NoContent();
         })
         .AllowAnonymous()
@@ -77,6 +108,40 @@ public static partial class IdentityEndpoints
 
         return endpoints;
     }
+
+    private static async Task<IResult> CompleteOidcSignInAsync(
+        string? returnUrl,
+        HttpContext context,
+        OidcAccountService accounts,
+        JwtSessionIssuer sessions,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidLocalReturnUrl(returnUrl))
+            return Results.BadRequest(new { error = "The sign-in return URL must be a local path." });
+
+        var external = await context.AuthenticateAsync(OidcIdentitySettings.ExternalCookieScheme);
+        if (!external.Succeeded || external.Principal is null)
+            return Results.Unauthorized();
+
+        try
+        {
+            var user = await accounts.FindOrProvisionAsync(external.Principal, cancellationToken);
+            var (token, expiry) = sessions.Issue(user);
+            context.Response.Cookies.Append(JwtSessionIssuer.CookieName, token, CookieOptions(context, expiry));
+            await context.SignOutAsync(OidcIdentitySettings.ExternalCookieScheme);
+            return Results.Redirect(returnUrl!);
+        }
+        catch (OidcAccountException)
+        {
+            await context.SignOutAsync(OidcIdentitySettings.ExternalCookieScheme);
+            return Results.Forbid();
+        }
+    }
+
+    private static bool ValidLocalReturnUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.StartsWith('/', StringComparison.Ordinal) &&
+        !value.StartsWith("//", StringComparison.Ordinal) && !value.Contains('\\') &&
+        !value.Contains('\r') && !value.Contains('\n') && Uri.TryCreate(value, UriKind.Relative, out _);
 
     private static async Task<IResult> RegisterAsync(
         RegisterAccountRequest request,

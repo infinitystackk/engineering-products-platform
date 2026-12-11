@@ -541,6 +541,8 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
 
         var response = await productionClient.PostAsJsonAsync("/api/identity/login", new { email = "user@example.test", password = "not-used" });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await productionClient.GetAsync("/api/identity/oidc/login")).StatusCode);
     }
 
     [Fact]
