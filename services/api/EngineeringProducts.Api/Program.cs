@@ -2,6 +2,7 @@ using EngineeringProducts.Api.Data;
 using EngineeringProducts.Api.Catalogue.Api;
 using EngineeringProducts.Api.Catalogue.Application;
 using EngineeringProducts.Api.Products.Factory;
+using EngineeringProducts.Api.Products.Application;
 using EngineeringProducts.Api.Products.Api;
 using EngineeringProducts.Api.Health;
 using EngineeringProducts.Api.DevOps.Api;
@@ -95,6 +96,7 @@ builder.Services.AddHttpClient<IPublicIssueResearchSource, GitHubIssueResearchSo
     client.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddSingleton<ProductPackageInspectionOptions>();
 builder.Services.AddSingleton<ProductPackageInspector>();
+builder.Services.AddSingleton<IClamAvScanner, ClamAvScanner>();
 builder.Services.AddSingleton<IPasswordHasher<PlatformUser>, PasswordHasher<PlatformUser>>();
 builder.Services.AddScoped<OidcAccountService>();
 var jwtSessionIssuer = new JwtSessionIssuer(builder.Configuration, builder.Environment);

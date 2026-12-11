@@ -409,3 +409,7 @@ Use a real isolated Kubernetes runtime with reviewed images and disposable Argo 
 ### Marketplace launch acceptance follow-up
 
 Reuse the v3.0.0 archives and the isolated API customer report. Remaining launch gates are browser acceptance, independent reviewer/publisher acceptance, an explicitly authorized Azure sandbox with protected OIDC and backend, and real private Kubernetes/Argo rollouts. Keep simulated checkout and the existing public preview unchanged until launch is authorized.
+
+### ClamAV production validation follow-up
+
+Install the marketplace chart with an owner-approved immutable ClamAV image digest in an authorized cluster with at least 4 GiB scanner memory and an enforcing NetworkPolicy CNI. Verify signature updates, scan a harmless known-clean package and a controlled EICAR test package, and confirm upload rejection before storage on detection or scanner outage. Then exercise independent review, publication, and authorized download with the recorded hash-bound evidence. No live scanner or production rollout has yet been performed.

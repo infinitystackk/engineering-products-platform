@@ -101,6 +101,12 @@ spec:
                 secretKeyRef:
                   name: {{ $api }}
                   key: jwt
+            {{- if $root.Values.clamav.enabled }}
+            - name: ClamAV__Host
+              value: {{ printf "%s-clamav.%s.svc" $root.Release.Name $root.Release.Namespace | quote }}
+            - name: ClamAV__Port
+              value: "3310"
+            {{- end }}
           {{- else }}
           env:
             {{- if $root.Values.preview.enabled }}
@@ -148,4 +154,96 @@ spec:
     - name: http
       port: {{ $port }}
       targetPort: http
+{{- end }}
+{{- if .Values.clamav.enabled }}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.digests.clamav) }}
+{{- fail "digests.clamav must be an immutable SHA-256 digest for the selected ClamAV image" }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-clamav
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: clamav
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: clamav
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: clamav
+          image: {{ printf "%s@%s" .Values.clamav.image .Values.digests.clamav | quote }}
+          ports:
+            - name: clamd
+              containerPort: 3310
+          env:
+            - name: CLAMD_CONF_StreamMaxLength
+              value: 100M
+          resources:
+            requests:
+              cpu: 500m
+              memory: 4Gi
+            limits:
+              cpu: "2"
+              memory: 6Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          startupProbe:
+            tcpSocket:
+              port: clamd
+            periodSeconds: 10
+            failureThreshold: 180
+          readinessProbe:
+            tcpSocket:
+              port: clamd
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: clamd
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-clamav
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: clamav
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: clamd
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-clamav-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: clamav
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: api
+      ports:
+        - protocol: TCP
+          port: 3310
 {{- end }}

@@ -2,6 +2,10 @@ registry: engprodacr.azurecr.io
 digests:
   api: ""
   web: ""
+  clamav: ""
+clamav:
+  enabled: true
+  image: clamav/clamav
 api:
   clientId: ""
   vaultName: ""
