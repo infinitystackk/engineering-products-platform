@@ -48,6 +48,8 @@ AKS_FOUNDATION_CREATES = {
     "azurerm_user_assigned_identity.aks_control_plane",
     "azurerm_role_assignment.aks_network",
     "azurerm_kubernetes_cluster.marketplace",
+    "azurerm_public_ip.aks_ingress",
+    "azurerm_role_assignment.aks_ingress_ip",
     "azurerm_role_assignment.aks_registry_pull",
     "azurerm_federated_identity_credential.aks_workload",
 }

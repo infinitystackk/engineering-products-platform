@@ -94,6 +94,7 @@ resource "azurerm_kubernetes_cluster" "marketplace" {
     network_plugin_mode = "overlay"
     network_policy      = "cilium"
     network_data_plane  = "cilium"
+    load_balancer_sku   = "standard"
     service_cidr        = var.aks_service_cidr
     dns_service_ip      = try(cidrhost(var.aks_service_cidr, 10), null)
     pod_cidr            = var.aks_pod_cidr
@@ -117,6 +118,41 @@ resource "azurerm_kubernetes_cluster" "marketplace" {
       error_message = "Provide reviewed AKS node, service and pod ranges."
     }
   }
+}
+
+# Keep the application endpoint stable across ingress controller upgrades.
+# The IP is in the existing deployment resource group so the Terraform OIDC
+# principal can manage it. AKS receives Network Contributor only on this IP.
+resource "azurerm_public_ip" "aks_ingress" {
+  name                = "${local.prefix}-ingress-pip"
+  resource_group_name = local.group.name
+  location            = azurerm_kubernetes_cluster.marketplace.location
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  ip_version          = "IPv4"
+  tags                = var.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azurerm_role_assignment" "aks_ingress_ip" {
+  scope                            = azurerm_public_ip.aks_ingress.id
+  role_definition_name             = "Network Contributor"
+  principal_id                     = azurerm_user_assigned_identity.aks_control_plane.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+}
+
+output "aks_ingress_public_ip" {
+  description = "Stable public IPv4 address for the application ingress only."
+  value       = azurerm_public_ip.aks_ingress.ip_address
+}
+
+output "aks_ingress_public_ip_name" {
+  description = "Public IP resource name attached to the AKS ingress Service."
+  value       = azurerm_public_ip.aks_ingress.name
 }
 
 resource "azurerm_role_assignment" "aks_registry_pull" {

@@ -100,3 +100,11 @@ Select Central India for the fresh foundation. The authenticated Azure provider 
 ### Single AKS cluster for initial production
 
 Use one Central India AKS cluster in the existing resource group and VNet. Keep the marketplace API, including its authentication routes, in the existing modular monolith. Deploy the storefront and API through Helm, and run migration as a separately approved job using the signed API digest. Existing API and migration identities bind to separate Kubernetes service accounts. No separate worker or publisher entrypoint was found in the signed application sources, so those services require a confirmed image and runtime contract before they can be deployed.
+
+## ADR-0012: Expose the AKS application through one Standard Load Balancer and F5 NGINX controller
+
+- Status: Selected and implemented locally; Azure activation requires separate approval.
+- Date: 2026-12-12
+- Context: The marketplace needs public host-based HTTPS for its storefront and API while preserving the AKS private Kubernetes API, private data services, existing CNI Overlay/Cilium network, and 110 MiB package upload boundary.
+- Decision: Reuse AKS's Standard Load Balancer with one Terraform-managed static Standard IPv4 and one F5 NGINX Ingress Controller OSS Helm release. Keep app and ClamAV Services as `ClusterIP`. Limit ingress watching to the marketplace namespace and use a non-default class. Use cert-manager with Let's Encrypt HTTP-01, approved DuckDNS hostnames, and no DNS API token. Avoid the retired community `ingress-nginx` project and avoid adding a separate Application Gateway.
+- Consequences: The IP and narrow AKS identity permission add Azure resources and cost; the two controller replicas and cert-manager consume existing node capacity. F5 controller lifecycle remains an operator responsibility. DNS, certificate issuance, Terraform Apply, and Kubernetes deployment remain explicit production gates. Application Gateway for Containers remains a future option if managed L7 operations or WAF needs justify its additional resources, dedicated subnet, and cost.

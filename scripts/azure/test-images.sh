@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+api_image="${API_IMAGE_REF:-marketplace/api:build}"
+web_image="${WEB_IMAGE_REF:-marketplace/web:build}"
+[[ "$api_image" == marketplace/api:build || "$api_image" =~ ^[a-z0-9]+\.azurecr\.io/marketplace/api@sha256:[a-f0-9]{64}$ ]]
+[[ "$web_image" == marketplace/web:build || "$web_image" =~ ^[a-z0-9]+\.azurecr\.io/marketplace/web@sha256:[a-f0-9]{64}$ ]]
+
 cleanup() {
   docker rm -f azure-test-web azure-test-unconfigured azure-test-api azure-test-postgres >/dev/null 2>&1 || true
   docker network rm azure-image-tests >/dev/null 2>&1 || true
@@ -20,7 +25,7 @@ export ConnectionStrings__Postgres='Host=postgres;Database=marketplace;Username=
 
 # Validate the exact deployable API image on an empty database and on a retry.
 for attempt in 1 2; do
-  docker run --rm --network azure-image-tests -e ConnectionStrings__Postgres marketplace/api:build --migrate-database
+  docker run --rm --network azure-image-tests -e ConnectionStrings__Postgres "$api_image" --migrate-database
 done
 # Rehearse a logical backup and restore in a separate disposable database.
 docker exec azure-test-postgres pg_dump -U postgres -Fc -d marketplace -f /tmp/marketplace-fixture.dump
@@ -34,12 +39,12 @@ restored="$(docker exec azure-test-postgres psql -v ON_ERROR_STOP=1 -U postgres 
 export ConnectionStrings__Postgres='Host=postgres;Database=marketplace;Username=marketplace_api;Password=disposable-ci-only'
 docker run -d --name azure-test-api --network azure-image-tests --network-alias api \
   -e ConnectionStrings__Postgres \
-  -e Authentication__Jwt__SigningKey="$(openssl rand -hex 32)" marketplace/api:build
+  -e Authentication__Jwt__SigningKey="$(openssl rand -hex 32)" "$api_image"
 docker run -d --name azure-test-web --network azure-image-tests -p 127.0.0.1:3100:3000 \
-  -e PLATFORM_API_URL=http://api:8080 marketplace/web:build
+  -e PLATFORM_API_URL=http://api:8080 "$web_image"
 bash scripts/azure/smoke.sh http://127.0.0.1:3100
 
-docker run -d --name azure-test-unconfigured --network azure-image-tests -p 127.0.0.1:3101:3000 marketplace/web:build
+docker run -d --name azure-test-unconfigured --network azure-image-tests -p 127.0.0.1:3101:3000 "$web_image"
 # A published Docker port can briefly reset connections before Node is ready.
 for attempt in {1..15}; do
   if status="$(curl --silent --show-error --max-time 3 \

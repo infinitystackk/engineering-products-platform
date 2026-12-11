@@ -39,6 +39,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Name }}
+  {{- $annotations := .Values.ingress.annotations | default dict -}}
+  {{- if .Values.ingress.clusterIssuer -}}
+  {{- $_ := set $annotations "cert-manager.io/cluster-issuer" .Values.ingress.clusterIssuer -}}
+  {{- $_ := set $annotations "acme.cert-manager.io/http01-edit-in-place" "true" -}}
+  {{- end }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   ingressClassName: {{ required "ingress.className is required" .Values.ingress.className | quote }}
   tls:

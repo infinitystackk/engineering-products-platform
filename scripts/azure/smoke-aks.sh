@@ -17,11 +17,43 @@ for origin in "$web_origin" "$api_origin"; do
   }
 done
 [[ "$web_origin" != "$api_origin" ]]
+for origin in "$web_origin" "$api_origin"; do
+  hostname="${origin#https://}"
+  headers="$(curl --silent --show-error --max-time 12 --dump-header - --output /dev/null "http://$hostname/")"
+  grep -Eiq '^HTTP/[^ ]+ 308([[:space:]]|$)' <<< "$headers" &&
+    grep -Eiq "^location: https://$hostname/([[:space:]]|$)" <<< "$headers" || {
+      printf 'Expected HTTP to redirect to the same HTTPS host at %s.\n' "$hostname" >&2
+      exit 1
+    }
+done
+if [[ "$mode" == marketplace ]]; then
+  for origin in "$web_origin" "$api_origin"; do
+    headers="$(curl --silent --show-error --max-time 12 --dump-header - --output /dev/null "$origin/")"
+    for expected in \
+      '^x-content-type-options: nosniff' \
+      '^x-frame-options: DENY' \
+      '^referrer-policy: strict-origin-when-cross-origin' \
+      '^cross-origin-opener-policy: same-origin-allow-popups' \
+      '^x-permitted-cross-domain-policies: none' \
+      '^strict-transport-security: max-age=31536000; includeSubDomains'; do
+      grep -Eiq "$expected" <<< "$headers" || {
+        printf 'Expected production response header matching %s at %s.\n' "$expected" "$origin" >&2
+        exit 1
+      }
+    done
+  done
+fi
 for path in /health/live /health/ready; do
   status="$(curl --silent --show-error --fail --max-time 12 --output /dev/null \
     --write-out '%{http_code}' "$api_origin$path")"
   [[ "$status" == 200 ]]
 done
+api_auth_status="$(curl --silent --show-error --max-time 12 --output /dev/null \
+  --write-out '%{http_code}' "$api_origin/api/identity/me")"
+[[ "$api_auth_status" == 401 ]] || {
+  printf 'Expected API-host identity route to require authentication; observed HTTP %s.\n' "$api_auth_status" >&2
+  exit 1
+}
 bash "$(dirname "$0")/smoke.sh" "$web_origin"
 
 product="$(curl --silent --show-error --fail --max-time 12 \

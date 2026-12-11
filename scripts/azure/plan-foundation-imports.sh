@@ -89,7 +89,11 @@ if [[ "$operation" == plan-foundation-refresh ]]; then
   exit 0
 fi
 scope="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$TF_VAR_resource_group"
-python3 scripts/azure/check-foundation-import-plan.py "$work/plan.json" "$review" "$scope"
+if ! python3 scripts/azure/check-foundation-import-plan.py "$work/plan.json" "$review" "$scope" >"$work/review.txt"; then
+  cat "$work/review.txt"
+  exit 1
+fi
+cat "$work/review.txt" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 verify_snapshot
 fingerprint="$(
   {
@@ -97,9 +101,10 @@ fingerprint="$(
     jq -cS '{etag,lineage,serial,sha256}' "$work/snapshot.json"
     jq -cS '[.resource_changes[] | select(.change.importing != null)
       | {address, change}] | sort_by(.address)' "$work/plan.json"
+    cat "$work/review.txt"
   } | shasum -a 256 | cut -d ' ' -f 1
 )"
-printf 'Verified 11 exact imports and zero resource mutations.\nImport fingerprint: %s\n' "$fingerprint" |
+printf 'Verified 11 exact imports, zero resource mutations, and only reviewed state normalizations.\nImport fingerprint: %s\n' "$fingerprint" |
   tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [[ "$operation" == persist-foundation-imports ]] || exit 0
 [[ "$fingerprint" == "$REVIEWED_PLAN_SHA256" ]] || {

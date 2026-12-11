@@ -24,6 +24,33 @@ API = REPO / "services/api/EngineeringProducts.Api"
 
 
 class DeploymentContracts(unittest.TestCase):
+    def test_public_build_and_external_smoke_use_github_hosted_runners(self):
+        production = (WORKFLOWS / "azure-production-deploy.yml").read_text()
+        build = production.split("  build:\n", 1)[1].split("\n  production:\n", 1)[0]
+        private_production = production.split("  production:\n", 1)[1].split("\n  foundation-recovery:\n", 1)[0]
+        self.assertIn("runs-on: ubuntu-24.04", build)
+        self.assertIn("group: epp-azure-private", private_production)
+        self.assertIn("labels: ubuntu-24.04-2core", private_production)
+        self.assertNotIn("self-hosted", private_production)
+        self.assertNotIn("/opt/homebrew/bin", private_production)
+        self.assertIn("id: publish-images", private_production)
+        self.assertIn("Runtime-test the exact digests pulled back from ACR", private_production)
+        self.assertLess(private_production.index("publish-images.sh push"),
+                        private_production.index("Runtime-test the exact digests pulled back from ACR"))
+
+        aks = (WORKFLOWS / "azure-aks-release.yml").read_text()
+        private_release = aks.split("  private-release:\n", 1)[1].split("\n  external-verification:\n", 1)[0]
+        external_verification = aks.split("  external-verification:\n", 1)[1]
+        self.assertIn("group: epp-azure-private", private_release)
+        self.assertIn("labels: ubuntu-24.04-2core", private_release)
+        self.assertNotIn("self-hosted", private_release)
+        self.assertIn("runs-on: ubuntu-24.04", external_verification)
+
+        recovery = production.split("  foundation-recovery:\n", 1)[1]
+        self.assertIn("fromJSON('{\"group\":\"epp-azure-private\",\"labels\":\"ubuntu-24.04-2core\"}')", recovery)
+        self.assertIn("inputs.operation == 'inspect-foundation-recovery'", recovery)
+        self.assertIn('"$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64', recovery)
+
     def test_foundation_writing_operations_fail_before_terraform_without_fingerprints(self):
         scripts = REPO / "scripts/azure"
         for operation, script, message in (
@@ -63,6 +90,19 @@ class DeploymentContracts(unittest.TestCase):
             curl = Path(directory) / "curl"
             curl.write_text("""#!/usr/bin/env bash
 case "${@: -1}" in
+  http://*)
+    host="${@: -1}"
+    host="${host#http://}"
+    host="${host%/}"
+    printf 'HTTP/1.1 308 Permanent Redirect\\r\\nLocation: https://%s/\\r\\n\\r\\n' "$host" ;;
+  https://web.example.test/)
+    if [[ "$*" == *--dump-header* ]]; then
+      printf 'HTTP/1.1 200 OK\\r\\nx-content-type-options: nosniff\\r\\nx-frame-options: DENY\\r\\nreferrer-policy: strict-origin-when-cross-origin\\r\\ncross-origin-opener-policy: same-origin-allow-popups\\r\\nx-permitted-cross-domain-policies: none\\r\\nstrict-transport-security: max-age=31536000; includeSubDomains\\r\\n\\r\\n'
+    else
+      echo '<span class="demo-pill">DEMO</span>'
+    fi ;;
+  https://api.example.test/)
+    printf 'HTTP/1.1 200 OK\\r\\nx-content-type-options: nosniff\\r\\nx-frame-options: DENY\\r\\nreferrer-policy: strict-origin-when-cross-origin\\r\\ncross-origin-opener-policy: same-origin-allow-popups\\r\\nx-permitted-cross-domain-policies: none\\r\\nstrict-transport-security: max-age=31536000; includeSubDomains\\r\\n\\r\\n' ;;
   */health/live|*/health/ready) printf 200 ;;
   */api/platform/status)
     echo '{"live":{"status":"available"},"ready":{"status":"available"},"catalogue":{"status":"available"},"publishedProductCount":1}' ;;
@@ -187,6 +227,47 @@ esac
             "api.artifactStorageAccount=productionstorage",
         ).returncode, 0)
 
+    @unittest.skipUnless(shutil.which("helm"), "Helm is required for deployment chart rendering")
+    def test_production_aks_ingress_keeps_services_private_and_adds_managed_tls(self):
+        chart = REPO / "infrastructure/helm/marketplace"
+        rendered = subprocess.run(
+            ["helm", "template", "marketplace", str(chart), "-n", "marketplace",
+             "--values", str(chart / "values-aks-production.yaml"),
+             "--set-string", f"digests.api=sha256:{'a' * 64},digests.web=sha256:{'b' * 64}",
+             "--set-string", "api.clientId=client,api.tenantId=tenant,api.vaultName=vault,api.artifactStorageAccount=productionstorage",
+             "--set-string", "ingress.className=epp-public,ingress.webHost=engineering-products.duckdns.org,ingress.apiHost=api-engineering-products.duckdns.org,ingress.tlsSecret=marketplace-ingress,ingress.clusterIssuer=letsencrypt-production"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        self.assertEqual(rendered.stdout.count("type: ClusterIP"), 3)
+        self.assertIn('ingressClassName: "epp-public"', rendered.stdout)
+        self.assertIn('cert-manager.io/cluster-issuer: letsencrypt-production', rendered.stdout)
+        self.assertIn('acme.cert-manager.io/http01-edit-in-place: "true"', rendered.stdout)
+        self.assertIn('nginx.org/client-max-body-size: 110m', rendered.stdout)
+        self.assertIn("engineering-products.duckdns.org", rendered.stdout)
+        self.assertIn("api-engineering-products.duckdns.org", rendered.stdout)
+        self.assertIn("nginx.org/ssl-redirect: \"true\"", rendered.stdout)
+        self.assertIn("nginx.org/hsts: \"true\"", rendered.stdout)
+
+    def test_aks_public_ingress_is_a_single_guarded_controller_on_a_private_cluster(self):
+        aks = (AZURE / "foundation/aks.tf").read_text()
+        values = (REPO / "infrastructure/helm/aks-ingress/values.yaml").read_text()
+        release = (REPO / "scripts/azure/aks-release.sh").read_text()
+        workflow = (WORKFLOWS / "azure-aks-release.yml").read_text()
+        self.assertRegex(aks, r"private_cluster_enabled\s+= true")
+        self.assertRegex(aks, r"load_balancer_sku\s+= \"standard\"")
+        self.assertIn('resource "azurerm_public_ip" "aks_ingress"', aks)
+        self.assertIn('sku                 = "Standard"', aks)
+        self.assertIn('allocation_method   = "Static"', aks)
+        self.assertIn("chart 2.9.1 / controller 5.8.1", values)
+        self.assertIn("digest: sha256:30cbbd0ec95ce3f2e74b1069a1897cccdc4499f02a8c6d628d60c63491d2bb0a", values)
+        self.assertIn("externalTrafficPolicy: Local", values)
+        self.assertIn("azure-load-balancer-health-probe-request-path: /healthz", values)
+        self.assertIn("azure-load-balancer-tcp-idle-timeout", values)
+        self.assertIn("apiServerAccessProfile.enablePrivateCluster", release)
+        self.assertIn("A different public LoadBalancer Service already exists", release)
+        self.assertIn("install-aks-ingress", workflow)
+
     def test_import_diagnostics_report_attributes_without_values(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
         resource = {"address": "example", "mode": "managed", "change": {
@@ -207,7 +288,7 @@ esac
         self.assertEqual(json.loads(lines[2]), {
             "missing_imports": ["missing"], "unexpected_imports": ["example"], "mismatched_imports": [],
         })
-        self.assertIn("Unrelated output changes: 1", lines)
+        self.assertIn("Unreviewed output changes: 1", lines)
         self.assertIn("Terraform reported errors or deferred changes.", lines)
         self.assertNotIn("expected-id", output.getvalue())
         self.assertNotIn("sensitive_output", output.getvalue())
@@ -236,6 +317,43 @@ esac
                 guard["check"]({"resource_changes": [bad, *changes[1:]]}, expected)
             with self.assertRaises(ValueError):
                 guard["check"]({"resource_changes": changes[:-1]}, expected)
+
+    def test_foundation_import_plan_allows_only_reviewed_state_normalizations(self):
+        guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
+        expected = guard["mappings"](AZURE / "foundation-import-review.tf.txt", "/scope")
+        changes = [
+            {"address": address, "mode": "managed",
+             "change": {"actions": ["no-op"], "importing": {"id": resource_id}}}
+            for address, resource_id in expected.items()
+        ]
+        empty_normalization = {"address": "azurerm_key_vault.marketplace", "change": {
+            "actions": ["update"], "before": {"network_acls": [{"ip_rules": None}]},
+            "after": {"network_acls": [{"ip_rules": []}]},
+        }}
+        database_output = {"actions": ["create"], "before": None, "after": "private-host"}
+        plan = {"resource_changes": changes, "resource_drift": [empty_normalization],
+                "output_changes": {"database_fqdn": database_output}}
+        output = io.StringIO()
+        with redirect_stdout(output):
+            guard["check"](plan, expected)
+        self.assertIn('"classification": "empty_collection_normalization"', output.getvalue())
+        self.assertIn('"output": "database_fqdn"', output.getvalue())
+        self.assertNotIn("private-host", output.getvalue())
+
+        subnet_membership = {"address": "azurerm_virtual_network.marketplace", "change": {
+            "actions": ["update"], "before": {"subnet": []},
+            "after": {"subnet": [{"id": "private-subnet-id"}]},
+        }}
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"resource_drift": [subnet_membership]}, expected)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"output_changes": {
+                "other_output": database_output,
+            }}, expected)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            guard["check"](plan | {"output_changes": {
+                "database_fqdn": database_output | {"after_unknown": True},
+            }}, expected)
 
     def test_refresh_review_reports_drift_but_rejects_mutating_plans(self):
         guard = runpy.run_path(str(REPO / "scripts/azure/check-foundation-import-plan.py"))
@@ -561,18 +679,77 @@ esac
         self.assertIn("Review or apply the selected application stack\n        if: inputs.operation != 'publish'", deploy)
         self.assertNotRegex(deploy, r"terraform-stack\.sh (?:migration|release) apply(?:\s|$)")
         self.assertLess(deploy.index("test-images.sh"), deploy.index("publish-images.sh push"))
+        self.assertGreater(deploy.rindex("test-images.sh"), deploy.index("publish-images.sh push"))
         self.assertIn("inputs.migration_reviewed", deploy)
         self.assertIn("--severity HIGH,CRITICAL --exit-code 1", deploy)
         self.assertIn("api.cdx.json web.cdx.json", deploy)
         images = (REPO / "scripts/azure/publish-images.sh").read_text()
         self.assertLess(images.index("cosign sign"), images.index('verify_signature "$reference" "$GITHUB_SHA"'))
         self.assertLess(images.index('verify_signature "$reference" "$GITHUB_SHA"'), images.index('>> "$GITHUB_OUTPUT"'))
+        self.assertIn('printf \'%s_ref=%s\\n\' "$image" "$reference"', images)
         self.assertLess(deploy.index("run-migration.sh"), deploy.index("release apply-reviewed"))
         self.assertLess(deploy.index("smoke-release.sh"), deploy.index("publish-images.sh record"))
 
 
 @unittest.skipUnless(shutil.which("jq"), "production gate requires jq")
 class ProductionGate(unittest.TestCase):
+    def test_publisher_rejects_an_acr_endpoint_unreachable_from_hosted_runner(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifacts = root / "images"
+            artifacts.mkdir()
+            (artifacts / "source-sha").write_text("a" * 40 + "\n")
+            (artifacts / "images.tar").write_bytes(b"fixture image archive")
+            for image in ("api", "web"):
+                (artifacts / f"{image}.cdx.json").write_text(
+                    '{"bomFormat":"CycloneDX","components":[]}'
+                )
+            subprocess.run(
+                ["shasum", "-a", "256", "images.tar", "source-sha", "api.cdx.json", "web.cdx.json"],
+                cwd=artifacts, check=True, capture_output=True, text=True,
+            )
+            (artifacts / "images.sha256").write_text(
+                subprocess.run(
+                    ["shasum", "-a", "256", "images.tar", "source-sha", "api.cdx.json", "web.cdx.json"],
+                    cwd=artifacts, check=True, capture_output=True, text=True,
+                ).stdout
+            )
+            fake_az = root / "az"
+            fake_az.write_text('''#!/bin/bash
+if [[ "$*" == *"--query loginServer"* ]]; then
+  echo example.azurecr.io
+else
+  printf '{"publicNetworkAccess":"Disabled","defaultAction":"Allow"}'
+fi
+''')
+            fake_az.chmod(0o700)
+            archive_sha = subprocess.run(
+                ["shasum", "-a", "256", "images.tar"], cwd=artifacts,
+                check=True, capture_output=True, text=True,
+            ).stdout.split()[0]
+            result = subprocess.run(
+                ["bash", "scripts/azure/publish-images.sh", "push", str(artifacts)], cwd=REPO,
+                env=os.environ | {
+                    "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": "a" * 40,
+                    "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
+                    "GITHUB_OUTPUT": str(root / "output"), "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    "EXPECTED_ARCHIVE_SHA256": archive_sha, "TF_VAR_name_prefix": "fixture",
+                    "TF_VAR_resource_group": "fixture",
+                }, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("public endpoint to allow the runner", result.stderr)
+
+    def test_registry_runtime_smoke_rejects_unverified_image_references(self):
+        for variable, value in (("API_IMAGE_REF", "attacker.example/api:latest"),
+                                ("WEB_IMAGE_REF", "example.azurecr.io/marketplace/api@sha256:" + "a" * 64)):
+            with self.subTest(variable=variable):
+                result = subprocess.run(
+                    ["bash", "scripts/azure/test-images.sh"], cwd=REPO,
+                    env=os.environ | {variable: value}, capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+
     def test_candidate_and_migration_run_provenance(self):
         sha = "1" * 40
         repo = "infinitystackk/engineering-products-platform"
@@ -839,7 +1016,13 @@ class ProductionGate(unittest.TestCase):
                 "az": f"""#!/bin/bash
 case "$1:$2" in
   acr:show) echo example.azurecr.io ;;
-  acr:login) exit 0 ;;
+  acr:login)
+    if [[ "$*" == *--expose-token* ]]; then
+      printf '{{"loginServer":"example.azurecr.io","accessToken":"fixture-token"}}'
+    else
+      exit 0
+    fi
+    ;;
   acr:repository) [[ "$*" == *":build-{sha}-123-1 "* ]] && echo {digest} ;;
   *) exit 3 ;;
 esac
@@ -862,7 +1045,8 @@ esac
                             "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_SHA": sha,
                             "GITHUB_REPOSITORY": "infinitystackk/engineering-products-platform",
                             "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture",
-                            "GITHUB_OUTPUT": str(output), "WEB_SIGNATURE": web_valid,
+                            "GITHUB_OUTPUT": str(output), "DOCKER_CONFIG": str(fixtures / "docker"),
+                            "WEB_SIGNATURE": web_valid,
                         },
                         capture_output=True, text=True,
                     )
@@ -878,7 +1062,19 @@ esac
         with TemporaryDirectory() as directory:
             root = Path(directory)
             commands = {
-                "az": '#!/bin/bash\ncase "$1:$2" in acr:show) echo example.azurecr.io;; acr:login) exit 0;; *) exit 3;; esac\n',
+                "az": '''#!/bin/bash
+case "$1:$2" in
+  acr:show) echo example.azurecr.io ;;
+  acr:login)
+    if [[ "$*" == *--expose-token* ]]; then
+      printf '{"loginServer":"example.azurecr.io","accessToken":"fixture-token"}'
+    else
+      exit 0
+    fi
+    ;;
+  *) exit 3 ;;
+esac
+''',
                 "cosign": f"""#!/bin/bash
 [[ "$1" == verify && "$*" == *"source_sha={pin['commit']}"* && "$*" == *"source_run={pin['run']}"* ]] || exit 3
 case "${{!#}}" in
@@ -897,6 +1093,7 @@ esac
                 "PATH": f"{directory}:{os.environ['PATH']}", "GITHUB_REPOSITORY": repo,
                 "GITHUB_SHA": "9" * 40, "PUBLISH_OPERATION": "plan-migration", "VERIFY_WEB": "yes",
                 "TF_VAR_name_prefix": "fixture", "TF_VAR_resource_group": "fixture", "GITHUB_OUTPUT": str(output),
+                "DOCKER_CONFIG": str(root / "docker"),
             }
             args = ["bash", "scripts/azure/publish-images.sh", "migration-plan-candidate"]
             for run, overrides in ((pin["run"], {"VERIFY_WEB": "no"}),

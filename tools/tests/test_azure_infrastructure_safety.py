@@ -1,6 +1,7 @@
 import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SAFETY = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/azure/infrastructure-safety.py"))
 check_plan = SAFETY["check_plan"]
@@ -32,6 +33,16 @@ class InfrastructureSafetyTests(unittest.TestCase):
         ):
             with self.subTest(address=item["address"], stack=stack), self.assertRaises(SystemExit):
                 check_plan({"resource_changes": [item]}, [], "apply", stack)
+
+    def test_public_ingress_ip_is_only_allowed_in_the_approved_aks_foundation_scope(self):
+        public_ip = change("azurerm_public_ip.aks_ingress", ["create"])
+        assignment = change("azurerm_role_assignment.aks_ingress_ip", ["create"])
+        plan = {"resource_changes": [public_ip, assignment]}
+        with patch.dict("os.environ", {"AKS_FOUNDATION": "true"}):
+            check_plan(plan, [], "plan", "foundation")
+        with patch.dict("os.environ", {"AKS_FOUNDATION": "false"}):
+            with self.assertRaises(SystemExit):
+                check_plan(plan, [], "apply", "foundation")
 
     def test_safety_group_can_only_be_attached_to_a_new_subnet(self):
         subnet = change('azurerm_subnet.workload["database"]', ["create"])

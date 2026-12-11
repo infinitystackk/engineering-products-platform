@@ -147,6 +147,7 @@ kind: Service
 metadata:
   name: {{ $root.Release.Name }}-{{ $name }}
 spec:
+  type: ClusterIP
   selector:
     app.kubernetes.io/instance: {{ $root.Release.Name }}
     app.kubernetes.io/component: {{ $name }}
